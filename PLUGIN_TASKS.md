@@ -74,11 +74,12 @@ Goal: Clean 4-screen Dokploy-inspired workspace matching PaneRust's Botanical Wo
 
 | Priority | Plugin ID | Pages Added to Sidebar | Purpose |
 | :--- | :--- | :--- | :--- |
-| 2 | `docker-studio` | Images, Volumes, Networks, Prune | Full Docker storage & network management |
-| 3 | `proxy-manager` | Domains, SSL Status, Proxy Config | Caddy/Nginx reverse proxy + automatic HTTPS |
-| 4 | `web-terminal` | Terminal (upgraded to auto-managed) | Full-screen browser shell behind PaneRust auth |
-| 5 | `db-backups` | Backup Jobs, Destinations, Restore | Scheduled `pg_dump`/`mysqldump`/volume backups |
-| 6 | `cron-schedules` | Schedules & Run Logs | Host & `docker exec` cron job manager |
-| 7 | `alerts-notify` | Channels & Alert Rules | Telegram, WhatsApp Bot, Discord, Webhook alerts |
-| 8 | `app-templates` | App Store | 1-click Docker Compose catalog (Immich, DBs, etc.) |
-| 9 | `firewall-security` | Firewall Rules & Fail2ban | UFW port manager with SSH/PaneRust lockout guard |
+| 2 | `file-share` | Files, Shares, Users & API, Activity | Multi-root file manager, Drop/Download/Collab links, TUS upload, scoped users & API keys (spec: `PLUGIN_FILE_SHARE_SPEC.md`) |
+| 3 | `docker-studio` | Images, Volumes, Networks, Prune | Full Docker storage & network management |
+| 4 | `proxy-manager` | Domains, SSL Status, Proxy Config | Caddy/Nginx reverse proxy + automatic HTTPS |
+| 5 | `web-terminal` | Terminal (upgraded to auto-managed) | Full-screen browser shell behind PaneRust auth |
+| 6 | `db-backups` | Backup Jobs, Destinations, Restore | Scheduled `pg_dump`/`mysqldump`/volume backups |
+| 7 | `cron-schedules` | Schedules & Run Logs | Host & `docker exec` cron job manager |
+| 8 | `alerts-notify` | Channels & Alert Rules | Telegram, WhatsApp Bot, Discord, Webhook alerts |
+| 9 | `app-templates` | App Store | 1-click Docker Compose catalog (Immich, DBs, etc.) |
+| 10 | `firewall-security` | Firewall Rules & Fail2ban | UFW port manager with SSH/PaneRust lockout guard |
