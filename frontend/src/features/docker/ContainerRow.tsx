@@ -71,10 +71,10 @@ export function ContainerRow({
                 </span>
               </>
             ) : (
-              <span className="text-[var(--ink-secondary)]">Memuat stats...</span>
+              <span className="text-[var(--ink-secondary)]">Loading stats...</span>
             )
           ) : (
-            <span className="text-[var(--ink-secondary)]">Idle (nonaktif)</span>
+            <span className="text-[var(--ink-secondary)]">Idle (stopped)</span>
           )}
         </div>
       </div>
@@ -88,7 +88,7 @@ export function ContainerRow({
             onClick={() => onRequestAction(container, "start")}
           >
             <Play size={14} strokeWidth={1.75} aria-hidden="true" />
-            <span>{busyAction === "start" ? "Menjalankan..." : "Start"}</span>
+            <span>{busyAction === "start" ? "Starting..." : "Start"}</span>
           </Button>
         ) : (
           <>
@@ -99,7 +99,7 @@ export function ContainerRow({
               onClick={() => onRequestAction(container, "restart")}
             >
               <RotateCw size={14} strokeWidth={1.75} aria-hidden="true" />
-              <span>{busyAction === "restart" ? "Restart..." : "Restart"}</span>
+              <span>{busyAction === "restart" ? "Restarting..." : "Restart"}</span>
             </Button>
             <Button
               variant="danger"
@@ -108,7 +108,7 @@ export function ContainerRow({
               onClick={() => onRequestAction(container, "stop")}
             >
               <Square size={14} strokeWidth={1.75} aria-hidden="true" />
-              <span>{busyAction === "stop" ? "Menghentikan..." : "Stop"}</span>
+              <span>{busyAction === "stop" ? "Stopping..." : "Stop"}</span>
             </Button>
           </>
         )}
@@ -126,7 +126,7 @@ export function ContainerRow({
           onClick={() => onRequestAction(container, "remove")}
         >
           <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
-          <span>{busyAction === "remove" ? "Menghapus..." : "Hapus"}</span>
+          <span>{busyAction === "remove" ? "Removing..." : "Remove"}</span>
         </Button>
       </div>
     </article>
