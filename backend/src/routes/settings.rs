@@ -31,6 +31,7 @@ struct UpdateAccountRequest {
 struct UpdatePreferencesRequest {
     timezone: Option<String>,
     check_updates: Option<bool>,
+    public_url: Option<String>,
 }
 
 pub fn router() -> Router<AppState> {
@@ -71,9 +72,11 @@ async fn update_preferences(
     State(state): State<AppState>,
     Json(payload): Json<UpdatePreferencesRequest>,
 ) -> Result<Json<PublicSettings>, AppError> {
-    let updated = state
-        .settings
-        .update_preferences(payload.timezone.as_deref(), payload.check_updates)?;
+    let updated = state.settings.update_preferences(
+        payload.timezone.as_deref(),
+        payload.check_updates,
+        payload.public_url.as_deref(),
+    )?;
     Ok(Json(updated))
 }
 
