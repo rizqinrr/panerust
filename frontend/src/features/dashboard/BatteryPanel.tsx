@@ -30,7 +30,7 @@ export function BatteryPanel({ battery, onUpdated }: BatteryPanelProps) {
       onUpdated(updated);
       setConfirmOpen(false);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Gagal mengubah conservation mode.");
+      setError(err instanceof ApiError ? err.message : "Failed to toggle conservation mode.");
     } finally {
       setBusy(false);
     }
@@ -38,21 +38,21 @@ export function BatteryPanel({ battery, onUpdated }: BatteryPanelProps) {
 
   return (
     <Panel
-      title="Baterai & Limit 60%"
-      subtitle={`Sumber: ${battery.source}`}
+      title="Battery & 60% Limit"
+      subtitle={`Source: ${battery.source}`}
       actions={
         battery.mock ? (
           <StatusBadge tone="amber">Dev Mock</StatusBadge>
         ) : (
           <StatusBadge tone={isOn ? "sage" : "neutral"}>
-            {isOn ? "Limit 60% ON" : "Limit 60% OFF"}
+            {isOn ? "60% Limit ON" : "60% Limit OFF"}
           </StatusBadge>
         )
       }
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-[2px] bg-[var(--sage-soft)] border border-[#B7CEBC] text-[var(--sage-ink)] flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-[2px] bg-[var(--sage-soft)] border border-[var(--sage-border)] text-[var(--sage-ink)] flex items-center justify-center shrink-0">
             <BatteryCharging size={20} strokeWidth={1.75} aria-hidden="true" />
           </div>
           <div>
@@ -75,14 +75,14 @@ export function BatteryPanel({ battery, onUpdated }: BatteryPanelProps) {
           className={`btn ${isOn ? "btn-primary" : "btn-secondary"}`}
         >
           <ShieldCheck size={16} strokeWidth={1.75} aria-hidden="true" />
-          <span>{isOn ? "LIMIT 60% ON" : "LIMIT 60% OFF"}</span>
+          <span>{isOn ? "60% LIMIT ON" : "60% LIMIT OFF"}</span>
         </button>
       </div>
 
       {error && !confirmOpen && (
         <p
           role="alert"
-          className="mt-3 p-2.5 text-xs font-medium text-[var(--rust-ink)] bg-[var(--rust-soft)] border border-[#E6B8A8] rounded-[2px]"
+          className="mt-3 p-2.5 text-xs font-medium text-[var(--rust-ink)] bg-[var(--rust-soft)] border border-[var(--rust-border)] rounded-[2px]"
         >
           {error}
         </p>
@@ -90,13 +90,13 @@ export function BatteryPanel({ battery, onUpdated }: BatteryPanelProps) {
 
       <ConfirmModal
         open={confirmOpen}
-        title={isOn ? "Matikan Limit Baterai 60%?" : "Aktifkan Limit Baterai 60%?"}
+        title={isOn ? "Disable 60% Battery Limit?" : "Enable 60% Battery Limit?"}
         description={
           isOn
-            ? "Baterai laptop server akan diisi penuh hingga 100%. Disarankan tetap menyalakan Limit 60% jika server selalu tercolok listrik."
-            : "Baterai laptop server akan dibatasi maksimal 60% (Lenovo Conservation Mode) untuk menjaga kesehatan sel baterai 24/7."
+            ? "The server battery will charge up to 100%. Keeping the 60% limit enabled is recommended if the host stays plugged in 24/7."
+            : "Battery charge will be capped at 60% (Conservation Mode) to preserve long-term cell health."
         }
-        confirmLabel={isOn ? "Ya, Matikan Limit 60%" : "Ya, Aktifkan Limit 60%"}
+        confirmLabel={isOn ? "Disable 60% Limit" : "Enable 60% Limit"}
         danger={isOn}
         busy={busy}
         error={error}
