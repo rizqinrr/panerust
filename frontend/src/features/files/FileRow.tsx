@@ -19,7 +19,7 @@ export function FileRow({ entry, onOpenDir, onRename, onDelete }: FileRowProps) 
         <div
           className={`w-8 h-8 rounded-[2px] border flex items-center justify-center shrink-0 ${
             entry.is_dir
-              ? "bg-[var(--sage-soft)] border-[#B7CEBC] text-[var(--sage-ink)]"
+              ? "bg-[var(--sage-soft)] border-[var(--sage-border)] text-[var(--sage-ink)]"
               : "bg-[var(--bg-subtle)] border-[var(--border-subtle)] text-[var(--ink-secondary)]"
           }`}
         >
@@ -53,16 +53,16 @@ export function FileRow({ entry, onOpenDir, onRename, onDelete }: FileRowProps) 
         {!entry.is_dir && (
           <a href={downloadHref} download={entry.name} className="btn btn-secondary btn-sm no-underline">
             <Download size={14} strokeWidth={1.75} aria-hidden="true" />
-            <span>Unduh</span>
+            <span>Download</span>
           </a>
         )}
         <Button variant="secondary" size="sm" onClick={() => onRename(entry)}>
           <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
-          <span>Ubah Nama</span>
+          <span>Rename</span>
         </Button>
         <Button variant="danger" size="sm" onClick={() => onDelete(entry)}>
           <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
-          <span>Hapus</span>
+          <span>Delete</span>
         </Button>
       </div>
     </div>
