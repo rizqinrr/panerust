@@ -19,22 +19,22 @@ export function StatusBadge({ status, label }: { status: string; label?: string 
   const s = (status || "").toLowerCase();
   const cls =
     s === "running" || s === "active" || s === "success"
-      ? "bg-[var(--accent-sage-soft)] text-[var(--accent-sage-ink)] border-[#c3d6c8]"
+      ? "bg-[var(--accent-sage-soft)] text-[var(--accent-sage-ink)] border-[var(--accent-sage-border)]"
       : s === "failed" || s === "error"
-        ? "bg-[var(--accent-rust-soft)] text-[var(--accent-rust)] border-[#ecc4b6]"
+        ? "bg-[var(--accent-rust-soft)] text-[var(--accent-rust)] border-[var(--accent-rust-border)]"
         : s === "deploying" || s === "building"
-          ? "bg-[var(--accent-amber-soft)] text-[var(--accent-amber)] border-[#ead6a3]"
+          ? "bg-[var(--accent-amber-soft)] text-[var(--accent-amber)] border-[var(--accent-amber-border)]"
           : "bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border-[var(--border-subtle)]";
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] border text-[11px] font-mono-num font-semibold ${cls}`}
+      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[2px] border text-[11px] font-mono-num font-semibold ${cls}`}
     >
       {label ?? status}
     </span>
   );
 }
 
-export function CopyButton({ text, title = "Salin" }: { text: string; title?: string }) {
+export function CopyButton({ text, title = "Copy" }: { text: string; title?: string }) {
   const [copied, setCopied] = useState(false);
 
   async function handleCopy() {
@@ -49,11 +49,11 @@ export function CopyButton({ text, title = "Salin" }: { text: string; title?: st
     <button
       type="button"
       onClick={handleCopy}
-      title={copied ? "Disalin" : title}
-      aria-label={copied ? "Disalin" : title}
-      className={`inline-flex items-center justify-center w-8 h-8 rounded-[4px] border transition-colors cursor-pointer shrink-0 active:translate-y-px ${
+      title={copied ? "Copied" : title}
+      aria-label={copied ? "Copied" : title}
+      className={`inline-flex items-center justify-center w-8 h-8 rounded-[2px] border transition-colors cursor-pointer shrink-0 active:translate-y-px ${
         copied
-          ? "bg-[var(--accent-sage-soft)] border-[#b7cebc] text-[var(--accent-sage-ink)]"
+          ? "bg-[var(--accent-sage-soft)] border-[var(--accent-sage-border)] text-[var(--accent-sage-ink)]"
           : "bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]"
       }`}
     >
@@ -78,13 +78,13 @@ export function Modal({
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#1a211b]/45 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[#182019]/45 flex items-center justify-center p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
     >
       <div
-        className={`w-full ${maxWidth} bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] shadow-lg overflow-hidden`}
+        className={`w-full ${maxWidth} bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] shadow-lg overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[var(--border-subtle)]">
@@ -92,8 +92,8 @@ export function Modal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup dialog"
-            className="inline-flex items-center justify-center w-7 h-7 rounded-[4px] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+            aria-label="Close dialog"
+            className="inline-flex items-center justify-center w-7 h-7 rounded-[2px] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
           >
             <X size={15} />
           </button>
@@ -108,7 +108,7 @@ export function ConfirmModal({
   open,
   title,
   message,
-  confirmLabel = "Ya, Lanjutkan",
+  confirmLabel = "Confirm",
   danger = true,
   busy = false,
   onCancel,
@@ -131,21 +131,21 @@ export function ConfirmModal({
           type="button"
           onClick={onCancel}
           disabled={busy}
-          className="h-8 px-3 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-primary)] text-xs font-semibold hover:bg-[var(--bg-subtle)] cursor-pointer disabled:opacity-50"
+          className="h-8 px-3 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-primary)] text-xs font-semibold hover:bg-[var(--bg-subtle)] cursor-pointer disabled:opacity-50"
         >
-          Batal
+          Cancel
         </button>
         <button
           type="button"
           onClick={onConfirm}
           disabled={busy}
-          className={`h-8 px-3.5 rounded-[4px] border text-xs font-semibold cursor-pointer disabled:opacity-50 transition-colors ${
+          className={`h-8 px-3.5 rounded-[2px] border text-xs font-semibold cursor-pointer disabled:opacity-50 transition-colors ${
             danger
-              ? "bg-[var(--accent-rust)] border-[#8a3516] text-white hover:bg-[#8e3818]"
-              : "bg-[var(--accent-sage)] border-[var(--accent-sage-ink)] text-white hover:bg-[#31513b]"
+              ? "bg-[var(--accent-rust)] border-[#6F280F] text-white hover:bg-[#8C3515]"
+              : "bg-[var(--accent-sage)] border-[var(--accent-sage-ink)] text-white hover:bg-[#2F5039]"
           }`}
         >
-          {busy ? "Memproses..." : confirmLabel}
+          {busy ? "Processing..." : confirmLabel}
         </button>
       </div>
     </Modal>
