@@ -1,7 +1,7 @@
 use std::{
     collections::HashMap,
     os::unix::fs::PermissionsExt,
-    path::Path,
+    path::{Path, PathBuf},
     process::Stdio,
 };
 
@@ -15,12 +15,14 @@ use super::{PluginRegistry, manifest::PluginManifest};
 /// Manages lifecycle of optional plugin daemon binaries (`manifest.daemon_bin`).
 /// Zero overhead when no plugins declare `daemon_bin`.
 pub struct PluginSupervisor {
+    data_dir: PathBuf,
     children: Mutex<HashMap<String, Child>>,
 }
 
 impl PluginSupervisor {
-    pub fn new() -> Self {
+    pub fn new(data_dir: PathBuf) -> Self {
         Self {
+            data_dir,
             children: Mutex::new(HashMap::new()),
         }
     }
@@ -66,6 +68,7 @@ impl PluginSupervisor {
         cmd.args(&manifest.daemon_args)
             .current_dir(plugin_dir)
             .env("PANERUST_PLUGIN_DIR", plugin_dir)
+            .env("PANERUST_DATA_DIR", &self.data_dir)
             .env("GIT_DEPLOY_DATA_DIR", plugin_dir)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
