@@ -62,7 +62,11 @@ async fn discover_services(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> Result<Json<DiscoveredDockerConfig>, AppError> {
-    let host = extract_request_host(&headers).unwrap_or_else(|| state.system.snapshot().lan_ip);
+    let host = state
+        .settings
+        .public_host()
+        .or_else(|| extract_request_host(&headers))
+        .unwrap_or_else(|| state.system.snapshot().lan_ip);
     let discovered = state.docker.discover_services(&host).await?;
     Ok(Json(discovered))
 }
@@ -128,4 +132,33 @@ async fn container_logs(
             .interval(Duration::from_secs(15))
             .text("keep-alive"),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::http::HeaderValue;
+
+    #[test]
+    fn extract_request_host_prefers_forwarded_and_strips_ports() {
+        let mut headers = HeaderMap::new();
+        headers.insert("host", HeaderValue::from_static("10.11.36.28:1111"));
+        assert_eq!(extract_request_host(&headers).as_deref(), Some("10.11.36.28"));
+
+        headers.insert(
+            "x-forwarded-host",
+            HeaderValue::from_static("panel.example.com:443, 10.0.0.1"),
+        );
+        assert_eq!(
+            extract_request_host(&headers).as_deref(),
+            Some("panel.example.com")
+        );
+
+        let mut ipv6_headers = HeaderMap::new();
+        ipv6_headers.insert("host", HeaderValue::from_static("[2001:db8::1]:1111"));
+        assert_eq!(
+            extract_request_host(&ipv6_headers).as_deref(),
+            Some("2001:db8::1")
+        );
+    }
 }
