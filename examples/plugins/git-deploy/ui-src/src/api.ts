@@ -18,7 +18,7 @@ export async function api<T = unknown>(path: string, opts: RequestInit = {}): Pr
 
 export function formatDate(epoch: number): string {
   if (!epoch) return "-";
-  return new Date(epoch * 1000).toLocaleString("id-ID", {
+  return new Date(epoch * 1000).toLocaleString("en-US", {
     day: "2-digit",
     month: "short",
     hour: "2-digit",
