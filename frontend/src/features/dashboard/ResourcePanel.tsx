@@ -45,8 +45,8 @@ export function ResourcePanel({ stats, onRefresh }: ResourcePanelProps) {
 
   return (
     <section
-      aria-label="Ringkasan server"
-      className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[8px] px-4 sm:px-5 py-4 space-y-4"
+      aria-label="Server summary"
+      className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] px-4 sm:px-5 py-4 space-y-4"
     >
       {/* Header: Hostname + Metadata Icons Row */}
       <div className="space-y-2">
@@ -57,9 +57,9 @@ export function ResourcePanel({ stats, onRefresh }: ResourcePanelProps) {
           <button
             type="button"
             onClick={onRefresh}
-            title="Muat ulang telemetri"
-            aria-label="Muat ulang telemetri"
-            className="w-8 h-8 rounded-[6px] inline-flex items-center justify-center border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] active:scale-95 transition-all cursor-pointer"
+            title="Refresh telemetry"
+            aria-label="Refresh telemetry"
+            className="w-8 h-8 rounded-[2px] inline-flex items-center justify-center border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] active:scale-95 transition-all cursor-pointer"
           >
             <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />
           </button>
