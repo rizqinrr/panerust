@@ -29,7 +29,7 @@ export function PowerSection() {
       setTarget(null);
       setNotice(res.message);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Gagal mengirim perintah daya.");
+      setError(err instanceof ApiError ? err.message : "Failed to send power command.");
     } finally {
       setBusy(false);
     }
@@ -37,13 +37,12 @@ export function PowerSection() {
 
   return (
     <Panel
-      title="Zona Bahaya: Kontrol Daya Server"
-      subtitle="Membutuhkan verifikasi ulang password admin sebelum dieksekusi"
+      title="Danger Zone: Server Power Control"
+      subtitle="Requires admin password verification before execution"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-[var(--ink-secondary)] max-w-xl">
-          Gunakan Reboot untuk memulai ulang OS host dengan aman, atau Poweroff untuk mematikan
-          server sepenuhnya.
+          Use Reboot to safely restart the host OS, or Poweroff to shut down the server completely.
         </p>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -67,7 +66,7 @@ export function PowerSection() {
             }}
           >
             <Power size={14} strokeWidth={1.75} aria-hidden="true" />
-            <span>Matikan (Poweroff)</span>
+            <span>Poweroff</span>
           </Button>
         </div>
       </div>
@@ -76,13 +75,13 @@ export function PowerSection() {
 
       <ConfirmModal
         open={target !== null}
-        title={target === "poweroff" ? "Matikan server sekarang?" : "Reboot server sekarang?"}
+        title={target === "poweroff" ? "Shut down server now?" : "Reboot server now?"}
         description={
           target === "poweroff"
-            ? "Server akan dimatikan penuh dan seluruh layanan (Immich, Bot WA, PaneRust) akan berhenti sampai dinyalakan manual."
-            : "Server akan melakukan reboot. Koneksi ke panel akan terputus sementara sampai sistem kembali menyala."
+            ? "The server will power off completely and all running services (Docker containers, PaneRust) will stop until powered on manually."
+            : "The server will reboot. Panel connectivity will be interrupted briefly until the host comes back online."
         }
-        confirmLabel={target === "poweroff" ? "Ya, Matikan Server" : "Ya, Reboot Server"}
+        confirmLabel={target === "poweroff" ? "Poweroff Server" : "Reboot Server"}
         danger
         requirePassword
         busy={busy}
