@@ -31,6 +31,8 @@ pub struct UserSettings {
     pub default_password_active: bool,
     #[serde(default)]
     pub disabled_plugins: Vec<String>,
+    #[serde(default)]
+    pub public_url: String,
 }
 
 fn default_timezone() -> String {
@@ -47,6 +49,7 @@ pub struct PublicSettings {
     pub email: String,
     pub timezone: String,
     pub check_updates: bool,
+    pub public_url: String,
     pub default_password_active: bool,
     pub version: &'static str,
     pub repo: &'static str,
@@ -90,6 +93,7 @@ impl SettingsStore {
                     check_updates: cfg.check_updates,
                     default_password_active: using_default_pwd,
                     disabled_plugins: Vec::new(),
+                    public_url: String::new(),
                 };
                 if let Err(err) = write_secure_json(&path, &seeded) {
                     tracing::warn!(?path, ?err, "Failed to seed settings.json on startup");
@@ -116,6 +120,7 @@ impl SettingsStore {
             email: s.admin_email,
             timezone: s.timezone,
             check_updates: s.check_updates,
+            public_url: s.public_url,
             default_password_active: s.default_password_active,
             version: APP_VERSION,
             repo: GITHUB_REPO,
@@ -212,6 +217,7 @@ impl SettingsStore {
             email: next.admin_email,
             timezone: next.timezone,
             check_updates: next.check_updates,
+            public_url: next.public_url,
             default_password_active: next.default_password_active,
             version: APP_VERSION,
             repo: GITHUB_REPO,
@@ -250,10 +256,21 @@ impl SettingsStore {
         Ok(())
     }
 
+    pub fn public_host(&self) -> Option<String> {
+        let raw = self
+            .inner
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .public_url
+            .clone();
+        extract_host_from_url(&raw)
+    }
+
     pub fn update_preferences(
         &self,
         timezone: Option<&str>,
         check_updates: Option<bool>,
+        public_url: Option<&str>,
     ) -> Result<PublicSettings, AppError> {
         let next = {
             let mut guard = self.inner.write().unwrap_or_else(|e| e.into_inner());
@@ -261,12 +278,30 @@ impl SettingsStore {
             if let Some(tz) = timezone {
                 let tz_clean = tz.trim();
                 if tz_clean.is_empty() || tz_clean.len() > 64 {
-                    return Err(AppError::BadRequest("Zona waktu tidak valid.".to_string()));
+                    return Err(AppError::BadRequest("Invalid timezone.".to_string()));
                 }
                 candidate.timezone = tz_clean.to_string();
             }
             if let Some(flag) = check_updates {
                 candidate.check_updates = flag;
+            }
+            if let Some(url) = public_url {
+                let trimmed = url.trim().trim_end_matches('/');
+                if trimmed.is_empty() {
+                    candidate.public_url = String::new();
+                } else {
+                    if trimmed.len() > 200
+                        || trimmed.chars().any(char::is_whitespace)
+                        || (!trimmed.starts_with("http://") && !trimmed.starts_with("https://"))
+                        || extract_host_from_url(trimmed).is_none()
+                    {
+                        return Err(AppError::BadRequest(
+                            "Public URL must start with http:// or https:// and include a valid host."
+                                .to_string(),
+                        ));
+                    }
+                    candidate.public_url = trimmed.to_string();
+                }
             }
             write_secure_json(&self.path, &candidate)?;
             *guard = candidate.clone();
@@ -278,11 +313,37 @@ impl SettingsStore {
             email: next.admin_email,
             timezone: next.timezone,
             check_updates: next.check_updates,
+            public_url: next.public_url,
             default_password_active: next.default_password_active,
             version: APP_VERSION,
             repo: GITHUB_REPO,
             power_dry_run: self.power_dry_run,
         })
+    }
+}
+
+pub fn extract_host_from_url(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let without_scheme = trimmed
+        .strip_prefix("https://")
+        .or_else(|| trimmed.strip_prefix("http://"))?;
+    let authority = without_scheme.split('/').next()?.trim();
+    if authority.is_empty() {
+        return None;
+    }
+    let host = if let Some(rest) = authority.strip_prefix('[') {
+        rest.split(']').next().unwrap_or("")
+    } else {
+        authority.split(':').next().unwrap_or("")
+    }
+    .trim();
+    if host.is_empty() {
+        None
+    } else {
+        Some(host.to_string())
     }
 }
 
@@ -343,6 +404,45 @@ mod tests {
         assert_eq!(updated.email, "rizqi@home.lan");
         assert!(store.verify_login("rizqi@home.lan", "newpass123").is_some());
         assert!(store.verify_login("merkury", "initial-pass").is_none());
+
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn public_url_validation_and_host_extraction() {
+        assert_eq!(
+            extract_host_from_url("https://panel.example.com:8443/dashboard").as_deref(),
+            Some("panel.example.com")
+        );
+        assert_eq!(
+            extract_host_from_url("http://43.157.243.48:1111").as_deref(),
+            Some("43.157.243.48")
+        );
+        assert_eq!(extract_host_from_url("not-a-url"), None);
+
+        let path = std::env::temp_dir().join(format!(
+            "panerust_public_url_{}.json",
+            std::process::id()
+        ));
+        let _ = fs::remove_file(&path);
+        let store = SettingsStore::load_or_init(&test_config(path.clone()));
+
+        assert!(store.public_host().is_none());
+        assert!(store
+            .update_preferences(None, None, Some("ftp://invalid.host"))
+            .is_err());
+
+        let updated = store
+            .update_preferences(None, None, Some("https://panel.example.com/"))
+            .expect("valid public url should save");
+        assert_eq!(updated.public_url, "https://panel.example.com");
+        assert_eq!(store.public_host().as_deref(), Some("panel.example.com"));
+
+        let cleared = store
+            .update_preferences(None, None, Some(""))
+            .expect("empty public url should clear");
+        assert_eq!(cleared.public_url, "");
+        assert!(store.public_host().is_none());
 
         let _ = fs::remove_file(&path);
     }
