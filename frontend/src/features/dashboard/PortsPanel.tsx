@@ -16,8 +16,8 @@ export function PortsPanel({ ports }: PortsPanelProps) {
 
   return (
     <Panel
-      title="Port Terbuka (Listening)"
-      subtitle="Port publik yang aktif menerima koneksi (read-only, digabung per port)"
+      title="Listening Ports"
+      subtitle="Active public ports accepting connections (read-only, grouped by port)"
       actions={
         <div className="flex items-center gap-2">
           {internalCount > 0 && (
@@ -28,20 +28,20 @@ export function PortsPanel({ ports }: PortsPanelProps) {
             >
               <span>
                 {showInternal
-                  ? "Sembunyikan internal"
-                  : `Tampilkan internal (+${internalCount})`}
+                  ? "Hide internal"
+                  : `Show internal (+${internalCount})`}
               </span>
             </Button>
           )}
           <StatusBadge tone="neutral">
-            <span className="font-mono-num">{visible.length} port</span>
+            <span className="font-mono-num">{visible.length} ports</span>
           </StatusBadge>
         </div>
       }
     >
       {visible.length === 0 ? (
         <p className="text-xs text-[var(--ink-secondary)]">
-          Tidak ada port publik terdeteksi.
+          No public ports detected.
         </p>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2">
