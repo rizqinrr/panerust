@@ -1,15 +1,30 @@
-import { HardDrive } from "lucide-react";
-import type { DiskStat } from "../../lib/types";
+import { HardDrive, Trash2 } from "lucide-react";
+import type { DiskStat, DockerDiskUsage } from "../../lib/types";
 import { formatBytes } from "../../lib/format";
-import { Panel, ProgressBar, StateView } from "../../components/ui";
+import { Button, Panel, ProgressBar, StateView } from "../../components/ui";
 
 interface DiskPanelProps {
   disks: DiskStat[];
+  dockerDisk?: DockerDiskUsage | null;
+  onRequestCleanup?: () => void;
 }
 
-export function DiskPanel({ disks }: DiskPanelProps) {
+export function DiskPanel({ disks, dockerDisk, onRequestCleanup }: DiskPanelProps) {
+  const reclaimable = dockerDisk?.total_reclaimable_bytes ?? 0;
+
   return (
-    <Panel title="Physical Storage" subtitle="Mounted physical partitions (excluding tmpfs and Docker overlays)">
+    <Panel
+      title="Physical Storage"
+      subtitle="Mounted physical partitions (excluding tmpfs and Docker overlays)"
+      actions={
+        reclaimable > 0 && onRequestCleanup ? (
+          <Button variant="secondary" size="sm" onClick={onRequestCleanup}>
+            <Trash2 size={13} strokeWidth={1.75} aria-hidden="true" />
+            <span>Clean Docker ({formatBytes(reclaimable)})</span>
+          </Button>
+        ) : undefined
+      }
+    >
       {disks.length === 0 ? (
         <StateView
           kind="empty"
