@@ -38,7 +38,7 @@ impl AppState {
         let settings = SettingsStore::load_or_init(&config);
         let files = FileVault::new(config.data_dir.clone());
         let plugins = PluginRegistry::new(config.plugins_dir.clone());
-        let supervisor = Arc::new(PluginSupervisor::new());
+        let supervisor = Arc::new(PluginSupervisor::new(config.data_dir.clone()));
         let power = PowerController::new(config.power_dry_run);
         let inner = InnerState {
             config,
