@@ -8,7 +8,8 @@ import {
   isUpdateDismissed,
   type UpdateReleaseInfo,
 } from "./lib/updates";
-import type { AuthUser, BatteryStatus, PluginsListResponse, PublicSettings, SystemStats } from "./lib/types";
+import type { AuthUser, PluginsListResponse, PublicSettings } from "./lib/types";
+import { useHostStats } from "./hooks/useHostStats";
 import { Button, ConfirmModal, StateView, ToastViewport } from "./components/ui";
 import { MobileNav } from "./components/layout/MobileNav";
 import { Sidebar } from "./components/layout/Sidebar";
@@ -35,11 +36,8 @@ export default function App() {
   const [pluginsData, setPluginsData] = useState<PluginsListResponse | null>(null);
   const [pluginsLoading, setPluginsLoading] = useState(false);
   const [pluginsError, setPluginsError] = useState<string | null>(null);
-  const [headerMeta, setHeaderMeta] = useState<{
-    batteryPercent: number | null;
-    selfRssBytes: number;
-    selfCpuPercent: number;
-  }>({ batteryPercent: null, selfRssBytes: 0, selfCpuPercent: 0 });
+
+  const host = useHostStats(Boolean(user), route.tab === "dashboard");
 
   const navigate = useCallback((tab: TabId, pluginId: string | null = null) => {
     setRoute({ tab, pluginId });
@@ -66,7 +64,7 @@ export default function App() {
       setPluginsData(res);
       setPluginsError(null);
     } catch (err) {
-      setPluginsError(err instanceof ApiError ? err.message : "Gagal memuat daftar plugin.");
+      setPluginsError(err instanceof ApiError ? err.message : "Failed to load plugins.");
     } finally {
       setPluginsLoading(false);
     }
@@ -86,32 +84,6 @@ export default function App() {
     if (!user) return;
     void refreshPlugins();
   }, [user, refreshPlugins]);
-
-  useEffect(() => {
-    if (!user) return;
-    const syncHostMeta = async () => {
-      try {
-        const [sys, bat] = await Promise.all([
-          apiRequest<SystemStats>("/api/system/stats"),
-          apiRequest<BatteryStatus>("/api/battery"),
-        ]);
-        setHeaderMeta({
-          batteryPercent: bat.present ? bat.percent : null,
-          selfRssBytes: sys.self_rss_bytes,
-          selfCpuPercent: sys.self_cpu_percent,
-        });
-      } catch {
-        // Keep previous meta on transient poll failure
-      }
-    };
-    void syncHostMeta();
-    const id = window.setInterval(() => {
-      if (document.visibilityState === "visible") {
-        void syncHostMeta();
-      }
-    }, 10000);
-    return () => window.clearInterval(id);
-  }, [user]);
 
   useEffect(() => {
     if (!user || !user.check_updates) {
@@ -140,12 +112,12 @@ export default function App() {
   );
 
   const pageTitle = useMemo(() => {
-    if (route.tab === "guide") return "Panduan Setup Server";
+    if (route.tab === "guide") return "Server Setup Guide";
     if (route.tab === "plugins" && route.pluginId && selectedPlugin) {
       return `Plugin: ${selectedPlugin.name}`;
     }
     const nav = NAV_ITEMS.find((i) => i.id === route.tab);
-    return nav?.title ?? "Dashboard Server";
+    return nav?.title ?? "Server Dashboard";
   }, [route, selectedPlugin]);
 
   useEffect(() => {
@@ -196,7 +168,7 @@ export default function App() {
   if (!authChecked) {
     return (
       <main className="min-h-dvh flex items-center justify-center p-4 bg-[var(--bg-canvas)]">
-        <StateView kind="loading" title="Memeriksa sesi login..." />
+        <StateView kind="loading" title="Checking session..." />
       </main>
     );
   }
@@ -216,9 +188,10 @@ export default function App() {
         version={user.version}
         repo={user.repo}
         username={user.username}
-        selfRssBytes={headerMeta.selfRssBytes}
-        selfCpuPercent={headerMeta.selfCpuPercent}
+        selfRssBytes={host.stats?.self_rss_bytes ?? 0}
+        selfCpuPercent={host.stats?.self_cpu_percent ?? 0}
         hasUpdate={Boolean(updateInfo?.hasUpdate)}
+        defaultPasswordActive={user.default_password_active}
         onNavigate={navigate}
         onRequestLogout={() => setLogoutModalOpen(true)}
       />
@@ -227,51 +200,49 @@ export default function App() {
         <TopBar
           title={pageTitle}
           timezone={user.timezone}
-          batteryPercent={headerMeta.batteryPercent}
+          batteryPercent={host.battery?.present ? host.battery.percent : null}
           onChangeTimezone={(tz) => void handleTimezoneChange(tz)}
           onRequestLogout={() => setLogoutModalOpen(true)}
         />
 
         <main className="flex-1 w-full px-3 sm:px-5 py-3.5 pb-24 md:pb-6 space-y-3">
-          {user.default_password_active && (
+          {user.default_password_active && route.tab === "dashboard" && (
             <div
               role="alert"
-              className="px-4 py-3 bg-[var(--amber-soft)] border border-[#E4CFA3] rounded-[4px] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--amber-ink)]"
+              className="px-4 py-3 bg-[var(--amber-soft)] border border-[var(--amber-border)] rounded-[4px] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--amber-ink)]"
             >
               <div className="flex items-center gap-2 flex-wrap">
                 <AlertTriangle size={15} strokeWidth={1.75} aria-hidden="true" />
                 <span>
-                  Kamu masih menggunakan password bawaan (<strong>admin</strong>). Segera ganti
-                  password admin demi keamanan server.
+                  You are still using the default password (<strong>admin</strong>). Change your
+                  admin password in Settings to secure this server.
                 </span>
               </div>
-              {route.tab !== "settings" && (
-                <Button variant="secondary" size="sm" onClick={() => navigate("settings")}>
-                  Ganti Password
-                </Button>
-              )}
+              <Button variant="secondary" size="sm" onClick={() => navigate("settings")}>
+                Change Password
+              </Button>
             </div>
           )}
 
           {showUpdateBanner && updateInfo && (
             <div
               role="status"
-              className="px-4 py-3 bg-[var(--sage-soft)] border border-[#B7CEBC] rounded-[4px] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--sage-ink)]"
+              className="px-4 py-3 bg-[var(--sage-soft)] border border-[var(--sage-border)] rounded-[4px] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--sage-ink)]"
             >
               <div className="flex items-center gap-2 flex-wrap">
                 <ArrowUpCircle size={15} strokeWidth={1.75} aria-hidden="true" />
                 <span>
-                  Pembaruan <strong>PaneRust v{updateInfo.latestVersion}</strong> tersedia (aktif:
-                  v{user.version}). Konfigurasi kamu tetap aman saat update.
+                  Update <strong>PaneRust v{updateInfo.latestVersion}</strong> is available (running
+                  v{user.version}). Your configuration stays intact during upgrades.
                 </span>
               </div>
               <div className="flex items-center gap-2">
                 <Button variant="primary" size="sm" onClick={() => navigate("settings")}>
-                  Lihat Cara Update
+                  View Update
                 </Button>
                 <button
                   type="button"
-                  aria-label="Tutup notifikasi update"
+                  aria-label="Dismiss update notification"
                   onClick={() => {
                     dismissUpdateVersion(updateInfo.latestVersion);
                     setBannerDismissed(true);
@@ -287,7 +258,12 @@ export default function App() {
           {route.tab === "dashboard" && (
             <DashboardView
               timezone={user.timezone}
-              onHeaderMeta={setHeaderMeta}
+              stats={host.stats}
+              battery={host.battery}
+              hostLoading={host.loading}
+              hostError={host.error}
+              onRefreshHost={host.refresh}
+              onBatteryUpdated={host.setBattery}
               onNavigate={navigate}
             />
           )}
@@ -331,9 +307,9 @@ export default function App() {
 
       <ConfirmModal
         open={logoutModalOpen}
-        title="Keluar dari PaneRust?"
-        description="Sesi login kamu di browser ini akan diakhiri dan kamu perlu memasukkan username/email serta password lagi untuk masuk."
-        confirmLabel="Ya, Keluar"
+        title="Sign out of PaneRust?"
+        description="Your current browser session will end and you will need to enter your admin credentials again to sign back in."
+        confirmLabel="Sign Out"
         danger
         busy={logoutBusy}
         onConfirm={() => void executeLogout()}
