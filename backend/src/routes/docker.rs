@@ -13,7 +13,10 @@ use serde::Deserialize;
 use crate::{
     auth::RequireAuth,
     config::load_apps_config,
-    docker::{ContainerHistoryPoint, ContainerInfo, ContainerStat, DiscoveredDockerConfig},
+    docker::{
+        ContainerHistoryPoint, ContainerInfo, ContainerStat, DiscoveredDockerConfig,
+        DockerDiskUsage, DockerPruneRequest, DockerPruneResult,
+    },
     error::AppError,
     state::AppState,
 };
@@ -27,6 +30,8 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/containers", get(list_containers))
         .route("/stats", get(get_stats))
+        .route("/disk", get(get_disk_usage))
+        .route("/prune", post(prune_disk))
         .route("/discover", get(discover_services))
         .route("/containers/{id}/{action}", post(container_action))
         .route("/containers/{id}/logs", get(container_logs))
@@ -89,6 +94,27 @@ async fn get_stats(
 ) -> Result<Json<HashMap<String, ContainerStat>>, AppError> {
     let stats = state.docker.get_stats_cached().await?;
     Ok(Json(stats))
+}
+
+async fn get_disk_usage(
+    _auth: RequireAuth,
+    State(state): State<AppState>,
+) -> Result<Json<DockerDiskUsage>, AppError> {
+    let usage = state.docker.disk_usage().await?;
+    Ok(Json(usage))
+}
+
+async fn prune_disk(
+    _auth: RequireAuth,
+    State(state): State<AppState>,
+    Json(payload): Json<DockerPruneRequest>,
+) -> Result<Json<DockerPruneResult>, AppError> {
+    let apps = load_apps_config(&state.config.apps_config_path);
+    let result = state
+        .docker
+        .prune_disk(&payload, &apps.protected_containers)
+        .await?;
+    Ok(Json(result))
 }
 
 async fn container_history(
