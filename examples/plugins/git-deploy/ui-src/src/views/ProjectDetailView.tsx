@@ -57,7 +57,7 @@ export function ProjectDetailView({
         <span className="font-semibold text-[var(--ink-primary)]">{project.name}</span>
       </nav>
 
-      <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] p-4 mb-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] p-4 mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-[15px] font-semibold text-[var(--ink-primary)] m-0">
@@ -68,14 +68,14 @@ export function ProjectDetailView({
             {failedCount > 0 && <StatusBadge status="failed" label={`${failedCount} failed`} />}
           </div>
           <p className="text-xs text-[var(--ink-secondary)] mt-1 m-0">
-            Production environment · {services.length} Compose service
+            Production environment · {services.length} Compose service{services.length === 1 ? "" : "s"}
           </p>
         </div>
 
         <button
           type="button"
           onClick={onAddService}
-          className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[4px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-xs font-semibold hover:bg-[#31513b] active:translate-y-px cursor-pointer transition-colors"
+          className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[2px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-xs font-semibold hover:bg-[#2F5039] active:translate-y-px cursor-pointer transition-colors"
         >
           <Plus size={14} />
           <span>Add Service</span>
@@ -93,17 +93,17 @@ export function ProjectDetailView({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Filter services atau repository..."
-              className="h-8 w-full pl-8 pr-2.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-sage)]"
+              placeholder="Filter services or repositories..."
+              className="h-8 w-full pl-8 pr-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-sage)]"
             />
           </div>
           <select
-            aria-label="Filter status service"
+            aria-label="Filter service status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-8 px-2.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-sage)]"
+            className="h-8 px-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-sage)]"
           >
-            <option value="all">Semua status ({services.length})</option>
+            <option value="all">All statuses ({services.length})</option>
             <option value="running">Running ({runningCount})</option>
             <option value="idle">Idle ({idleCount})</option>
             <option value="failed">Failed ({failedCount})</option>
@@ -112,23 +112,23 @@ export function ProjectDetailView({
       )}
 
       {filtered.length === 0 ? (
-        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] p-8 text-center">
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] p-8 text-center">
           <Layers size={28} className="mx-auto text-[var(--ink-secondary)] opacity-60 mb-2" />
           <p className="text-sm font-medium text-[var(--ink-primary)] m-0">
             {services.length === 0
-              ? "Belum ada service di project ini"
-              : "Tidak ada service yang cocok dengan filter"}
+              ? "No services in this project yet"
+              : "No services match the current filter"}
           </p>
           <p className="text-xs text-[var(--ink-secondary)] mt-1 mb-3">
             {services.length === 0
-              ? "Tambahkan Compose service dari GitHub repository, Git URL, atau Raw Compose."
-              : "Coba ubah filter atau kata kunci pencarian."}
+              ? "Add a Compose service from a GitHub repository, Git URL, or Raw Compose."
+              : "Try changing the status filter or search term."}
           </p>
           {services.length === 0 && (
             <button
               type="button"
               onClick={onAddService}
-              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[4px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-xs font-semibold hover:bg-[#31513b] cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[2px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-xs font-semibold hover:bg-[#2F5039] cursor-pointer"
             >
               <Plus size={14} />
               <span>Add Service</span>
@@ -141,7 +141,7 @@ export function ProjectDetailView({
             <article
               key={s.id}
               onClick={() => onOpenService(s.id)}
-              className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] rounded-[6px] p-4 cursor-pointer transition-colors flex flex-col justify-between gap-3"
+              className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] rounded-[4px] p-4 cursor-pointer transition-colors flex flex-col justify-between gap-3"
             >
               <div className="space-y-2">
                 <div className="flex items-start justify-between gap-2">
@@ -155,13 +155,13 @@ export function ProjectDetailView({
                     <StatusBadge status={s.status} />
                     <button
                       type="button"
-                      title={`Hapus service ${s.name}`}
-                      aria-label={`Hapus service ${s.name}`}
+                      title={`Delete service ${s.name}`}
+                      aria-label={`Delete service ${s.name}`}
                       onClick={(e) => {
                         e.stopPropagation();
                         onDeleteService(s);
                       }}
-                      className="inline-flex items-center justify-center w-6 h-6 rounded-[4px] text-[var(--ink-secondary)] hover:text-[var(--accent-rust)] hover:bg-[var(--accent-rust-soft)] cursor-pointer transition-colors"
+                      className="inline-flex items-center justify-center w-6 h-6 rounded-[2px] text-[var(--ink-secondary)] hover:text-[var(--accent-rust)] hover:bg-[var(--accent-rust-soft)] cursor-pointer transition-colors"
                     >
                       <Trash2 size={13} />
                     </button>
