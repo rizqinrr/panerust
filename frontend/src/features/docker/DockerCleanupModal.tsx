@@ -192,6 +192,91 @@ export function DockerCleanupModal({
           </StatusBadge>
         </label>
 
+        {/* Live Preview of Affected Items */}
+        {usage && (
+          <div className="p-3 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] space-y-2 max-h-48 overflow-y-auto">
+            <p className="text-xs font-semibold text-[var(--ink-primary)]">
+              Preview ({nothingSelected ? "nothing selected" : "items matching selection"})
+            </p>
+
+            {imagesMode !== "none" && (
+              <div className="space-y-1">
+                <p className="text-[11px] font-medium text-[var(--ink-secondary)] uppercase tracking-wider">
+                  Images
+                </p>
+                {usage.image_items.length === 0 ? (
+                  <p className="text-xs text-[var(--ink-secondary)]">No images found.</p>
+                ) : (
+                  usage.image_items.map((img) => {
+                    const willDelete =
+                      !img.in_use && (imagesMode === "all" || (imagesMode === "dangling" && img.dangling));
+                    return (
+                      <div
+                        key={img.id}
+                        className="flex items-center justify-between gap-2 text-xs font-mono-num"
+                      >
+                        <span className="truncate text-[var(--ink-primary)]">
+                          {img.tag} <span className="text-[var(--ink-secondary)]">({img.id})</span>
+                        </span>
+                        <span className="flex items-center gap-1.5 shrink-0">
+                          <span className="text-[var(--ink-secondary)]">
+                            {formatBytes(img.size_bytes)}
+                          </span>
+                          <StatusBadge tone={willDelete ? "rust" : "neutral"}>
+                            {willDelete ? "Will delete" : img.in_use ? "In use" : "Kept"}
+                          </StatusBadge>
+                        </span>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            )}
+
+            {buildCache && (
+              <div className="space-y-1 pt-1 border-t border-[var(--border-subtle)]">
+                <p className="text-[11px] font-medium text-[var(--ink-secondary)] uppercase tracking-wider">
+                  Build Cache (top inactive layers)
+                </p>
+                {usage.build_cache_items.filter((c) => !c.in_use).slice(0, 5).map((c) => (
+                  <div
+                    key={c.id}
+                    className="flex items-center justify-between gap-2 text-xs font-mono-num"
+                  >
+                    <span className="truncate text-[var(--ink-secondary)]">{c.description}</span>
+                    <span className="shrink-0 text-[var(--rust-ink)]">
+                      {formatBytes(c.size_bytes)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {stoppedContainers && (
+              <div className="space-y-1 pt-1 border-t border-[var(--border-subtle)]">
+                <p className="text-[11px] font-medium text-[var(--ink-secondary)] uppercase tracking-wider">
+                  Stopped Containers
+                </p>
+                {usage.container_items.filter((c) => c.state !== "running").length === 0 ? (
+                  <p className="text-xs text-[var(--ink-secondary)]">No stopped containers.</p>
+                ) : (
+                  usage.container_items
+                    .filter((c) => c.state !== "running")
+                    .map((c) => (
+                      <div
+                        key={c.name}
+                        className="flex items-center justify-between gap-2 text-xs font-mono-num"
+                      >
+                        <span className="truncate text-[var(--ink-primary)]">{c.name}</span>
+                        <StatusBadge tone="rust">Will delete</StatusBadge>
+                      </div>
+                    ))
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         {error && <AlertBanner tone="error">{error}</AlertBanner>}
 
         <div className="flex justify-end gap-2 pt-1">
