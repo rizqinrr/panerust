@@ -20,96 +20,93 @@ import { ResourcePanel } from "./ResourcePanel";
 
 interface DashboardViewProps {
   timezone: string;
-  onHeaderMeta: (meta: {
-    batteryPercent: number | null;
-    selfRssBytes: number;
-    selfCpuPercent: number;
-  }) => void;
+  stats: SystemStats | null;
+  battery: BatteryStatus | null;
+  hostLoading: boolean;
+  hostError: string | null;
+  onRefreshHost: (isInitial?: boolean) => Promise<void>;
+  onBatteryUpdated: (next: BatteryStatus) => void;
   onNavigate: (tab: TabId) => void;
 }
 
 export function DashboardView({
   timezone,
-  onHeaderMeta,
+  stats,
+  battery,
+  hostLoading,
+  hostError,
+  onRefreshHost,
+  onBatteryUpdated,
   onNavigate,
 }: DashboardViewProps) {
-  const [stats, setStats] = useState<SystemStats | null>(null);
-  const [battery, setBattery] = useState<BatteryStatus | null>(null);
   const [apps, setApps] = useState<AppsConfig | null>(null);
   const [appsUsage, setAppsUsage] = useState<AppsUsageResponse | null>(null);
   const [ports, setPorts] = useState<ListeningPort[]>([]);
   const [containers, setContainers] = useState<ContainerInfo[]>([]);
   const [containerStats, setContainerStats] = useState<Record<string, ContainerStat>>({});
   const [dockerAvailable, setDockerAvailable] = useState(true);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [extrasError, setExtrasError] = useState<string | null>(null);
 
-  const fetchAll = useCallback(
-    async (isInitial = false) => {
-      if (isInitial) setLoading(true);
+  const fetchExtras = useCallback(async () => {
+    try {
+      const [appsData, usageData, portsData] = await Promise.all([
+        apiRequest<AppsConfig>("/api/system/apps"),
+        apiRequest<AppsUsageResponse>("/api/system/apps/usage").catch(() => null),
+        apiRequest<ListeningPort[]>("/api/system/ports").catch(() => []),
+      ]);
+      setApps(appsData);
+      if (usageData) setAppsUsage(usageData);
+      setPorts(portsData);
+
       try {
-        const [sysData, batData, appsData, usageData, portsData] = await Promise.all([
-          apiRequest<SystemStats>("/api/system/stats"),
-          apiRequest<BatteryStatus>("/api/battery"),
-          apiRequest<AppsConfig>("/api/system/apps"),
-          apiRequest<AppsUsageResponse>("/api/system/apps/usage").catch(() => null),
-          apiRequest<ListeningPort[]>("/api/system/ports").catch(() => []),
-        ]);
-        setStats(sysData);
-        setBattery(batData);
-        setApps(appsData);
-        if (usageData) setAppsUsage(usageData);
-        setPorts(portsData);
-
-        try {
-          const cList = await apiRequest<ContainerInfo[]>("/api/docker/containers");
-          setContainers(cList);
-          setDockerAvailable(true);
-          if (cList.some((c) => c.state === "running")) {
-            const cStats = await apiRequest<Record<string, ContainerStat>>("/api/docker/stats").catch(
-              () => ({}),
-            );
-            setContainerStats(cStats);
-          } else {
-            setContainerStats({});
-          }
-        } catch {
-          setDockerAvailable(false);
-          setContainers([]);
+        const cList = await apiRequest<ContainerInfo[]>("/api/docker/containers");
+        setContainers(cList);
+        setDockerAvailable(true);
+        if (cList.some((c) => c.state === "running")) {
+          const cStats = await apiRequest<Record<string, ContainerStat>>("/api/docker/stats").catch(
+            () => ({}),
+          );
+          setContainerStats(cStats);
+        } else {
           setContainerStats({});
         }
-
-        setError(null);
-        onHeaderMeta({
-          batteryPercent: batData.present ? batData.percent : null,
-          selfRssBytes: sysData.self_rss_bytes,
-          selfCpuPercent: sysData.self_cpu_percent,
-        });
-      } catch (err) {
-        setError(err instanceof ApiError ? err.message : "Gagal memuat telemetri server.");
-      } finally {
-        if (isInitial) setLoading(false);
+      } catch {
+        setDockerAvailable(false);
+        setContainers([]);
+        setContainerStats({});
       }
+
+      setExtrasError(null);
+    } catch (err) {
+      setExtrasError(err instanceof ApiError ? err.message : "Failed to load dashboard data.");
+    }
+  }, []);
+
+  const refreshAll = useCallback(
+    async (isInitial = false) => {
+      await Promise.all([onRefreshHost(isInitial), fetchExtras()]);
     },
-    [onHeaderMeta],
+    [onRefreshHost, fetchExtras],
   );
 
   useEffect(() => {
-    void fetchAll(true);
+    void fetchExtras();
     const id = window.setInterval(() => {
       if (document.visibilityState === "visible") {
-        void fetchAll(false);
+        void fetchExtras();
       }
     }, 4000);
     return () => window.clearInterval(id);
-  }, [fetchAll]);
+  }, [fetchExtras]);
 
-  if (loading && !stats) {
+  const error = hostError ?? extrasError;
+
+  if (hostLoading && !stats) {
     return (
       <StateView
         kind="loading"
-        title="Memuat telemetri server..."
-        description="Membaca CPU, memori, jaringan, partisi disk, port aktif, dan container."
+        title="Loading server telemetry..."
+        description="Reading CPU, memory, network, disk partitions, listening ports, and containers."
       />
     );
   }
@@ -118,10 +115,10 @@ export function DashboardView({
     return (
       <StateView
         kind="error"
-        title="Gagal memuat dashboard"
+        title="Failed to load dashboard"
         description={error}
-        actionLabel="Coba Lagi"
-        onAction={() => void fetchAll(true)}
+        actionLabel="Try Again"
+        onAction={() => void refreshAll(true)}
       />
     );
   }
@@ -131,38 +128,26 @@ export function DashboardView({
       {error && (
         <p
           role="alert"
-          className="p-2.5 text-xs font-medium text-[var(--rust-ink)] bg-[var(--rust-soft)] border border-[#E6B8A8] rounded-[4px]"
+          className="p-2.5 text-xs font-medium text-[var(--rust-ink)] bg-[var(--rust-soft)] border border-[var(--rust-border)] rounded-[4px]"
         >
-          Pembaruan terakhir gagal: {error}
+          Last refresh failed: {error}
         </p>
       )}
 
-      {stats && <ResourcePanel stats={stats} onRefresh={() => void fetchAll(false)} />}
+      {stats && <ResourcePanel stats={stats} onRefresh={() => void refreshAll(false)} />}
 
       {apps && (
         <QuickAppsPanel
           apps={apps.apps}
           appsUsage={appsUsage}
-          onDetected={() => void fetchAll(false)}
+          onDetected={() => void fetchExtras()}
         />
       )}
 
       <div className={`grid grid-cols-1 ${battery?.present ? "lg:grid-cols-2" : ""} gap-3 items-start`}>
         {stats && <DiskPanel disks={stats.disks} />}
         {battery?.present && (
-          <BatteryPanel
-            battery={battery}
-            onUpdated={(next) => {
-              setBattery(next);
-              if (stats) {
-                onHeaderMeta({
-                  batteryPercent: next.present ? next.percent : null,
-                  selfRssBytes: stats.self_rss_bytes,
-                  selfCpuPercent: stats.self_cpu_percent,
-                });
-              }
-            }}
-          />
+          <BatteryPanel battery={battery} onUpdated={onBatteryUpdated} />
         )}
       </div>
 
