@@ -54,7 +54,7 @@ export function LogsModal({ container, onClose }: LogsModalProps) {
     es.onerror = () => {
       setConnected(false);
       setStreamError(
-        "Stream log terputus atau batas 2 live logs aktif tercapai. Tutup lalu buka kembali jika perlu.",
+        "Log stream disconnected or the 2-stream concurrency limit was reached. Close and reopen if needed.",
       );
       es.close();
     };
@@ -94,7 +94,7 @@ export function LogsModal({ container, onClose }: LogsModalProps) {
               Logs: {container.name}
             </h3>
             <StatusBadge tone={connected ? "sage" : "rust"}>
-              {connected ? "Terhubung (SSE)" : "Terputus"}
+              {connected ? "Connected (SSE)" : "Disconnected"}
             </StatusBadge>
           </div>
 
@@ -103,23 +103,23 @@ export function LogsModal({ container, onClose }: LogsModalProps) {
               {paused ? (
                 <>
                   <Play size={14} strokeWidth={1.75} aria-hidden="true" />
-                  <span>Lanjut Scroll</span>
+                  <span>Resume Scroll</span>
                 </>
               ) : (
                 <>
                   <Pause size={14} strokeWidth={1.75} aria-hidden="true" />
-                  <span>Jeda Scroll</span>
+                  <span>Pause Scroll</span>
                 </>
               )}
             </Button>
             <Button variant="secondary" size="sm" onClick={() => setLines([])}>
               <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
-              <span>Bersihkan</span>
+              <span>Clear</span>
             </Button>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Tutup live logs"
+              aria-label="Close live logs"
               className="btn btn-ghost btn-sm !min-h-[36px] !px-2"
             >
               <X size={16} aria-hidden="true" />
@@ -130,7 +130,7 @@ export function LogsModal({ container, onClose }: LogsModalProps) {
         {streamError && (
           <p
             role="alert"
-            className="px-4 py-2 text-xs font-medium text-[var(--rust-ink)] bg-[var(--rust-soft)] border-b border-[#E6B8A8]"
+            className="px-4 py-2 text-xs font-medium text-[var(--rust-ink)] bg-[var(--rust-soft)] border-b border-[var(--rust-border)]"
           >
             {streamError}
           </p>
@@ -141,7 +141,7 @@ export function LogsModal({ container, onClose }: LogsModalProps) {
           className="flex-1 m-0 p-3 sm:p-4 overflow-auto bg-[#182019] text-[#EEF1EB] font-mono-num text-xs leading-relaxed whitespace-pre-wrap break-words"
         >
           {lines.length === 0
-            ? "Menunggu output log container..."
+            ? "Waiting for container log output..."
             : lines.join("\n")}
         </pre>
       </div>
