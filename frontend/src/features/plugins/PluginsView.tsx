@@ -79,7 +79,7 @@ export function PluginsView({
       setCatalog(Array.isArray(json.plugins) ? json.plugins : []);
     } catch {
       setCatalogError(
-        "Gagal memuat katalog plugin dari GitHub. Pastikan browser terhubung internet.",
+        "Failed to load the plugin catalog from GitHub. Make sure your browser has internet access.",
       );
     } finally {
       setCatalogLoading(false);
@@ -102,14 +102,14 @@ export function PluginsView({
       });
       setActionMsg({
         kind: "success",
-        text: `Plugin "${toggleTarget.name}" berhasil ${nextEnabled ? "diaktifkan" : "dinonaktifkan"}.`,
+        text: `Plugin "${toggleTarget.name}" has been ${nextEnabled ? "enabled" : "disabled"}.`,
       });
       setToggleTarget(null);
       onRefresh();
     } catch (err) {
       setActionMsg({
         kind: "error",
-        text: err instanceof ApiError ? err.message : "Gagal mengubah status plugin.",
+        text: err instanceof ApiError ? err.message : "Failed to update plugin state.",
       });
       setToggleTarget(null);
     } finally {
@@ -133,15 +133,15 @@ export function PluginsView({
         }),
       });
       const okText = upgrade
-        ? `Plugin "${item.name}" berhasil diperbarui ke v${item.version}. Data konfigurasi tetap aman.`
-        : `Plugin "${item.name}" v${item.version} berhasil dipasang dan siap dipakai.`;
+        ? `Plugin "${item.name}" updated to v${item.version}. Your configuration data is preserved.`
+        : `Plugin "${item.name}" v${item.version} installed and ready to use.`;
       setActionMsg({ kind: "success", text: okText });
       pushToast("success", okText);
       setInstallTarget(null);
       setActiveSubTab("installed");
       onRefresh();
     } catch (err) {
-      const errText = err instanceof ApiError ? err.message : "Gagal memasang plugin dari katalog.";
+      const errText = err instanceof ApiError ? err.message : "Failed to install plugin from catalog.";
       setActionMsg({ kind: "error", text: errText });
       pushToast("error", errText);
       setInstallTarget(null);
@@ -160,14 +160,14 @@ export function PluginsView({
       });
       setActionMsg({
         kind: "success",
-        text: `Plugin "${uninstallTarget.name}" berhasil dihapus dari folder plugins.`,
+        text: `Plugin "${uninstallTarget.name}" removed from plugins directory.`,
       });
       setUninstallTarget(null);
       onRefresh();
     } catch (err) {
       setActionMsg({
         kind: "error",
-        text: err instanceof ApiError ? err.message : "Gagal menghapus plugin.",
+        text: err instanceof ApiError ? err.message : "Failed to uninstall plugin.",
       });
       setUninstallTarget(null);
     } finally {
@@ -179,8 +179,8 @@ export function PluginsView({
     return (
       <StateView
         kind="loading"
-        title="Memindai paket plugin..."
-        description="Membaca manifest.json di direktori plugin opsional."
+        title="Scanning plugin packages..."
+        description="Reading manifest.json files from the optional plugins directory."
       />
     );
   }
@@ -189,9 +189,9 @@ export function PluginsView({
     return (
       <StateView
         kind="error"
-        title="Gagal memuat daftar plugin"
+        title="Failed to load plugins"
         description={error}
-        actionLabel="Coba Lagi"
+        actionLabel="Try Again"
         onAction={onRefresh}
       />
     );
@@ -212,7 +212,7 @@ export function PluginsView({
               activeSubTab === "installed" ? "btn-primary" : "btn-secondary"
             }`}
           >
-            <span>Terpasang ({plugins.length})</span>
+            <span>Installed ({plugins.length})</span>
           </button>
           <button
             type="button"
@@ -221,7 +221,7 @@ export function PluginsView({
               activeSubTab === "catalog" ? "btn-primary" : "btn-secondary"
             }`}
           >
-            <span>Katalog Resmi ({catalog.length})</span>
+            <span>Official Catalog ({catalog.length})</span>
           </button>
         </div>
 
@@ -239,7 +239,7 @@ export function PluginsView({
             className={catalogLoading ? "animate-spin" : ""}
             aria-hidden="true"
           />
-          <span>Pindai Ulang</span>
+          <span>Rescan</span>
         </Button>
       </div>
 
@@ -248,20 +248,20 @@ export function PluginsView({
       {activeSubTab === "installed" ? (
         plugins.length === 0 ? (
           <Panel
-            title="Belum ada plugin opsional terpasang"
-            subtitle={`Direktori plugin: ${data?.plugins_dir ?? "./plugins"}`}
+            title="No optional plugins installed"
+            subtitle={`Plugins directory: ${data?.plugins_dir ?? "./plugins"}`}
             actions={
               <Button variant="primary" size="sm" onClick={() => setActiveSubTab("catalog")}>
                 <Download size={14} aria-hidden="true" />
-                <span>Lihat Katalog</span>
+                <span>Browse Catalog</span>
               </Button>
             }
           >
             <div className="space-y-3 text-xs text-[var(--ink-secondary)] leading-relaxed">
               <p className="text-sm text-[var(--ink-primary)]">
-                PaneRust Core berjalan bersih tanpa beban plugin tambahan (
-                <strong>0 MB overhead</strong>). Buka tab <strong>Katalog Resmi</strong> untuk
-                pasang plugin 1-klik atau salin paket secara manual ke{" "}
+                PaneRust Core runs clean with zero plugin overhead (
+                <strong>0 MB overhead</strong>). Open the <strong>Official Catalog</strong> tab for
+                1-click installs, or unpack packages manually into{" "}
                 <code className="font-mono-num">{data?.plugins_dir ?? "./plugins"}</code>.
               </p>
             </div>
@@ -293,11 +293,11 @@ export function PluginsView({
                         <StatusBadge tone="amber">Update v{catItem.version}</StatusBadge>
                       )}
                       {!plugin.enabled ? (
-                        <StatusBadge tone="neutral">Nonaktif</StatusBadge>
+                        <StatusBadge tone="neutral">Disabled</StatusBadge>
                       ) : plugin.reachable ? (
-                        <StatusBadge tone="sage">Aktif &amp; Terhubung</StatusBadge>
+                        <StatusBadge tone="sage">Active &amp; Connected</StatusBadge>
                       ) : (
-                        <StatusBadge tone="amber">Aktif (Daemon Mati)</StatusBadge>
+                        <StatusBadge tone="amber">Active (Daemon Offline)</StatusBadge>
                       )}
                     </div>
                     {plugin.description && (
@@ -305,7 +305,7 @@ export function PluginsView({
                     )}
                     <p className="text-xs font-mono-num text-[var(--ink-secondary)]">
                       id: {plugin.id} · transport: {plugin.transport_summary}
-                      {plugin.author ? ` · oleh ${plugin.author}` : ""}
+                      {plugin.author ? ` · by ${plugin.author}` : ""}
                     </p>
                   </div>
 
@@ -317,13 +317,13 @@ export function PluginsView({
                         onClick={() => setInstallTarget({ item: catItem, upgrade: true })}
                       >
                         <ArrowUpCircle size={14} strokeWidth={1.75} aria-hidden="true" />
-                        <span>Perbarui v{catItem.version}</span>
+                        <span>Update v{catItem.version}</span>
                       </Button>
                     )}
                     {plugin.enabled && plugin.has_ui && (
                       <Button variant="primary" size="sm" onClick={() => onOpenPlugin(plugin.id)}>
                         <ExternalLink size={14} strokeWidth={1.75} aria-hidden="true" />
-                        <span>Buka Plugin</span>
+                        <span>Open Plugin</span>
                       </Button>
                     )}
                     <Button
@@ -332,7 +332,7 @@ export function PluginsView({
                       onClick={() => setToggleTarget(plugin)}
                     >
                       <Power size={14} strokeWidth={1.75} aria-hidden="true" />
-                      <span>{plugin.enabled ? "Nonaktifkan" : "Aktifkan"}</span>
+                      <span>{plugin.enabled ? "Disable" : "Enable"}</span>
                     </Button>
                     <Button
                       variant="secondary"
@@ -368,7 +368,7 @@ export function PluginsView({
           {catalogError && <AlertBanner tone="error">{catalogError}</AlertBanner>}
 
           {catalogLoading && catalog.length === 0 ? (
-            <StateView kind="loading" title="Memuat katalog plugin resmi..." />
+            <StateView kind="loading" title="Loading official plugin catalog..." />
           ) : (
             catalog.map((item) => {
               const isInstalled = installedIds.has(item.id);
@@ -385,7 +385,7 @@ export function PluginsView({
                         </h3>
                         <StatusBadge tone="neutral">v{item.version}</StatusBadge>
                         <StatusBadge tone="sage">{item.category}</StatusBadge>
-                        {isInstalled && <StatusBadge tone="sage">Terpasang</StatusBadge>}
+                        {isInstalled && <StatusBadge tone="sage">Installed</StatusBadge>}
                       </div>
                       <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
                         {item.description}
@@ -415,7 +415,7 @@ export function PluginsView({
                         }
                       >
                         <Terminal size={14} strokeWidth={1.75} aria-hidden="true" />
-                        <span>Cara Manual</span>
+                        <span>Manual CLI</span>
                       </Button>
                       {!isInstalled && (
                         <Button
@@ -424,7 +424,7 @@ export function PluginsView({
                           onClick={() => setInstallTarget({ item, upgrade: false })}
                         >
                           <Download size={14} strokeWidth={1.75} aria-hidden="true" />
-                          <span>Instal 1-Klik</span>
+                          <span>1-Click Install</span>
                         </Button>
                       )}
                     </div>
@@ -440,15 +440,15 @@ export function PluginsView({
         open={toggleTarget !== null}
         title={
           toggleTarget?.enabled
-            ? `Nonaktifkan plugin "${toggleTarget.name}"?`
-            : `Aktifkan plugin "${toggleTarget?.name ?? ""}"?`
+            ? `Disable plugin "${toggleTarget.name}"?`
+            : `Enable plugin "${toggleTarget?.name ?? ""}"?`
         }
         description={
           toggleTarget?.enabled
-            ? "Endpoint proxy dan menu UI plugin ini akan disembunyikan. File plugin tetap ada di folder plugins/."
-            : "Menu plugin dan endpoint proxy-nya akan aktif kembali di PaneRust."
+            ? "This plugin's proxy endpoints and UI menu will be hidden. Its files remain in the plugins/ directory."
+            : "This plugin's menu and proxy endpoints will be re-enabled in PaneRust."
         }
-        confirmLabel={toggleTarget?.enabled ? "Ya, Nonaktifkan" : "Ya, Aktifkan"}
+        confirmLabel={toggleTarget?.enabled ? "Disable Plugin" : "Enable Plugin"}
         danger={toggleTarget?.enabled}
         busy={busy}
         onConfirm={() => void executeToggle()}
@@ -459,17 +459,17 @@ export function PluginsView({
         open={installTarget !== null}
         title={
           installTarget?.upgrade
-            ? `Perbarui plugin "${installTarget.item.name}" ke v${installTarget.item.version}?`
-            : `Instal plugin "${installTarget?.item.name ?? ""}" v${installTarget?.item.version ?? ""}?`
+            ? `Update plugin "${installTarget.item.name}" to v${installTarget.item.version}?`
+            : `Install plugin "${installTarget?.item.name ?? ""}" v${installTarget?.item.version ?? ""}?`
         }
         description={
           installTarget
             ? installTarget.upgrade
-              ? "Paket baru akan diunduh dari GitHub resmi, diverifikasi SHA256, dan menimpa file plugin tanpa menghapus data konfigurasi kamu."
-              : `Paket akan diunduh dari GitHub resmi dan diverifikasi SHA256. Risiko & izin: ${installTarget.item.risk_note}`
+              ? "The new package will be downloaded from the official GitHub release, SHA256-verified, and unpacked without deleting your configuration data."
+              : `Package will be downloaded from the official GitHub release and SHA256-verified. Permissions & risk note: ${installTarget.item.risk_note}`
             : ""
         }
-        confirmLabel={installTarget?.upgrade ? "Ya, Perbarui Plugin" : "Ya, Instal Plugin"}
+        confirmLabel={installTarget?.upgrade ? "Update Plugin" : "Install Plugin"}
         busy={busy}
         onConfirm={() => void executeInstall()}
         onClose={() => setInstallTarget(null)}
@@ -478,8 +478,8 @@ export function PluginsView({
       <ConfirmModal
         open={uninstallTarget !== null}
         title={`Uninstall plugin "${uninstallTarget?.name ?? ""}"?`}
-        description={`Peringatan risiko: seluruh folder "${uninstallTarget?.id ?? ""}" beserta konfigurasi lokal di dalamnya akan dihapus permanen. Core PaneRust (.env, settings.json, apps.json) dan data backup tetap aman.`}
-        confirmLabel="Ya, Uninstall Plugin"
+        description={`Warning: the entire "${uninstallTarget?.id ?? ""}" folder and its local config will be permanently removed. PaneRust core files (.env, settings.json, apps.json) and backups remain safe.`}
+        confirmLabel="Uninstall Plugin"
         danger
         busy={busy}
         onConfirm={() => void executeUninstall()}
@@ -488,39 +488,39 @@ export function PluginsView({
 
       <Modal
         open={manualModalItem !== null}
-        title={`Perintah Terminal: ${manualModalItem?.title ?? ""}`}
+        title={`Terminal Commands: ${manualModalItem?.title ?? ""}`}
         titleId="plugin-manual-modal-title"
         onClose={() => setManualModalItem(null)}
       >
         {manualModalItem && (
           <div className="space-y-4 text-xs">
-            <div className="p-3 bg-[var(--amber-soft)] border border-[#E4CFA3] rounded-[4px] flex items-start gap-2 text-[var(--amber-ink)]">
+            <div className="p-3 bg-[var(--amber-soft)] border border-[var(--amber-border)] rounded-[4px] flex items-start gap-2 text-[var(--amber-ink)]">
               <ShieldAlert size={15} className="shrink-0 mt-0.5" aria-hidden="true" />
               <span>
-                Setelah menjalankan perintah instal/uninstall manual di server, klik tombol{" "}
-                <strong>Pindai Ulang</strong> di halaman ini.
+                After running manual install or uninstall commands on the server, click{" "}
+                <strong>Rescan</strong> on this page.
               </span>
             </div>
 
             <div className="space-y-1.5">
-              <p className="font-semibold text-[var(--ink-primary)]">Instal Manual:</p>
+              <p className="font-semibold text-[var(--ink-primary)]">Manual Install:</p>
               <div className="flex items-center justify-between gap-2 px-3 py-2 bg-[#182019] text-[#EEF1EB] rounded-[4px] font-mono-num overflow-x-auto">
                 <code className="whitespace-nowrap">{manualModalItem.installCmd}</code>
-                <CopyButton value={manualModalItem.installCmd} label="Salin perintah instal" />
+                <CopyButton value={manualModalItem.installCmd} label="Copy install command" />
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <p className="font-semibold text-[var(--rust-ink)]">Uninstall Manual:</p>
+              <p className="font-semibold text-[var(--rust-ink)]">Manual Uninstall:</p>
               <div className="flex items-center justify-between gap-2 px-3 py-2 bg-[#182019] text-[#EEF1EB] rounded-[4px] font-mono-num overflow-x-auto">
                 <code className="whitespace-nowrap">{manualModalItem.uninstallCmd}</code>
-                <CopyButton value={manualModalItem.uninstallCmd} label="Salin perintah uninstall" />
+                <CopyButton value={manualModalItem.uninstallCmd} label="Copy uninstall command" />
               </div>
             </div>
 
             <div className="pt-2 border-t border-[var(--border-subtle)] flex justify-end">
               <Button variant="ghost" size="sm" onClick={() => setManualModalItem(null)}>
-                Tutup
+                Close
               </Button>
             </div>
           </div>
