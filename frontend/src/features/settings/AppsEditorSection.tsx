@@ -63,7 +63,7 @@ export function AppsEditorSection({
     setRemoveTarget(null);
     setMsg({
       kind: "success",
-      text: "Kartu pintasan dihapus dari editor. Klik 'Simpan apps.json' untuk menerapkan.",
+      text: "Shortcut card removed from editor. Click 'Save apps.json' to apply.",
     });
   };
 
@@ -97,7 +97,7 @@ export function AppsEditorSection({
       if (res.suggested_apps.length === 0) {
         setMsg({
           kind: "error",
-          text: "Tidak ada container Docker yang terdeteksi pada host ini.",
+          text: "No Docker containers detected on this host.",
         });
         return;
       }
@@ -114,7 +114,7 @@ export function AppsEditorSection({
       setProtectedText(mergedProtected.join(", "));
       setMsg({
         kind: "success",
-        text: `Terdeteksi ${res.containers.length} container (${res.suggested_apps.length} layanan, ${res.suggested_protected.length} protected). Review lalu klik Simpan apps.json.`,
+        text: `Detected ${res.containers.length} containers (${res.suggested_apps.length} services, ${res.suggested_protected.length} protected). Review and click Save apps.json.`,
       });
     } catch (err) {
       setMsg({
@@ -122,7 +122,7 @@ export function AppsEditorSection({
         text:
           err instanceof ApiError
             ? err.message
-            : "Docker daemon tidak aktif, auto-deteksi belum tersedia.",
+            : "Docker daemon is not running; auto-detection is unavailable.",
       });
     } finally {
       setDiscoverBusy(false);
@@ -152,13 +152,13 @@ export function AppsEditorSection({
       setSaveConfirmOpen(false);
       setMsg({
         kind: "success",
-        text: "Konfigurasi apps.json berhasil diperbarui tanpa restart.",
+        text: "apps.json updated without restart.",
       });
     } catch (err) {
       setSaveConfirmOpen(false);
       setMsg({
         kind: "error",
-        text: err instanceof ApiError ? err.message : "Gagal menyimpan apps.json.",
+        text: err instanceof ApiError ? err.message : "Failed to save apps.json.",
       });
     } finally {
       setBusy(false);
@@ -168,8 +168,8 @@ export function AppsEditorSection({
   return (
     <>
       <Panel
-        title="Kelola Kartu Layanan (apps.json)"
-        subtitle="Hanya mengatur pintasan & mapping stats di Dashboard (tidak pernah menghapus container Docker asli)"
+        title="Service Cards & Protected Containers (apps.json)"
+        subtitle="Manages Dashboard shortcuts and stats mapping only (never deletes real Docker containers)"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -179,11 +179,11 @@ export function AppsEditorSection({
               onClick={() => void handleAutoDetectDocker()}
             >
               <ScanSearch size={14} strokeWidth={1.75} aria-hidden="true" />
-              <span>{discoverBusy ? "Mendeteksi..." : "Auto-Deteksi Docker"}</span>
+              <span>{discoverBusy ? "Detecting..." : "Auto-Detect Docker"}</span>
             </Button>
             <Button variant="secondary" size="sm" onClick={addAppRow}>
               <Plus size={14} strokeWidth={1.75} aria-hidden="true" />
-              <span>Tambah Kartu</span>
+              <span>Add Card</span>
             </Button>
           </div>
         }
@@ -191,7 +191,7 @@ export function AppsEditorSection({
         <div className="space-y-4">
           {appsCfg.apps.length === 0 ? (
             <p className="text-xs text-[var(--ink-secondary)]">
-              Belum ada kartu pintasan. Klik "Auto-Deteksi Docker" atau "Tambah Kartu".
+              No shortcut cards yet. Click "Auto-Detect Docker" or "Add Card".
             </p>
           ) : (
             <div className="space-y-3">
@@ -202,7 +202,7 @@ export function AppsEditorSection({
                 >
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <TextInput
-                      label="Nama"
+                      label="Name"
                       value={app.name}
                       onChange={(e) => updateAppField(idx, "name", e.target.value)}
                       placeholder="Immich"
@@ -225,7 +225,7 @@ export function AppsEditorSection({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end">
                     <TextInput
-                      label="Deskripsi Singkat"
+                      label="Short Description"
                       value={app.description}
                       onChange={(e) => updateAppField(idx, "description", e.target.value)}
                       placeholder="Photo & video backup"
@@ -234,7 +234,7 @@ export function AppsEditorSection({
                       <div className="flex-1">
                         <TextInput
                           mono
-                          label="Container terkait (pisahkan koma)"
+                          label="Linked containers (comma-separated)"
                           value={(app.containers ?? []).join(", ")}
                           onChange={(e) => updateAppField(idx, "containers", e.target.value)}
                           placeholder="immich_server, immich_postgres"
@@ -244,11 +244,11 @@ export function AppsEditorSection({
                         variant="danger"
                         size="sm"
                         onClick={() =>
-                          setRemoveTarget({ idx, name: app.name.trim() || `Kartu #${idx + 1}` })
+                          setRemoveTarget({ idx, name: app.name.trim() || `Card #${idx + 1}` })
                         }
                       >
                         <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
-                        <span>Hapus Kartu</span>
+                        <span>Remove</span>
                       </Button>
                     </div>
                   </div>
@@ -256,7 +256,7 @@ export function AppsEditorSection({
                   {discovered && discovered.containers.length > 0 && (
                     <div className="pt-2 border-t border-[var(--border-subtle)] space-y-1.5">
                       <span className="block text-xs text-[var(--ink-secondary)]">
-                        Klik untuk hubungkan container dari Docker:
+                        Click to link Docker containers:
                       </span>
                       <div className="flex flex-wrap gap-1.5">
                         {discovered.containers.map((c) => {
@@ -288,7 +288,7 @@ export function AppsEditorSection({
                 htmlFor="set-protected"
                 className="block text-xs font-medium text-[var(--ink-secondary)]"
               >
-                Protected Containers (wajib ketik nama saat Stop/Restart)
+                Protected Containers (require typing exact name on Stop/Restart/Remove)
               </label>
               {discovered && discovered.suggested_protected.length > 0 && (
                 <Button
@@ -302,7 +302,7 @@ export function AppsEditorSection({
                   }}
                 >
                   <ShieldCheck size={14} strokeWidth={1.75} aria-hidden="true" />
-                  <span>Auto-Tandai Database/Kritis</span>
+                  <span>Auto-Mark Critical Services</span>
                 </Button>
               )}
             </div>
@@ -331,7 +331,7 @@ export function AppsEditorSection({
               mono
               value={protectedText}
               onChange={(e) => setProtectedText(e.target.value)}
-              placeholder="immich_postgres, immich_server, immich_redis (atau pilih dari Docker di atas)"
+              placeholder="immich_postgres, immich_server, immich_redis (or select from Docker above)"
             />
           </div>
 
@@ -345,7 +345,7 @@ export function AppsEditorSection({
               onClick={() => setSaveConfirmOpen(true)}
             >
               <Save size={14} strokeWidth={1.75} aria-hidden="true" />
-              <span>Simpan apps.json</span>
+              <span>Save apps.json</span>
             </Button>
           </div>
         </div>
@@ -353,9 +353,9 @@ export function AppsEditorSection({
 
       <ConfirmModal
         open={removeTarget !== null}
-        title={`Hapus kartu pintasan "${removeTarget?.name ?? ""}"?`}
-        description="Tindakan ini hanya menghapus kartu pintasan dari editor Dashboard. Container Docker dan data aplikasi aslinya TIDAK akan terhapus. Perubahan baru permanen setelah kamu klik Simpan apps.json."
-        confirmLabel="Ya, Hapus Kartu"
+        title={`Remove shortcut card "${removeTarget?.name ?? ""}"?`}
+        description="This only removes the shortcut card from the Dashboard editor. Your Docker containers and application data will NOT be deleted. Changes take effect after clicking Save apps.json."
+        confirmLabel="Remove Card"
         danger
         onConfirm={confirmRemoveAppRow}
         onClose={() => setRemoveTarget(null)}
@@ -363,9 +363,9 @@ export function AppsEditorSection({
 
       <ConfirmModal
         open={saveConfirmOpen}
-        title="Simpan konfigurasi apps.json?"
-        description="Daftar kartu aplikasi di Dashboard dan proteksi container di tab Docker akan langsung diperbarui."
-        confirmLabel="Ya, Simpan apps.json"
+        title="Save apps.json configuration?"
+        description="Dashboard app cards and protected container rules in the Docker tab will be updated immediately."
+        confirmLabel="Save apps.json"
         busy={busy}
         onConfirm={() => void executeAppsSave()}
         onClose={() => setSaveConfirmOpen(false)}
