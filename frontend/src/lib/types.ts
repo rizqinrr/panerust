@@ -14,6 +14,7 @@ export interface PublicSettings {
   email: string;
   timezone: string;
   check_updates: boolean;
+  public_url: string;
   default_password_active: boolean;
   version: string;
   repo: string;
