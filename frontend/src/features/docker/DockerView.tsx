@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { HardDrive, RefreshCw, Trash2 } from "lucide-react";
 import { apiRequest, ApiError } from "../../lib/api";
-import type { ContainerInfo, ContainerStat } from "../../lib/types";
+import { formatBytes } from "../../lib/format";
+import type { ContainerInfo, ContainerStat, DockerDiskUsage } from "../../lib/types";
 import { Button, ConfirmModal, SearchInput, StateView, StatusBadge } from "../../components/ui";
 import { ContainerRow } from "./ContainerRow";
+import { DockerCleanupModal } from "./DockerCleanupModal";
 import { LogsModal } from "./LogsModal";
 
 interface PendingAction {
@@ -14,6 +16,8 @@ interface PendingAction {
 export function DockerView() {
   const [containers, setContainers] = useState<ContainerInfo[]>([]);
   const [statsMap, setStatsMap] = useState<Record<string, ContainerStat>>({});
+  const [diskUsage, setDiskUsage] = useState<DockerDiskUsage | null>(null);
+  const [cleanupOpen, setCleanupOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -24,8 +28,12 @@ export function DockerView() {
 
   const fetchStats = useCallback(async () => {
     try {
-      const stats = await apiRequest<Record<string, ContainerStat>>("/api/docker/stats");
+      const [stats, disk] = await Promise.all([
+        apiRequest<Record<string, ContainerStat>>("/api/docker/stats"),
+        apiRequest<DockerDiskUsage>("/api/docker/disk").catch(() => null),
+      ]);
       setStatsMap(stats);
+      if (disk) setDiskUsage(disk);
     } catch {
       // Keep previous stats silently if stats poll fails transiently
     }
@@ -114,18 +122,51 @@ export function DockerView() {
           )}
         </div>
 
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => {
-            void fetchContainers(false);
-            void fetchStats();
-          }}
-        >
-          <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />
-          <span>Refresh</span>
-        </Button>
+        <div className="flex items-center gap-2 flex-wrap">
+          {diskUsage && (
+            <Button
+              variant={diskUsage.total_reclaimable_bytes > 0 ? "primary" : "secondary"}
+              size="sm"
+              onClick={() => setCleanupOpen(true)}
+            >
+              <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span>
+                Clean Disk ({formatBytes(diskUsage.total_reclaimable_bytes)})
+              </span>
+            </Button>
+          )}
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              void fetchContainers(false);
+              void fetchStats();
+            }}
+          >
+            <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />
+            <span>Refresh</span>
+          </Button>
+        </div>
       </div>
+
+      {diskUsage && (
+        <div className="px-3.5 py-2.5 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2 text-[var(--ink-secondary)]">
+            <HardDrive size={14} strokeWidth={1.75} aria-hidden="true" />
+            <span className="font-medium text-[var(--ink-primary)]">Docker Storage:</span>
+            <span className="font-mono-num">
+              Images {formatBytes(diskUsage.images.total_bytes)} · Build Cache{" "}
+              {formatBytes(diskUsage.build_cache.total_bytes)} · Volumes{" "}
+              {formatBytes(diskUsage.volumes.total_bytes)}
+            </span>
+          </div>
+          <StatusBadge tone={diskUsage.total_reclaimable_bytes > 0 ? "amber" : "sage"}>
+            <span className="font-mono-num">
+              {formatBytes(diskUsage.total_reclaimable_bytes)} reclaimable
+            </span>
+          </StatusBadge>
+        </div>
+      )}
 
       <SearchInput
         id="docker-search"
@@ -229,6 +270,16 @@ export function DockerView() {
       />
 
       <LogsModal container={logsTarget} onClose={() => setLogsTarget(null)} />
+
+      <DockerCleanupModal
+        open={cleanupOpen}
+        usage={diskUsage}
+        onCleaned={() => {
+          void fetchContainers(false);
+          void fetchStats();
+        }}
+        onClose={() => setCleanupOpen(false)}
+      />
     </div>
   );
 }
