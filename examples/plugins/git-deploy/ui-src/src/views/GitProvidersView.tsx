@@ -63,9 +63,9 @@ export function GitProvidersView({
       setPatToken("");
       setShowPat(false);
       await onChanged();
-      onNotify("Akun GitHub (PAT) berhasil dihubungkan.");
+      onNotify("GitHub account (PAT) connected.");
     } catch (err) {
-      onNotify((err as Error).message || "Gagal menyimpan PAT.", true);
+      onNotify((err as Error).message || "Failed to save PAT.", true);
     } finally {
       setSavingPat(false);
     }
@@ -73,13 +73,13 @@ export function GitProvidersView({
 
   return (
     <div className="space-y-3">
-      <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] p-4">
+      <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] p-4">
         <h1 className="text-[15px] font-semibold text-[var(--ink-primary)] m-0">Git Providers</h1>
         <p className="text-xs text-[var(--ink-secondary)] mt-1 m-0">
-          Hubungkan akun GitHub kamu 1-klik memakai sesi browser GitHub yang sudah login, atau pakai Personal Access Token (PAT).
+          Connect your GitHub account in 1 click using your active browser session, or use a Personal Access Token (PAT).
         </p>
 
-        <div className="mt-4 p-4 rounded-[6px] border border-[#c3d6c8] bg-[var(--accent-sage-soft)]/70">
+        <div className="mt-4 p-4 rounded-[4px] border border-[var(--accent-sage-border)] bg-[var(--accent-sage-soft)]/70">
           <div className="flex items-center gap-2 mb-1.5">
             <Github size={16} className="text-[var(--accent-sage-ink)]" />
             <h2 className="text-[13.5px] font-semibold text-[var(--accent-sage-ink)] m-0">
@@ -88,9 +88,9 @@ export function GitProvidersView({
           </div>
 
           <ol className="text-xs text-[var(--ink-secondary)] space-y-1 pl-4 my-2.5 list-decimal">
-            <li>Klik tombol <strong>Connect GitHub</strong> di bawah (pastikan kamu sudah login GitHub di browser ini).</li>
-            <li>Setujui pembuatan GitHub App pribadi di akun kamu, lalu pilih repository yang diizinkan.</li>
-            <li>Browser otomatis kembali ke PaneRust dan repository langsung muncul di menu Service.</li>
+            <li>Click <strong>Connect GitHub</strong> below (make sure you are signed into GitHub in this browser).</li>
+            <li>Approve creating a private GitHub App on your account, then choose which repositories to grant access to.</li>
+            <li>Your browser will redirect back to PaneRust and your repositories will appear in the Service selector.</li>
           </ol>
 
           <form
@@ -104,12 +104,12 @@ export function GitProvidersView({
               type="text"
               value={orgName}
               onChange={(e) => setOrgName(e.target.value)}
-              placeholder="Opsional: nama organization (kosongkan jika akun pribadi)"
-              className="h-8 flex-1 min-w-[220px] max-w-sm px-2.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-sage)]"
+              placeholder="Optional: organization name (leave blank for personal account)"
+              className="h-8 flex-1 min-w-[220px] max-w-sm px-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-sage)]"
             />
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-[4px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-xs font-semibold hover:bg-[#31513b] active:translate-y-px cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-[2px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-xs font-semibold hover:bg-[#2F5039] active:translate-y-px cursor-pointer transition-colors"
             >
               <span>Connect GitHub</span>
               <ExternalLink size={13} />
@@ -124,7 +124,7 @@ export function GitProvidersView({
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] bg-transparent border-0 p-0 cursor-pointer"
           >
             <KeyRound size={13} />
-            <span>Atau hubungkan via Personal Access Token (PAT)</span>
+            <span>Or connect via Personal Access Token (PAT)</span>
             <ChevronDown
               size={14}
               className={`transition-transform ${showPat ? "rotate-180" : ""}`}
@@ -138,14 +138,14 @@ export function GitProvidersView({
             >
               <div>
                 <label className="block text-[11px] font-semibold text-[var(--ink-secondary)] mb-1">
-                  Nama Label Akun
+                  Account Label
                 </label>
                 <input
                   required
                   value={patLabel}
                   onChange={(e) => setPatLabel(e.target.value)}
-                  placeholder="GitHub Personal / Kantor"
-                  className="h-8 w-full px-2.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs"
+                  placeholder="Personal / Work GitHub"
+                  className="h-8 w-full px-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs"
                 />
               </div>
               <div>
@@ -158,16 +158,16 @@ export function GitProvidersView({
                   value={patToken}
                   onChange={(e) => setPatToken(e.target.value)}
                   placeholder="github_pat_..."
-                  className="h-8 w-full px-2.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-mono-num"
+                  className="h-8 w-full px-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-mono-num"
                 />
               </div>
               <div>
                 <button
                   type="submit"
                   disabled={savingPat}
-                  className="h-8 px-3.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-primary)] text-xs font-semibold hover:bg-[var(--bg-subtle)] cursor-pointer disabled:opacity-50"
+                  className="h-8 px-3.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-primary)] text-xs font-semibold hover:bg-[var(--bg-subtle)] cursor-pointer disabled:opacity-50"
                 >
-                  {savingPat ? "Menyimpan..." : "Simpan PAT"}
+                  {savingPat ? "Saving..." : "Save PAT"}
                 </button>
               </div>
             </form>
@@ -175,21 +175,21 @@ export function GitProvidersView({
         </div>
       </section>
 
-      <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] p-4">
+      <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] p-4">
         <h2 className="text-[13.5px] font-semibold text-[var(--ink-primary)] m-0 mb-2.5">
-          Akun Terhubung ({providers.length})
+          Connected Accounts ({providers.length})
         </h2>
 
         {providers.length === 0 ? (
           <p className="text-xs text-[var(--ink-secondary)] m-0">
-            Belum ada akun GitHub terhubung. Gunakan tombol <strong>Connect GitHub</strong> di atas.
+            No GitHub accounts connected yet. Use the <strong>Connect GitHub</strong> button above.
           </p>
         ) : (
           <div className="space-y-2">
             {providers.map((p) => (
               <div
                 key={p.id}
-                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 rounded-[5px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/50"
+                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/50"
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <Github size={15} className="text-[var(--ink-primary)] shrink-0" />
@@ -203,7 +203,7 @@ export function GitProvidersView({
                     <a
                       target="_top"
                       href={`https://github.com/apps/${encodeURIComponent(p.app_slug)}/installations/new?state=${encodeURIComponent(p.id)}`}
-                      className="inline-flex items-center gap-1 h-7 px-2.5 rounded-[4px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-[11.5px] font-semibold no-underline hover:bg-[#31513b]"
+                      className="inline-flex items-center gap-1 h-7 px-2.5 rounded-[2px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-[11.5px] font-semibold no-underline hover:bg-[#2F5039]"
                     >
                       <span>Install Repos</span>
                       <ExternalLink size={12} />
@@ -214,19 +214,19 @@ export function GitProvidersView({
                       target="_blank"
                       rel="noreferrer"
                       href={`https://github.com/settings/installations/${p.installation_id}`}
-                      title="Ubah izin repository di GitHub (All repositories atau tambah/hapus repo)"
-                      className="inline-flex items-center gap-1 h-7 px-2.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-primary)] text-[11.5px] font-semibold no-underline hover:bg-[var(--bg-subtle)]"
+                      title="Manage repository access on GitHub (All repositories or select specific repos)"
+                      className="inline-flex items-center gap-1 h-7 px-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-primary)] text-[11.5px] font-semibold no-underline hover:bg-[var(--bg-subtle)]"
                     >
-                      <span>Kelola Repos</span>
+                      <span>Manage Repos</span>
                       <ExternalLink size={12} />
                     </a>
                   )}
                   <button
                     type="button"
-                    title={`Putuskan ${p.label}`}
-                    aria-label={`Putuskan ${p.label}`}
+                    title={`Disconnect ${p.label}`}
+                    aria-label={`Disconnect ${p.label}`}
                     onClick={() => onDeleteProvider(p)}
-                    className="inline-flex items-center justify-center w-7 h-7 rounded-[4px] text-[var(--ink-secondary)] hover:text-[var(--accent-rust)] hover:bg-[var(--accent-rust-soft)] cursor-pointer transition-colors"
+                    className="inline-flex items-center justify-center w-7 h-7 rounded-[2px] text-[var(--ink-secondary)] hover:text-[var(--accent-rust)] hover:bg-[var(--accent-rust-soft)] cursor-pointer transition-colors"
                   >
                     <Trash2 size={14} />
                   </button>
