@@ -23,23 +23,23 @@ export function MkdirModal({ open, busy, error, onSubmit, onClose }: MkdirModalP
   };
 
   return (
-    <Modal open={open} title="Buat Folder Baru" titleId="mkdir-title" size="sm" busy={busy} onClose={onClose}>
+    <Modal open={open} title="New Folder" titleId="mkdir-title" size="sm" busy={busy} onClose={onClose}>
       <form onSubmit={handleForm} className="space-y-4">
         <TextInput
           id="mkdir-name"
-          label="Nama Folder"
+          label="Folder Name"
           autoFocus
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Contoh: backup-2026"
+          placeholder="e.g. backups-2026"
         />
         {error && <AlertBanner tone="error">{error}</AlertBanner>}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose} disabled={busy}>
-            Batal
+            Cancel
           </Button>
           <Button type="submit" variant="primary" disabled={!name.trim() || busy}>
-            {busy ? "Membuat..." : "Buat Folder"}
+            {busy ? "Creating..." : "Create Folder"}
           </Button>
         </div>
       </form>
@@ -77,11 +77,11 @@ export function RenameModal({
   };
 
   return (
-    <Modal open={open} title="Ubah Nama" titleId="rename-title" size="sm" busy={busy} onClose={onClose}>
+    <Modal open={open} title="Rename" titleId="rename-title" size="sm" busy={busy} onClose={onClose}>
       <form onSubmit={handleForm} className="space-y-4">
         <TextInput
           id="rename-input"
-          label="Nama Baru"
+          label="New Name"
           autoFocus
           value={value}
           onChange={(e) => setValue(e.target.value)}
@@ -89,10 +89,10 @@ export function RenameModal({
         {error && <AlertBanner tone="error">{error}</AlertBanner>}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose} disabled={busy}>
-            Batal
+            Cancel
           </Button>
           <Button type="submit" variant="primary" disabled={!value.trim() || busy}>
-            {busy ? "Menyimpan..." : "Simpan"}
+            {busy ? "Saving..." : "Save"}
           </Button>
         </div>
       </form>
