@@ -160,9 +160,9 @@ export function ServiceWorkspaceView({
       } else {
         payload.raw_compose = rawCompose;
       }
-      await patchService(payload, "Konfigurasi service disimpan.");
+      await patchService(payload, "Service configuration saved.");
     } catch (err) {
-      onNotify((err as Error).message || "Gagal menyimpan konfigurasi.", true);
+      onNotify((err as Error).message || "Failed to save configuration.", true);
     } finally {
       setSavingGeneral(false);
     }
@@ -171,9 +171,9 @@ export function ServiceWorkspaceView({
   async function handleSaveEnv() {
     setSavingEnv(true);
     try {
-      await patchService({ env_content: envContent }, "File .env berhasil disimpan.");
+      await patchService({ env_content: envContent }, ".env file saved.");
     } catch (err) {
-      onNotify((err as Error).message || "Gagal menyimpan .env.", true);
+      onNotify((err as Error).message || "Failed to save .env.", true);
     } finally {
       setSavingEnv(false);
     }
@@ -181,8 +181,8 @@ export function ServiceWorkspaceView({
 
   function triggerAction(action: "deploy" | "rebuild" | "stop") {
     onConfirmAction({
-      title: `Konfirmasi ${action}`,
-      message: `Jalankan aksi "${action}" untuk service "${service.name}"?`,
+      title: `Confirm ${action}`,
+      message: `Run "${action}" for service "${service.name}"?`,
       danger: action === "stop",
       onConfirm: async () => {
         await api(`${svcPath}/action`, {
@@ -191,7 +191,7 @@ export function ServiceWorkspaceView({
         });
         setTab("deployments");
         await onRefresh(true);
-        onNotify(`Aksi "${action}" dimulai.`);
+        onNotify(`Action "${action}" started.`);
         setTimeout(() => void onRefresh(true), 2500);
       },
     });
@@ -200,9 +200,9 @@ export function ServiceWorkspaceView({
   async function openPreviewCompose() {
     try {
       const res = await api<{ content: string }>(`${svcPath}/compose-preview`);
-      setPreviewContent(res.content || "(Kosong)");
+      setPreviewContent(res.content || "(Empty)");
     } catch (err) {
-      onNotify((err as Error).message || "Gagal memuat preview compose.", true);
+      onNotify((err as Error).message || "Failed to load compose preview.", true);
     }
   }
 
@@ -248,7 +248,7 @@ jobs:
         <span className="font-semibold text-[var(--ink-primary)]">{service.name}</span>
       </nav>
 
-      <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] p-4">
+      <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -267,21 +267,21 @@ jobs:
             type="button"
             onClick={() =>
               onConfirmAction({
-                title: "Hapus Service",
-                message: `Hapus service "${service.name}" dari project "${project.name}"?`,
+                title: "Delete Service",
+                message: `Delete service "${service.name}" from project "${project.name}"?`,
                 danger: true,
                 onConfirm: async () => {
                   await api(svcPath, { method: "DELETE" });
                   onBackProject();
                   await onRefresh(true);
-                  onNotify(`Service "${service.name}" dihapus.`);
+                  onNotify(`Service "${service.name}" deleted.`);
                 },
               })
             }
-            className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[4px] border border-[#ecc4b6] bg-[var(--accent-rust-soft)] text-[var(--accent-rust)] text-xs font-semibold hover:bg-[#f7dfd7] cursor-pointer"
+            className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[2px] border border-[var(--accent-rust-border)] bg-[var(--accent-rust-soft)] text-[var(--accent-rust)] text-xs font-semibold hover:bg-[#f7dfd7] cursor-pointer"
           >
             <Trash2 size={13} />
-            <span>Hapus Service</span>
+            <span>Delete Service</span>
           </button>
         </div>
 
@@ -298,9 +298,9 @@ jobs:
               key={key}
               type="button"
               onClick={() => setTab(key)}
-              className={`h-8 px-3 rounded-[4px] text-xs font-semibold cursor-pointer border transition-colors ${
+              className={`h-8 px-3 rounded-[2px] text-xs font-semibold cursor-pointer border transition-colors ${
                 tab === key
-                  ? "bg-[var(--accent-sage-soft)] border-[#b7cebc] text-[var(--accent-sage-ink)]"
+                  ? "bg-[var(--accent-sage-soft)] border-[var(--accent-sage-border)] text-[var(--accent-sage-ink)]"
                   : "bg-transparent border-transparent text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
               }`}
             >
@@ -312,14 +312,14 @@ jobs:
 
       {tab === "general" && (
         <div className="space-y-3">
-          <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] p-4">
+          <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] p-4">
             <div className="flex items-center justify-between gap-2 mb-3">
               <div>
                 <h2 className="text-[13.5px] font-semibold text-[var(--ink-primary)] m-0">
                   Deploy Settings
                 </h2>
                 <p className="text-xs text-[var(--ink-secondary)] m-0">
-                  Jalankan, build ulang, atau hentikan Compose stack untuk service ini.
+                  Deploy, rebuild, or stop the Compose stack for this service.
                 </p>
               </div>
               <StatusBadge status="idle" label="Compose" />
@@ -329,7 +329,7 @@ jobs:
               <button
                 type="button"
                 onClick={() => triggerAction("deploy")}
-                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[4px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-xs font-semibold hover:bg-[#31513b] cursor-pointer"
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[2px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-xs font-semibold hover:bg-[#2F5039] cursor-pointer"
               >
                 <Play size={13} />
                 <span>Deploy</span>
@@ -337,7 +337,7 @@ jobs:
               <button
                 type="button"
                 onClick={() => triggerAction("rebuild")}
-                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-primary)] text-xs font-semibold hover:bg-[var(--bg-subtle)] cursor-pointer"
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-primary)] text-xs font-semibold hover:bg-[var(--bg-subtle)] cursor-pointer"
               >
                 <RotateCcw size={13} />
                 <span>Rebuild</span>
@@ -345,7 +345,7 @@ jobs:
               <button
                 type="button"
                 onClick={() => triggerAction("stop")}
-                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[4px] border border-[#ecc4b6] bg-[var(--accent-rust-soft)] text-[var(--accent-rust)] text-xs font-semibold hover:bg-[#f7dfd7] cursor-pointer"
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[2px] border border-[var(--accent-rust-border)] bg-[var(--accent-rust-soft)] text-[var(--accent-rust)] text-xs font-semibold hover:bg-[#f7dfd7] cursor-pointer"
               >
                 <Square size={13} />
                 <span>Stop</span>
@@ -359,7 +359,7 @@ jobs:
                     try {
                       await patchService(
                         { autodeploy: e.target.checked },
-                        e.target.checked ? "Autodeploy diaktifkan." : "Autodeploy dimatikan.",
+                        e.target.checked ? "Autodeploy enabled." : "Autodeploy disabled.",
                       );
                     } catch (err) {
                       onNotify((err as Error).message, true);
@@ -372,20 +372,20 @@ jobs:
             </div>
           </section>
 
-          <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] p-4">
+          <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div>
                 <h2 className="text-[13.5px] font-semibold text-[var(--ink-primary)] m-0">
                   Provider &amp; Source
                 </h2>
                 <p className="text-xs text-[var(--ink-secondary)] m-0">
-                  Pilih sumber kode repository atau tulis Docker Compose secara langsung.
+                  Select a repository source or write a Docker Compose file directly.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={openPreviewCompose}
-                className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-primary)] text-xs font-semibold hover:bg-[var(--bg-subtle)] cursor-pointer"
+                className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-primary)] text-xs font-semibold hover:bg-[var(--bg-subtle)] cursor-pointer"
               >
                 <FileCode2 size={13} />
                 <span>Preview Compose</span>
@@ -404,9 +404,9 @@ jobs:
                   key={st}
                   type="button"
                   onClick={() => void patchService({ source_type: st })}
-                  className={`h-8 px-3 rounded-[4px] text-xs font-semibold cursor-pointer border transition-colors ${
+                  className={`h-8 px-3 rounded-[2px] text-xs font-semibold cursor-pointer border transition-colors ${
                     service.source_type === st
-                      ? "bg-[var(--accent-sage-soft)] border-[#b7cebc] text-[var(--accent-sage-ink)]"
+                      ? "bg-[var(--accent-sage-soft)] border-[var(--accent-sage-border)] text-[var(--accent-sage-ink)]"
                       : "bg-transparent border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]"
                   }`}
                 >
@@ -416,16 +416,16 @@ jobs:
             </div>
 
             {service.source_type === "github" && providers.length === 0 && (
-              <div className="p-3 mb-3 rounded-[5px] border border-[#ead6a3] bg-[var(--accent-amber-soft)] flex flex-wrap items-center justify-between gap-2">
+              <div className="p-3 mb-3 rounded-[4px] border border-[var(--accent-amber-border)] bg-[var(--accent-amber-soft)] flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs text-[var(--accent-amber)] m-0">
-                  Belum ada akun GitHub yang terhubung. Hubungkan akun dulu supaya daftar repository muncul.
+                  No GitHub account connected yet. Connect an account first to browse your repositories.
                 </p>
                 <button
                   type="button"
                   onClick={onGoProviders}
-                  className="h-7 px-2.5 rounded-[4px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-xs font-semibold cursor-pointer"
+                  className="h-7 px-2.5 rounded-[2px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-xs font-semibold cursor-pointer"
                 >
-                  Hubungkan GitHub
+                  Connect GitHub
                 </button>
               </div>
             )}
@@ -443,9 +443,9 @@ jobs:
                         setProviderId(e.target.value);
                         void patchService({ provider_id: e.target.value });
                       }}
-                      className="h-8 w-full px-2.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs"
+                      className="h-8 w-full px-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs"
                     >
-                      <option value="">-- Pilih Akun GitHub --</option>
+                      <option value="">-- Select GitHub Account --</option>
                       {providers.map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.label} (@{p.account_login})
@@ -457,7 +457,7 @@ jobs:
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-1">
                       <label className="text-[11px] font-semibold text-[var(--ink-secondary)]">
-                        Repository {loadingRepos ? "(memuat...)" : ""}
+                        Repository {loadingRepos ? "(loading...)" : ""}
                       </label>
                       <div className="flex items-center gap-2">
                         {providerId && (
@@ -465,7 +465,7 @@ jobs:
                             type="button"
                             onClick={() => setRepoReloadKey((k) => k + 1)}
                             disabled={loadingRepos}
-                            title="Muat ulang daftar repository dari GitHub"
+                            title="Reload repository list from GitHub"
                             className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] bg-transparent border-0 p-0 cursor-pointer disabled:opacity-50"
                           >
                             <RefreshCw size={11} className={loadingRepos ? "animate-spin" : ""} />
@@ -501,9 +501,9 @@ jobs:
                           branch: chosen ? chosen.default_branch : branch,
                         });
                       }}
-                      className="h-8 w-full px-2.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs"
+                      className="h-8 w-full px-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs"
                     >
-                      <option value="">-- Pilih Repository --</option>
+                      <option value="">-- Select Repository --</option>
                       {repos.map((r) => (
                         <option key={r.full_name} value={r.full_name}>
                           {r.full_name}
@@ -520,7 +520,7 @@ jobs:
                     <select
                       value={branch}
                       onChange={(e) => setBranch(e.target.value)}
-                      className="h-8 w-full px-2.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-mono-num"
+                      className="h-8 w-full px-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-mono-num"
                     >
                       {branches.map((b) => (
                         <option key={b} value={b}>
@@ -538,7 +538,7 @@ jobs:
                       value={composePath}
                       onChange={(e) => setComposePath(e.target.value)}
                       placeholder="./docker-compose.yml"
-                      className="h-8 w-full px-2.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-mono-num"
+                      className="h-8 w-full px-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-mono-num"
                     />
                   </div>
                 </div>
@@ -552,7 +552,7 @@ jobs:
                       value={repoUrl}
                       onChange={(e) => setRepoUrl(e.target.value)}
                       placeholder="https://github.com/user/repo.git"
-                      className="h-8 w-full px-2.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-mono-num"
+                      className="h-8 w-full px-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-mono-num"
                     />
                   </div>
                   <div>
@@ -562,7 +562,7 @@ jobs:
                     <input
                       value={branch}
                       onChange={(e) => setBranch(e.target.value)}
-                      className="h-8 w-full px-2.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-mono-num"
+                      className="h-8 w-full px-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-mono-num"
                     />
                   </div>
                   <div>
@@ -572,7 +572,7 @@ jobs:
                     <input
                       value={composePath}
                       onChange={(e) => setComposePath(e.target.value)}
-                      className="h-8 w-full px-2.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-mono-num"
+                      className="h-8 w-full px-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-mono-num"
                     />
                   </div>
                 </div>
@@ -586,7 +586,7 @@ jobs:
                     value={rawCompose}
                     onChange={(e) => setRawCompose(e.target.value)}
                     placeholder={"services:\n  app:\n    image: nginx:alpine"}
-                    className="w-full p-2.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-mono-num"
+                    className="w-full p-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-mono-num"
                   />
                 </div>
               )}
@@ -599,23 +599,23 @@ jobs:
                   <select
                     value={triggerType}
                     onChange={(e) => setTriggerType(e.target.value as ComposeService["trigger_type"])}
-                    className="h-8 w-full px-2.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs"
+                    className="h-8 w-full px-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs"
                   >
                     <option value="on-push">On Push (Self-Hosted Runner / Webhook)</option>
-                    <option value="poll">Git Polling Outbound (Tanpa Runner)</option>
+                    <option value="poll">Outbound Git Polling (No Runner Needed)</option>
                     <option value="manual">Manual Only</option>
                   </select>
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-[var(--ink-secondary)] mb-1">
-                    Polling Interval (detik, jika Git Polling)
+                    Polling Interval (seconds, for Git Polling)
                   </label>
                   <input
                     type="number"
                     min={30}
                     value={pollSecs}
                     onChange={(e) => setPollSecs(Number(e.target.value))}
-                    className="h-8 w-full px-2.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-mono-num"
+                    className="h-8 w-full px-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-mono-num"
                   />
                 </div>
               </div>
@@ -624,9 +624,9 @@ jobs:
                 <button
                   type="submit"
                   disabled={savingGeneral}
-                  className="h-8 px-4 rounded-[4px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-xs font-semibold hover:bg-[#31513b] cursor-pointer disabled:opacity-50"
+                  className="h-8 px-4 rounded-[2px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-xs font-semibold hover:bg-[#2F5039] cursor-pointer disabled:opacity-50"
                 >
-                  {savingGeneral ? "Menyimpan..." : "Save"}
+                  {savingGeneral ? "Saving..." : "Save"}
                 </button>
               </div>
             </form>
@@ -635,23 +635,23 @@ jobs:
       )}
 
       {tab === "env" && (
-        <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] p-4 space-y-3">
+        <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-[13.5px] font-semibold text-[var(--ink-primary)] m-0">
                 Environment Variables (.env)
               </h2>
               <p className="text-xs text-[var(--ink-secondary)] m-0">
-                Otomatis ditulis ke file <code>.env</code> sebelum <code>docker compose up</code> dijalankan.
+                Automatically written to <code>.env</code> before running <code>docker compose up</code>.
               </p>
             </div>
             <button
               type="button"
               onClick={() => setShowEnv((v) => !v)}
-              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
             >
               {showEnv ? <EyeOff size={13} /> : <Eye size={13} />}
-              <span>{showEnv ? "Sembunyikan" : "Tampilkan Teks"}</span>
+              <span>{showEnv ? "Hide Values" : "Show Values"}</span>
             </button>
           </div>
 
@@ -661,7 +661,7 @@ jobs:
             onChange={(e) => setEnvContent(e.target.value)}
             style={showEnv ? undefined : ({ WebkitTextSecurity: "disc" } as React.CSSProperties)}
             placeholder={"PORT=3000\nNODE_ENV=production"}
-            className="w-full p-2.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-mono-num"
+            className="w-full p-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-mono-num"
           />
 
           <div className="flex justify-end">
@@ -669,24 +669,24 @@ jobs:
               type="button"
               disabled={savingEnv}
               onClick={handleSaveEnv}
-              className="h-8 px-4 rounded-[4px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-xs font-semibold hover:bg-[#31513b] cursor-pointer disabled:opacity-50"
+              className="h-8 px-4 rounded-[2px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-xs font-semibold hover:bg-[#2F5039] cursor-pointer disabled:opacity-50"
             >
-              {savingEnv ? "Menyimpan..." : "Save Environment"}
+              {savingEnv ? "Saving..." : "Save Environment"}
             </button>
           </div>
         </section>
       )}
 
       {tab === "deployments" && (
-        <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] p-4 space-y-3">
+        <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[13.5px] font-semibold text-[var(--ink-primary)] m-0">
-              Riwayat Deployments (10 Terakhir)
+              Deployment History (Last 10)
             </h2>
             <button
               type="button"
               onClick={() => void onRefresh(true)}
-              className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
             >
               <RefreshCw size={12} />
               <span>Refresh</span>
@@ -695,7 +695,7 @@ jobs:
 
           {deployments.length === 0 ? (
             <p className="text-xs text-[var(--ink-secondary)] m-0">
-              Belum ada riwayat deploy untuk service ini.
+              No deployments recorded for this service yet.
             </p>
           ) : (
             <div className="space-y-2">
@@ -704,7 +704,7 @@ jobs:
                   key={d.id}
                   type="button"
                   onClick={() => setSelectedDeployId(d.id)}
-                  className={`w-full text-left flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 rounded-[5px] border cursor-pointer transition-colors ${
+                  className={`w-full text-left flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 rounded-[4px] border cursor-pointer transition-colors ${
                     activeDeploy?.id === d.id
                       ? "border-[var(--accent-sage)] bg-[var(--accent-sage-soft)]/40"
                       : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-canvas)]"
@@ -724,21 +724,21 @@ jobs:
           )}
 
           {activeDeploy && (
-            <pre className="bg-[#161b17] text-[#e5ebe6] p-3 rounded-[5px] text-[11.5px] font-mono-num overflow-x-auto max-h-[360px] m-0 whitespace-pre-wrap">
-              {activeDeploy.log || "(Log kosong)"}
+            <pre className="bg-[#161b17] text-[#e5ebe6] p-3 rounded-[4px] text-[11.5px] font-mono-num overflow-x-auto max-h-[360px] m-0 whitespace-pre-wrap">
+              {activeDeploy.log || "(Empty log)"}
             </pre>
           )}
         </section>
       )}
 
       {tab === "webhooks" && (
-        <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] p-4 space-y-3">
+        <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] p-4 space-y-3">
           <div>
             <h2 className="text-[13.5px] font-semibold text-[var(--ink-primary)] m-0">
               Hybrid Self-Hosted Runner &amp; Local Webhook
             </h2>
             <p className="text-xs text-[var(--ink-secondary)] mt-0.5 m-0">
-              Gunakan URL lokal ini dari GitHub Actions Self-Hosted Runner di server kamu (outbound ke GitHub, tanpa perlu IP publik) atau lewat Reverse Proxy.
+              Call this local URL from a GitHub Actions Self-Hosted Runner on your server (outbound to GitHub, no public IP required) or via a Reverse Proxy.
             </p>
           </div>
 
@@ -750,9 +750,9 @@ jobs:
               <input
                 readOnly
                 value={localHook}
-                className="h-8 flex-1 px-2.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs font-mono-num"
+                className="h-8 flex-1 px-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs font-mono-num"
               />
-              <CopyButton text={localHook} title="Salin Local Webhook URL" />
+              <CopyButton text={localHook} title="Copy Local Webhook URL" />
             </div>
           </div>
 
@@ -764,24 +764,24 @@ jobs:
               <input
                 readOnly
                 value={service.secret_token}
-                className="h-8 flex-1 px-2.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs font-mono-num"
+                className="h-8 flex-1 px-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs font-mono-num"
               />
-              <CopyButton text={service.secret_token} title="Salin Secret Token" />
+              <CopyButton text={service.secret_token} title="Copy Secret Token" />
               <button
                 type="button"
                 onClick={() =>
                   onConfirmAction({
                     title: "Regenerate Secret Token",
-                    message: "Regenerate Secret Token? Workflow atau webhook lama harus diperbarui.",
+                    message: "Regenerate Secret Token? Existing workflows or webhooks must be updated with the new token.",
                     danger: true,
                     onConfirm: async () => {
                       await api(`${svcPath}/regenerate-token`, { method: "POST" });
                       await onRefresh(true);
-                      onNotify("Secret Token baru berhasil dibuat.");
+                      onNotify("New Secret Token generated.");
                     },
                   })
                 }
-                className="h-8 px-2.5 rounded-[4px] border border-[#ecc4b6] bg-[var(--accent-rust-soft)] text-[var(--accent-rust)] text-xs font-semibold hover:bg-[#f7dfd7] cursor-pointer shrink-0"
+                className="h-8 px-2.5 rounded-[2px] border border-[var(--accent-rust-border)] bg-[var(--accent-rust-soft)] text-[var(--accent-rust)] text-xs font-semibold hover:bg-[#f7dfd7] cursor-pointer shrink-0"
               >
                 Regenerate
               </button>
@@ -791,11 +791,11 @@ jobs:
           <div>
             <div className="flex items-center justify-between gap-2 mb-1">
               <label className="text-[11px] font-semibold text-[var(--ink-secondary)]">
-                .github/workflows/deploy.yml (untuk Self-Hosted Runner)
+                .github/workflows/deploy.yml (for Self-Hosted Runner)
               </label>
-              <CopyButton text={workflowYaml} title="Salin Workflow YAML" />
+              <CopyButton text={workflowYaml} title="Copy Workflow YAML" />
             </div>
-            <pre className="bg-[#161b17] text-[#e5ebe6] p-3 rounded-[5px] text-[11.5px] font-mono-num overflow-x-auto m-0">
+            <pre className="bg-[#161b17] text-[#e5ebe6] p-3 rounded-[4px] text-[11.5px] font-mono-num overflow-x-auto m-0">
               {workflowYaml}
             </pre>
           </div>
@@ -808,7 +808,7 @@ jobs:
         onClose={() => setPreviewContent(null)}
         maxWidth="max-w-2xl"
       >
-        <pre className="bg-[#161b17] text-[#e5ebe6] p-3 rounded-[5px] text-[11.5px] font-mono-num overflow-x-auto m-0">
+        <pre className="bg-[#161b17] text-[#e5ebe6] p-3 rounded-[4px] text-[11.5px] font-mono-num overflow-x-auto m-0">
           {previewContent}
         </pre>
       </Modal>
