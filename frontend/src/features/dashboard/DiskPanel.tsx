@@ -9,12 +9,12 @@ interface DiskPanelProps {
 
 export function DiskPanel({ disks }: DiskPanelProps) {
   return (
-    <Panel title="Penyimpanan Fisik" subtitle="Partisi fisik ter-mount (tanpa tmpfs/overlay Docker)">
+    <Panel title="Physical Storage" subtitle="Mounted physical partitions (excluding tmpfs and Docker overlays)">
       {disks.length === 0 ? (
         <StateView
           kind="empty"
-          title="Tidak ada partisi fisik terdeteksi"
-          description="Periksa izin pembacaan mount disk pada host."
+          title="No physical partitions detected"
+          description="Check host mount read permissions."
         />
       ) : (
         <div className="space-y-3.5">
@@ -45,15 +45,15 @@ export function DiskPanel({ disks }: DiskPanelProps) {
                       critical ? "text-[var(--rust-ink)]" : "text-[var(--ink-primary)]"
                     }`}
                   >
-                    {disk.used_percent.toFixed(1)}% terpakai
+                    {disk.used_percent.toFixed(1)}% used
                   </span>
                 </div>
 
                 <ProgressBar percent={disk.used_percent} dangerAt={85} />
 
                 <div className="flex flex-wrap justify-between gap-2 text-xs text-[var(--ink-secondary)] font-mono-num">
-                  <span>Terpakai: {formatBytes(disk.used_bytes)}</span>
-                  <span>Tersedia: {formatBytes(disk.available_bytes)}</span>
+                  <span>Used: {formatBytes(disk.used_bytes)}</span>
+                  <span>Free: {formatBytes(disk.available_bytes)}</span>
                   <span>Total: {formatBytes(disk.total_bytes)}</span>
                 </div>
               </div>
