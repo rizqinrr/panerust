@@ -39,6 +39,7 @@ pub fn router() -> Router<AppState> {
         .route("/{id}/ui/{*asset}", get(serve_plugin_ui_asset))
         .route("/{id}/proxy", any(proxy_plugin_root))
         .route("/{id}/proxy/{*rest}", any(proxy_plugin_path))
+        .route("/{id}/public/{*rest}", any(public_plugin_path))
 }
 
 async fn list_plugins(
@@ -183,7 +184,7 @@ async fn proxy_inner(
     req: Request<Body>,
 ) -> Result<Response, AppError> {
     if !state.settings.is_plugin_enabled(&id) {
-        return Err(AppError::Forbidden("Plugin sedang dinonaktifkan.".to_string()));
+        return Err(AppError::Forbidden("Plugin is disabled.".to_string()));
     }
     let manifest = state.plugins.load_manifest(&id)?;
     let query = req
@@ -193,5 +194,29 @@ async fn proxy_inner(
         .unwrap_or_default();
     let upstream_uri = format!("/{}{}", rest.trim_start_matches('/'), query);
     let admin_user = state.settings.admin_username();
-    forward_to_plugin(&manifest.transport, &upstream_uri, req, &admin_user).await
+    forward_to_plugin(&manifest.transport, &upstream_uri, req, Some(&admin_user)).await
+}
+
+async fn public_plugin_path(
+    State(state): State<AppState>,
+    Path((id, rest)): Path<(String, String)>,
+    req: Request<Body>,
+) -> Result<Response, AppError> {
+    if !state.settings.is_plugin_enabled(&id) {
+        return Err(AppError::Forbidden("Plugin is disabled.".to_string()));
+    }
+    let manifest = state.plugins.load_manifest(&id)?;
+    let rel_path = format!("/{}", rest.trim_start_matches('/'));
+    if !manifest.is_public_path_allowed(&rel_path) {
+        return Err(AppError::Forbidden(
+            "This plugin endpoint is not exposed publicly.".to_string(),
+        ));
+    }
+    let query = req
+        .uri()
+        .query()
+        .map(|q| format!("?{q}"))
+        .unwrap_or_default();
+    let upstream_uri = format!("{rel_path}{query}");
+    forward_to_plugin(&manifest.transport, &upstream_uri, req, None).await
 }
