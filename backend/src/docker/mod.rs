@@ -10,12 +10,13 @@ use bollard::{
     Docker,
     container::LogOutput,
     query_parameters::{
-        ListContainersOptionsBuilder, LogsOptionsBuilder, RemoveContainerOptionsBuilder,
-        RestartContainerOptionsBuilder, StatsOptionsBuilder, StopContainerOptionsBuilder,
+        ListContainersOptionsBuilder, LogsOptionsBuilder, PruneBuildOptionsBuilder,
+        PruneImagesOptionsBuilder, RemoveContainerOptionsBuilder, RestartContainerOptionsBuilder,
+        StatsOptionsBuilder, StopContainerOptionsBuilder,
     },
 };
 use futures_util::{Stream, StreamExt, stream};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tokio::sync::{Mutex, OwnedSemaphorePermit, Semaphore};
 
 use crate::error::AppError;
@@ -64,6 +65,46 @@ pub struct ContainerHistoryPoint {
     pub cpu_percent: f64,
     pub memory_used_bytes: u64,
     pub net_bytes_per_sec: u64,
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct DockerDiskCategory {
+    pub total_count: u64,
+    pub active_count: u64,
+    pub total_bytes: u64,
+    pub reclaimable_bytes: u64,
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct DockerDiskUsage {
+    pub images: DockerDiskCategory,
+    pub build_cache: DockerDiskCategory,
+    pub containers: DockerDiskCategory,
+    pub volumes: DockerDiskCategory,
+    pub total_reclaimable_bytes: u64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct DockerPruneRequest {
+    #[serde(default)]
+    pub build_cache: bool,
+    /// "none" | "dangling" | "all"
+    #[serde(default = "default_prune_images_mode")]
+    pub images: String,
+    #[serde(default)]
+    pub stopped_containers: bool,
+}
+
+fn default_prune_images_mode() -> String {
+    "none".to_string()
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct DockerPruneResult {
+    pub reclaimed_bytes: u64,
+    pub images_deleted: usize,
+    pub caches_deleted: usize,
+    pub containers_deleted: usize,
 }
 
 struct StatsCache {
@@ -455,6 +496,156 @@ impl DockerService {
     pub async fn discover_services(&self, lan_ip: &str) -> Result<DiscoveredDockerConfig, AppError> {
         let containers = self.list_containers(&[]).await?;
         Ok(discovery::build_discovery(&containers, lan_ip))
+    }
+
+    pub async fn disk_usage(&self) -> Result<DockerDiskUsage, AppError> {
+        let docker = self.client()?;
+        let raw = docker
+            .df(None)
+            .await
+            .map_err(|e| AppError::ServiceUnavailable(format!("Failed to read Docker disk usage: {e}")))?;
+
+        let images = raw
+            .image_usage
+            .map(|u| DockerDiskCategory {
+                total_count: u.total_count.unwrap_or(0).max(0) as u64,
+                active_count: u.active_count.unwrap_or(0).max(0) as u64,
+                total_bytes: u.total_size.unwrap_or(0).max(0) as u64,
+                reclaimable_bytes: u.reclaimable.unwrap_or(0).max(0) as u64,
+            })
+            .unwrap_or_default();
+
+        let build_cache = raw
+            .build_cache_usage
+            .map(|u| DockerDiskCategory {
+                total_count: u.total_count.unwrap_or(0).max(0) as u64,
+                active_count: u.active_count.unwrap_or(0).max(0) as u64,
+                total_bytes: u.total_size.unwrap_or(0).max(0) as u64,
+                reclaimable_bytes: u.reclaimable.unwrap_or(0).max(0) as u64,
+            })
+            .unwrap_or_default();
+
+        let containers = raw
+            .container_usage
+            .map(|u| DockerDiskCategory {
+                total_count: u.total_count.unwrap_or(0).max(0) as u64,
+                active_count: u.active_count.unwrap_or(0).max(0) as u64,
+                total_bytes: u.total_size.unwrap_or(0).max(0) as u64,
+                reclaimable_bytes: u.reclaimable.unwrap_or(0).max(0) as u64,
+            })
+            .unwrap_or_default();
+
+        let volumes = raw
+            .volume_usage
+            .map(|u| DockerDiskCategory {
+                total_count: u.total_count.unwrap_or(0).max(0) as u64,
+                active_count: u.active_count.unwrap_or(0).max(0) as u64,
+                total_bytes: u.total_size.unwrap_or(0).max(0) as u64,
+                reclaimable_bytes: u.reclaimable.unwrap_or(0).max(0) as u64,
+            })
+            .unwrap_or_default();
+
+        let total_reclaimable_bytes = images
+            .reclaimable_bytes
+            .saturating_add(build_cache.reclaimable_bytes)
+            .saturating_add(containers.reclaimable_bytes);
+
+        Ok(DockerDiskUsage {
+            images,
+            build_cache,
+            containers,
+            volumes,
+            total_reclaimable_bytes,
+        })
+    }
+
+    pub async fn prune_disk(
+        &self,
+        req: &DockerPruneRequest,
+        protected_names: &[String],
+    ) -> Result<DockerPruneResult, AppError> {
+        let images_mode = req.images.trim().to_ascii_lowercase();
+        if !matches!(images_mode.as_str(), "none" | "dangling" | "all") {
+            return Err(AppError::BadRequest(
+                "Invalid images prune mode. Expected 'none', 'dangling', or 'all'.".to_string(),
+            ));
+        }
+        if !req.build_cache && !req.stopped_containers && images_mode == "none" {
+            return Err(AppError::BadRequest(
+                "Select at least one cleanup category.".to_string(),
+            ));
+        }
+
+        let docker = self.client()?;
+        let mut result = DockerPruneResult::default();
+
+        // 1. Prune stopped containers first so newly unreferenced images can also be reclaimed.
+        if req.stopped_containers {
+            let protected_set: HashSet<&str> = protected_names.iter().map(String::as_str).collect();
+            let all_containers = self.list_containers(protected_names).await?;
+            let has_protected_stopped = all_containers
+                .iter()
+                .any(|c| c.state != "running" && protected_set.contains(c.name.as_str()));
+
+            if has_protected_stopped {
+                for c in all_containers
+                    .into_iter()
+                    .filter(|c| c.state != "running" && !protected_set.contains(c.name.as_str()))
+                {
+                    let opts = RemoveContainerOptionsBuilder::default()
+                        .force(false)
+                        .v(false)
+                        .build();
+                    if docker.remove_container(&c.id, Some(opts)).await.is_ok() {
+                        result.containers_deleted += 1;
+                    }
+                }
+            } else {
+                let pruned = docker
+                    .prune_containers(None)
+                    .await
+                    .map_err(|e| AppError::Internal(format!("Failed to prune containers: {e}")))?;
+                result.containers_deleted =
+                    pruned.containers_deleted.map(|v| v.len()).unwrap_or(0);
+                result.reclaimed_bytes = result
+                    .reclaimed_bytes
+                    .saturating_add(pruned.space_reclaimed.unwrap_or(0).max(0) as u64);
+            }
+        }
+
+        // 2. Prune images (dangling only or all unused).
+        if images_mode != "none" {
+            let mut filters: HashMap<&str, Vec<&str>> = HashMap::new();
+            filters.insert(
+                "dangling",
+                vec![if images_mode == "dangling" { "true" } else { "false" }],
+            );
+            let opts = PruneImagesOptionsBuilder::new().filters(&filters).build();
+            let pruned = docker
+                .prune_images(Some(opts))
+                .await
+                .map_err(|e| AppError::Internal(format!("Failed to prune images: {e}")))?;
+            result.images_deleted = pruned.images_deleted.map(|v| v.len()).unwrap_or(0);
+            result.reclaimed_bytes = result
+                .reclaimed_bytes
+                .saturating_add(pruned.space_reclaimed.unwrap_or(0).max(0) as u64);
+        }
+
+        // 3. Prune build cache.
+        if req.build_cache {
+            let opts = PruneBuildOptionsBuilder::new().all(true).build();
+            let pruned = docker
+                .prune_build(Some(opts))
+                .await
+                .map_err(|e| AppError::Internal(format!("Failed to prune build cache: {e}")))?;
+            result.caches_deleted = pruned.caches_deleted.map(|v| v.len()).unwrap_or(0);
+            result.reclaimed_bytes = result
+                .reclaimed_bytes
+                .saturating_add(pruned.space_reclaimed.unwrap_or(0).max(0) as u64);
+        }
+
+        *self.size_cache.lock().await = None;
+        Ok(result)
     }
 }
 
