@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { HardDrive, RefreshCw, Trash2 } from "lucide-react";
+import { ChevronDown, HardDrive, RefreshCw, Trash2 } from "lucide-react";
 import { apiRequest, ApiError } from "../../lib/api";
 import { formatBytes } from "../../lib/format";
 import type { ContainerInfo, ContainerStat, DockerDiskUsage } from "../../lib/types";
@@ -17,6 +17,8 @@ export function DockerView() {
   const [containers, setContainers] = useState<ContainerInfo[]>([]);
   const [statsMap, setStatsMap] = useState<Record<string, ContainerStat>>({});
   const [diskUsage, setDiskUsage] = useState<DockerDiskUsage | null>(null);
+  const [storageOpen, setStorageOpen] = useState(false);
+  const [storageTab, setStorageTab] = useState<"images" | "cache" | "volumes">("images");
   const [cleanupOpen, setCleanupOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
@@ -150,21 +152,148 @@ export function DockerView() {
       </div>
 
       {diskUsage && (
-        <div className="px-3.5 py-2.5 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2 text-[var(--ink-secondary)]">
-            <HardDrive size={14} strokeWidth={1.75} aria-hidden="true" />
-            <span className="font-medium text-[var(--ink-primary)]">Docker Storage:</span>
-            <span className="font-mono-num">
-              Images {formatBytes(diskUsage.images.total_bytes)} · Build Cache{" "}
-              {formatBytes(diskUsage.build_cache.total_bytes)} · Volumes{" "}
-              {formatBytes(diskUsage.volumes.total_bytes)}
-            </span>
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] overflow-hidden">
+          <div className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 text-[var(--ink-secondary)]">
+              <HardDrive size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span className="font-medium text-[var(--ink-primary)]">Docker Storage:</span>
+              <span className="font-mono-num">
+                Images {formatBytes(diskUsage.images.total_bytes)} · Build Cache{" "}
+                {formatBytes(diskUsage.build_cache.total_bytes)} · Volumes{" "}
+                {formatBytes(diskUsage.volumes.total_bytes)}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <StatusBadge tone={diskUsage.total_reclaimable_bytes > 0 ? "amber" : "sage"}>
+                <span className="font-mono-num">
+                  {formatBytes(diskUsage.total_reclaimable_bytes)} reclaimable
+                </span>
+              </StatusBadge>
+              <button
+                type="button"
+                onClick={() => setStorageOpen((v) => !v)}
+                aria-expanded={storageOpen}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer font-medium"
+              >
+                <span>Details</span>
+                <ChevronDown
+                  size={13}
+                  className={`transition-transform ${storageOpen ? "rotate-180" : ""}`}
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
           </div>
-          <StatusBadge tone={diskUsage.total_reclaimable_bytes > 0 ? "amber" : "sage"}>
-            <span className="font-mono-num">
-              {formatBytes(diskUsage.total_reclaimable_bytes)} reclaimable
-            </span>
-          </StatusBadge>
+
+          {storageOpen && (
+            <div className="border-t border-[var(--border-subtle)] p-3.5 bg-[var(--bg-canvas)]/60 space-y-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    ["images", `Images (${diskUsage.image_items.length})`],
+                    ["cache", `Build Cache (${diskUsage.build_cache.total_count})`],
+                    ["volumes", `Volumes (${diskUsage.volume_items.length})`],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setStorageTab(key)}
+                    className={`px-2.5 py-1 rounded-[2px] text-xs font-medium border cursor-pointer transition-colors ${
+                      storageTab === key
+                        ? "bg-[var(--sage-soft)] border-[var(--sage-border)] text-[var(--sage-ink)]"
+                        : "bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {storageTab === "images" && (
+                <div className="space-y-1.5 max-h-60 overflow-y-auto">
+                  {diskUsage.image_items.length === 0 ? (
+                    <p className="text-xs text-[var(--ink-secondary)]">No Docker images.</p>
+                  ) : (
+                    diskUsage.image_items.map((img) => (
+                      <div
+                        key={img.id}
+                        className="px-3 py-2 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[2px] flex flex-wrap items-center justify-between gap-2 text-xs font-mono-num"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="font-medium text-[var(--ink-primary)] truncate">
+                            {img.tag}
+                          </span>
+                          <span className="text-[var(--ink-secondary)]">{img.id}</span>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="text-[var(--ink-primary)]">
+                            {formatBytes(img.size_bytes)}
+                          </span>
+                          <StatusBadge
+                            tone={img.in_use ? "sage" : img.dangling ? "rust" : "amber"}
+                          >
+                            {img.in_use ? "In Use" : img.dangling ? "Dangling" : "Unused"}
+                          </StatusBadge>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+
+              {storageTab === "cache" && (
+                <div className="space-y-1.5 max-h-60 overflow-y-auto">
+                  {diskUsage.build_cache_items.length === 0 ? (
+                    <p className="text-xs text-[var(--ink-secondary)]">No build cache layers.</p>
+                  ) : (
+                    diskUsage.build_cache_items.map((c) => (
+                      <div
+                        key={c.id}
+                        className="px-3 py-2 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[2px] flex items-center justify-between gap-2 text-xs font-mono-num"
+                      >
+                        <span className="truncate text-[var(--ink-primary)]">{c.description}</span>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span>{formatBytes(c.size_bytes)}</span>
+                          <StatusBadge tone={c.in_use ? "sage" : "neutral"}>
+                            {c.in_use ? "Active" : "Reclaimable"}
+                          </StatusBadge>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+
+              {storageTab === "volumes" && (
+                <div className="space-y-1.5 max-h-60 overflow-y-auto">
+                  {diskUsage.volume_items.length === 0 ? (
+                    <p className="text-xs text-[var(--ink-secondary)]">No Docker volumes.</p>
+                  ) : (
+                    diskUsage.volume_items.map((v) => (
+                      <div
+                        key={v.name}
+                        className="px-3 py-2 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[2px] flex flex-wrap items-center justify-between gap-2 text-xs font-mono-num"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="font-medium text-[var(--ink-primary)] truncate">
+                            {v.name}
+                          </span>
+                          <span className="text-[var(--ink-secondary)]">({v.driver})</span>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span>{formatBytes(v.size_bytes)}</span>
+                          <StatusBadge tone={v.in_use ? "sage" : "neutral"}>
+                            {v.in_use ? "In Use (Preserved)" : "Preserved"}
+                          </StatusBadge>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
