@@ -67,7 +67,7 @@ export function FilesView() {
       }
       setError(null);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Gagal memuat daftar file backup.");
+      setError(err instanceof ApiError ? err.message : "Failed to load directory listing.");
     } finally {
       if (isInitial) setLoading(false);
     }
@@ -165,7 +165,7 @@ export function FilesView() {
           await fetchList(currentPath, false);
           return;
         }
-        const errMsg = err instanceof ApiError ? err.message : "Upload gagal.";
+        const errMsg = err instanceof ApiError ? err.message : "Upload failed.";
         setBannerError(errMsg);
         setUploadNotice({ kind: "error", text: errMsg });
         await fetchList(currentPath, false);
@@ -179,8 +179,8 @@ export function FilesView() {
       kind: "success",
       text:
         totalCount === 1
-          ? `Berkas "${files[0]?.name ?? "file"}" selesai diunggah.`
-          : `${totalCount} berkas selesai diunggah.`,
+          ? `File "${files[0]?.name ?? "file"}" uploaded.`
+          : `${totalCount} files uploaded.`,
     });
     await fetchList(currentPath, false);
   };
@@ -201,10 +201,10 @@ export function FilesView() {
         body: JSON.stringify({ path: currentPath, name: folderName }),
       });
       setMkdirOpen(false);
-      pushToast("success", `Folder "${folderName}" dibuat.`);
+      pushToast("success", `Folder "${folderName}" created.`);
       await fetchList(currentPath, false);
     } catch (err) {
-      setModalError(err instanceof ApiError ? err.message : "Gagal membuat folder.");
+      setModalError(err instanceof ApiError ? err.message : "Failed to create folder.");
     } finally {
       setModalBusy(false);
     }
@@ -220,10 +220,10 @@ export function FilesView() {
         body: JSON.stringify({ path: renameTarget.path, new_name: newName }),
       });
       setRenameTarget(null);
-      pushToast("success", `Berhasil diubah ke "${newName}".`);
+      pushToast("success", `Renamed to "${newName}".`);
       await fetchList(currentPath, false);
     } catch (err) {
-      setModalError(err instanceof ApiError ? err.message : "Gagal mengubah nama.");
+      setModalError(err instanceof ApiError ? err.message : "Failed to rename item.");
     } finally {
       setModalBusy(false);
     }
@@ -239,10 +239,10 @@ export function FilesView() {
       });
       const deletedName = deleteTarget.name;
       setDeleteTarget(null);
-      pushToast("success", `"${deletedName}" dihapus.`);
+      pushToast("success", `"${deletedName}" deleted.`);
       await fetchList(currentPath, false);
     } catch (err) {
-      setModalError(err instanceof ApiError ? err.message : "Gagal menghapus item.");
+      setModalError(err instanceof ApiError ? err.message : "Failed to delete item.");
     } finally {
       setModalBusy(false);
     }
@@ -254,7 +254,7 @@ export function FilesView() {
     data && data.total_bytes > 0 ? Math.round((usedBytes / data.total_bytes) * 1000) / 10 : 0;
 
   return (
-    <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[8px] overflow-hidden flex flex-col lg:flex-row min-h-[calc(100dvh-7.5rem)]">
+    <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] overflow-hidden flex flex-col lg:flex-row min-h-[calc(100dvh-7.5rem)]">
       {/* Secondary File Browser Sidebar */}
       <aside className="lg:w-56 lg:shrink-0 border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 p-3 flex flex-col justify-between gap-4">
         <div className="space-y-3">
@@ -286,13 +286,13 @@ export function FilesView() {
               }}
             >
               <FolderPlus size={14} strokeWidth={1.75} aria-hidden="true" />
-              <span>Folder Baru</span>
+              <span>New Folder</span>
             </Button>
           </div>
 
           <div className="space-y-1">
             <p className="px-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
-              Direktori
+              Directories
             </p>
             <button
               type="button"
@@ -330,7 +330,7 @@ export function FilesView() {
 
         {/* Disk Quota Summary */}
         {data && (
-          <div className="p-2.5 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] space-y-1.5 text-xs">
+          <div className="p-2.5 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] space-y-1.5 text-xs">
             <div className="flex items-center justify-between text-[var(--ink-secondary)]">
               <span className="inline-flex items-center gap-1.5 font-medium">
                 <HardDrive size={13} strokeWidth={1.75} aria-hidden="true" />
@@ -340,7 +340,7 @@ export function FilesView() {
             </div>
             <ProgressBar percent={usedPercent} dangerAt={85} />
             <p className="font-mono-num text-[11px] text-[var(--ink-secondary)]">
-              Sisa {formatBytes(data.free_bytes)} / {formatBytes(data.total_bytes)}
+              {formatBytes(data.free_bytes)} free / {formatBytes(data.total_bytes)}
             </p>
           </div>
         )}
@@ -350,14 +350,14 @@ export function FilesView() {
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Toolbar: Breadcrumbs + Search + Refresh */}
         <div className="px-4 py-2.5 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 bg-[var(--bg-surface)]">
-          <nav aria-label="Lokasi folder" className="flex items-center flex-wrap gap-1 text-xs font-mono-num">
+          <nav aria-label="Folder path" className="flex items-center flex-wrap gap-1 text-xs font-mono-num">
             {parentPath !== null && (
               <button
                 type="button"
                 onClick={() => navigateTo(parentPath)}
-                title="Naik satu folder"
-                aria-label="Naik satu folder"
-                className="w-7 h-7 rounded-[4px] inline-flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer mr-1"
+                title="Up one directory"
+                aria-label="Up one directory"
+                className="w-7 h-7 rounded-[2px] inline-flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer mr-1"
               >
                 <ArrowUp size={14} aria-hidden="true" />
               </button>
@@ -365,7 +365,7 @@ export function FilesView() {
             <button
               type="button"
               onClick={() => navigateTo("")}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-[4px] text-[var(--sage-ink)] hover:bg-[var(--sage-soft)] cursor-pointer"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-[2px] text-[var(--sage-ink)] hover:bg-[var(--sage-soft)] cursor-pointer"
             >
               <Home size={13} strokeWidth={1.75} aria-hidden="true" />
               <span>root</span>
@@ -376,7 +376,7 @@ export function FilesView() {
                 <button
                   type="button"
                   onClick={() => navigateTo(crumb.path)}
-                  className="px-2 py-1 rounded-[4px] text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                  className="px-2 py-1 rounded-[2px] text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
                 >
                   {crumb.label}
                 </button>
@@ -388,18 +388,18 @@ export function FilesView() {
             <div className="flex-1 sm:w-56">
               <SearchInput
                 id="files-search"
-                srLabel="Cari file di folder aktif"
+                srLabel="Search files in current folder"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Cari file..."
+                placeholder="Search files..."
               />
             </div>
             <button
               type="button"
               onClick={() => void fetchList(currentPath, false)}
-              title="Muat ulang folder"
-              aria-label="Muat ulang folder"
-              className="w-9 h-9 rounded-[4px] inline-flex items-center justify-center border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] active:scale-95 transition-all cursor-pointer shrink-0"
+              title="Refresh folder"
+              aria-label="Refresh folder"
+              className="w-9 h-9 rounded-[2px] inline-flex items-center justify-center border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] active:scale-95 transition-all cursor-pointer shrink-0"
             >
               <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />
             </button>
@@ -417,17 +417,17 @@ export function FilesView() {
             <div className="p-6">
               <StateView
                 kind="loading"
-                title="Memuat isi direktori..."
-                description="Membaca file dan kapasitas partisi."
+                title="Loading directory..."
+                description="Reading files and partition capacity."
               />
             </div>
           ) : error && !data ? (
             <div className="p-6">
               <StateView
                 kind="error"
-                title="Gagal memuat direktori"
+                title="Failed to load directory"
                 description={error}
-                actionLabel="Coba Lagi"
+                actionLabel="Try Again"
                 onAction={() => void fetchList(currentPath, true)}
               />
             </div>
@@ -435,13 +435,13 @@ export function FilesView() {
             <div className="p-6">
               <StateView
                 kind="empty"
-                title={query ? "Tidak ada berkas yang cocok" : "Folder ini masih kosong"}
+                title={query ? "No matching files" : "This folder is empty"}
                 description={
                   query
-                    ? `Tidak ditemukan file atau folder dengan kata kunci "${query}".`
-                    : "Unggah berkas atau buat folder baru dari sidebar sebelah kiri."
+                    ? `No files or folders matched "${query}".`
+                    : "Upload files or create a new folder from the sidebar."
                 }
-                actionLabel={query ? "Reset Pencarian" : "Upload File"}
+                actionLabel={query ? "Clear Search" : "Upload File"}
                 onAction={query ? () => setQuery("") : () => fileInputRef.current?.click()}
               />
             </div>
@@ -502,9 +502,9 @@ export function FilesView() {
                           <a
                             href={`/api/files/download?path=${encodeURIComponent(entry.path)}`}
                             download={entry.name}
-                            title="Unduh file"
-                            aria-label={`Unduh ${entry.name}`}
-                            className="w-8 h-8 rounded-[4px] inline-flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--sage-ink)] transition-colors"
+                            title="Download file"
+                            aria-label={`Download ${entry.name}`}
+                            className="w-8 h-8 rounded-[2px] inline-flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--sage-ink)] transition-colors"
                           >
                             <Download size={14} aria-hidden="true" />
                           </a>
@@ -515,9 +515,9 @@ export function FilesView() {
                             setRenameTarget(entry);
                             setModalError(null);
                           }}
-                          title="Ubah nama"
-                          aria-label={`Ubah nama ${entry.name}`}
-                          className="w-8 h-8 rounded-[4px] inline-flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
+                          title="Rename"
+                          aria-label={`Rename ${entry.name}`}
+                          className="w-8 h-8 rounded-[2px] inline-flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
                         >
                           <Pencil size={14} aria-hidden="true" />
                         </button>
@@ -527,9 +527,9 @@ export function FilesView() {
                             setDeleteTarget(entry);
                             setModalError(null);
                           }}
-                          title="Hapus"
-                          aria-label={`Hapus ${entry.name}`}
-                          className="w-8 h-8 rounded-[4px] inline-flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--rust-soft)] hover:text-[var(--rust-ink)] cursor-pointer transition-colors"
+                          title="Delete"
+                          aria-label={`Delete ${entry.name}`}
+                          className="w-8 h-8 rounded-[2px] inline-flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--rust-soft)] hover:text-[var(--rust-ink)] cursor-pointer transition-colors"
                         >
                           <Trash2 size={14} aria-hidden="true" />
                         </button>
@@ -569,11 +569,11 @@ export function FilesView() {
 
       <ConfirmModal
         open={deleteTarget !== null}
-        title={`Hapus ${deleteTarget?.is_dir ? "folder" : "file"} ini?`}
-        description={`"${deleteTarget?.name ?? ""}" akan dihapus permanen dari penyimpanan.${
-          deleteTarget?.is_dir ? " Seluruh isi di dalam folder juga akan ikut terhapus." : ""
+        title={`Delete this ${deleteTarget?.is_dir ? "folder" : "file"}?`}
+        description={`"${deleteTarget?.name ?? ""}" will be permanently removed from storage.${
+          deleteTarget?.is_dir ? " All contents inside this folder will also be deleted." : ""
         }`}
-        confirmLabel="Ya, Hapus Permanen"
+        confirmLabel="Delete Permanently"
         danger
         busy={modalBusy}
         error={modalError}
@@ -586,9 +586,9 @@ export function FilesView() {
 
       <ConfirmModal
         open={overwriteConflict !== null}
-        title="File dengan nama sama sudah ada"
-        description={`File "${overwriteConflict?.file.name ?? ""}" sudah ada di folder ini. Timpa file lama dengan versi baru?`}
-        confirmLabel="Timpa File"
+        title="File already exists"
+        description={`"${overwriteConflict?.file.name ?? ""}" already exists in this folder. Replace it with the new upload?`}
+        confirmLabel="Overwrite File"
         danger
         onConfirm={() => {
           if (!overwriteConflict) return;
