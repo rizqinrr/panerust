@@ -17,7 +17,7 @@ export function LoginView({ onSuccess }: LoginViewProps) {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!username.trim() || !password) {
-      setError("Username dan password wajib diisi.");
+      setError("Username and password are required.");
       return;
     }
     setBusy(true);
@@ -32,7 +32,7 @@ export function LoginView({ onSuccess }: LoginViewProps) {
       if (err instanceof ApiError) {
         setError(err.message);
       } else {
-        setError("Gagal terhubung ke server PaneRust.");
+        setError("Failed to connect to PaneRust server.");
       }
     } finally {
       setBusy(false);
@@ -50,14 +50,14 @@ export function LoginView({ onSuccess }: LoginViewProps) {
             <h1 className="text-base font-semibold text-[var(--ink-primary)] leading-tight">
               PaneRust
             </h1>
-            <p className="text-xs text-[var(--ink-secondary)]">Masuk ke panel kontrol server</p>
+            <p className="text-xs text-[var(--ink-secondary)]">Sign in to server control panel</p>
           </div>
         </header>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           <TextInput
             id="login-username"
-            label="Username atau Email Admin"
+            label="Admin Username or Email"
             autoComplete="username"
             autoFocus
             value={username}
@@ -72,13 +72,13 @@ export function LoginView({ onSuccess }: LoginViewProps) {
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="Masukkan password"
+            placeholder="Enter password"
           />
 
           {error && <AlertBanner tone="error">{error}</AlertBanner>}
 
           <Button type="submit" variant="primary" disabled={busy} className="w-full">
-            {busy ? "Memeriksa kredensial..." : "Masuk"}
+            {busy ? "Verifying credentials..." : "Sign In"}
           </Button>
         </form>
       </div>
