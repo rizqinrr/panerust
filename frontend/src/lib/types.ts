@@ -141,12 +141,46 @@ export interface DockerDiskCategory {
   reclaimable_bytes: number;
 }
 
+export interface DockerImageDiskItem {
+  id: string;
+  tag: string;
+  size_bytes: number;
+  in_use: boolean;
+  dangling: boolean;
+}
+
+export interface DockerVolumeDiskItem {
+  name: string;
+  driver: string;
+  size_bytes: number;
+  in_use: boolean;
+}
+
+export interface DockerBuildCacheItem {
+  id: string;
+  description: string;
+  cache_type: string;
+  size_bytes: number;
+  in_use: boolean;
+}
+
+export interface DockerContainerDiskItem {
+  name: string;
+  image: string;
+  state: string;
+  size_bytes: number;
+}
+
 export interface DockerDiskUsage {
   images: DockerDiskCategory;
   build_cache: DockerDiskCategory;
   containers: DockerDiskCategory;
   volumes: DockerDiskCategory;
   total_reclaimable_bytes: number;
+  image_items: DockerImageDiskItem[];
+  build_cache_items: DockerBuildCacheItem[];
+  container_items: DockerContainerDiskItem[];
+  volume_items: DockerVolumeDiskItem[];
 }
 
 export interface DockerPruneRequest {
