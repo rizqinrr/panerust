@@ -37,7 +37,7 @@ export function UploadQueue({
       className="fixed bottom-20 right-4 md:bottom-5 md:right-5 z-40 w-[min(360px,calc(100vw-2rem))] space-y-2"
     >
       {active && (
-        <div className="p-4 bg-[var(--bg-surface)] border border-[#B7CEBC] rounded-[6px] shadow-[0_12px_32px_-8px_rgba(24,32,25,0.25)] space-y-2.5">
+        <div className="p-4 bg-[var(--bg-surface)] border border-[var(--sage-border)] rounded-[4px] shadow-[0_12px_32px_-8px_rgba(24,32,25,0.25)] space-y-2.5">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-2.5 min-w-0">
               <Loader2
@@ -48,7 +48,7 @@ export function UploadQueue({
               />
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-[var(--sage-ink)]">
-                  Mengunggah {active.index + 1} dari {active.totalFiles} berkas
+                  Uploading {active.index + 1} of {active.totalFiles} files
                 </p>
                 <p className="text-xs font-mono-num text-[var(--ink-primary)] truncate mt-0.5">
                   {active.fileName}
@@ -57,7 +57,7 @@ export function UploadQueue({
             </div>
             <Button variant="danger" size="sm" onClick={onCancel}>
               <X size={13} strokeWidth={1.75} aria-hidden="true" />
-              <span>Batal</span>
+              <span>Cancel</span>
             </Button>
           </div>
 
@@ -80,10 +80,10 @@ export function UploadQueue({
       {!active && notice && (
         <div
           role="status"
-          className={`p-3.5 rounded-[6px] border shadow-[0_12px_32px_-8px_rgba(24,32,25,0.22)] flex items-start justify-between gap-3 ${
+          className={`p-3.5 rounded-[4px] border shadow-[0_12px_32px_-8px_rgba(24,32,25,0.22)] flex items-start justify-between gap-3 ${
             notice.kind === "success"
-              ? "bg-[var(--sage-soft)] border-[#B7CEBC] text-[var(--sage-ink)]"
-              : "bg-[var(--rust-soft)] border-[#E6B8A8] text-[var(--rust-ink)]"
+              ? "bg-[var(--sage-soft)] border-[var(--sage-border)] text-[var(--sage-ink)]"
+              : "bg-[var(--rust-soft)] border-[var(--rust-border)] text-[var(--rust-ink)]"
           }`}
         >
           <div className="flex items-start gap-2.5 text-xs leading-relaxed">
@@ -97,8 +97,8 @@ export function UploadQueue({
           <button
             type="button"
             onClick={onDismissNotice}
-            aria-label="Tutup notifikasi"
-            className="w-7 h-7 rounded-[4px] inline-flex items-center justify-center hover:bg-black/5 cursor-pointer shrink-0"
+            aria-label="Dismiss notification"
+            className="w-7 h-7 rounded-[2px] inline-flex items-center justify-center hover:bg-black/5 cursor-pointer shrink-0"
           >
             <X size={14} aria-hidden="true" />
           </button>
