@@ -134,6 +134,34 @@ export interface ContainerHistoryPoint {
   net_bytes_per_sec: number;
 }
 
+export interface DockerDiskCategory {
+  total_count: number;
+  active_count: number;
+  total_bytes: number;
+  reclaimable_bytes: number;
+}
+
+export interface DockerDiskUsage {
+  images: DockerDiskCategory;
+  build_cache: DockerDiskCategory;
+  containers: DockerDiskCategory;
+  volumes: DockerDiskCategory;
+  total_reclaimable_bytes: number;
+}
+
+export interface DockerPruneRequest {
+  build_cache: boolean;
+  images: "none" | "dangling" | "all";
+  stopped_containers: boolean;
+}
+
+export interface DockerPruneResult {
+  reclaimed_bytes: number;
+  images_deleted: number;
+  caches_deleted: number;
+  containers_deleted: number;
+}
+
 export interface FileEntry {
   name: string;
   path: string;
