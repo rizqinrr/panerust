@@ -40,11 +40,11 @@ export function ProjectsView({
         }}
       />
 
-      <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] p-4 mb-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] p-4 mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[15px] font-semibold text-[var(--ink-primary)] m-0">Projects</h1>
           <p className="text-xs text-[var(--ink-secondary)] mt-0.5 m-0">
-            Kelompokkan aplikasi dan Docker Compose stack server kamu per lingkungan.
+            Organize your applications and Docker Compose stacks by environment.
           </p>
         </div>
 
@@ -59,13 +59,13 @@ export function ProjectsView({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Filter projects..."
-              className="h-8 w-48 sm:w-56 pl-8 pr-2.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-sage)]"
+              className="h-8 w-48 sm:w-56 pl-8 pr-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-sage)]"
             />
           </div>
           <button
             type="button"
             onClick={onCreateProject}
-            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[4px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-xs font-semibold hover:bg-[#31513b] active:translate-y-px cursor-pointer transition-colors"
+            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[2px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-xs font-semibold hover:bg-[#2F5039] active:translate-y-px cursor-pointer transition-colors"
           >
             <Plus size={14} />
             <span>Create Project</span>
@@ -74,21 +74,21 @@ export function ProjectsView({
       </div>
 
       {filtered.length === 0 ? (
-        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] p-8 text-center">
+        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] p-8 text-center">
           <Folder size={28} className="mx-auto text-[var(--ink-secondary)] opacity-60 mb-2" />
           <p className="text-sm font-medium text-[var(--ink-primary)] m-0">
-            {projects.length === 0 ? "Belum ada project" : "Project tidak ditemukan"}
+            {projects.length === 0 ? "No projects yet" : "No matching projects"}
           </p>
           <p className="text-xs text-[var(--ink-secondary)] mt-1 mb-3">
             {projects.length === 0
-              ? "Buat project pertama kamu untuk mulai mengelola Compose service."
-              : "Coba ubah kata kunci pencarian."}
+              ? "Create your first project to start managing Compose services."
+              : "Try adjusting your search filter."}
           </p>
           {projects.length === 0 && (
             <button
               type="button"
               onClick={onCreateProject}
-              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[4px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-xs font-semibold hover:bg-[#31513b] cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[2px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-xs font-semibold hover:bg-[#2F5039] cursor-pointer"
             >
               <Plus size={14} />
               <span>Create Project</span>
@@ -105,11 +105,11 @@ export function ProjectsView({
               <article
                 key={p.id}
                 onClick={() => onOpenProject(p.id)}
-                className="group bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] rounded-[6px] p-4 cursor-pointer transition-colors flex flex-col justify-between gap-3"
+                className="group bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-sage)] rounded-[4px] p-4 cursor-pointer transition-colors flex flex-col justify-between gap-3"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
-                    <div className="w-8 h-8 rounded-[5px] bg-[var(--accent-sage-soft)] text-[var(--accent-sage-ink)] flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-[2px] bg-[var(--accent-sage-soft)] text-[var(--accent-sage-ink)] flex items-center justify-center shrink-0">
                       <Folder size={16} strokeWidth={1.75} />
                     </div>
                     <div className="min-w-0">
@@ -117,19 +117,19 @@ export function ProjectsView({
                         {p.name}
                       </h3>
                       <p className="text-[11px] text-[var(--ink-secondary)] m-0">
-                        Dibuat {formatDate(p.created_at)}
+                        Created {formatDate(p.created_at)}
                       </p>
                     </div>
                   </div>
                   <button
                     type="button"
-                    title={`Hapus project ${p.name}`}
-                    aria-label={`Hapus project ${p.name}`}
+                    title={`Delete project ${p.name}`}
+                    aria-label={`Delete project ${p.name}`}
                     onClick={(e) => {
                       e.stopPropagation();
                       onDeleteProject(p);
                     }}
-                    className="inline-flex items-center justify-center w-7 h-7 rounded-[4px] text-[var(--ink-secondary)] hover:text-[var(--accent-rust)] hover:bg-[var(--accent-rust-soft)] cursor-pointer transition-colors shrink-0"
+                    className="inline-flex items-center justify-center w-7 h-7 rounded-[2px] text-[var(--ink-secondary)] hover:text-[var(--accent-rust)] hover:bg-[var(--accent-rust-soft)] cursor-pointer transition-colors shrink-0"
                   >
                     <Trash2 size={14} />
                   </button>
@@ -143,7 +143,7 @@ export function ProjectsView({
                     {running > 0 && <StatusBadge status="running" label={`${running} running`} />}
                     {failed > 0 && <StatusBadge status="failed" label={`${failed} failed`} />}
                     {running === 0 && failed === 0 && (
-                      <StatusBadge status="idle" label={svcs.length === 0 ? "kosong" : "idle"} />
+                      <StatusBadge status="idle" label={svcs.length === 0 ? "empty" : "idle"} />
                     )}
                   </div>
                 </div>
