@@ -45,14 +45,14 @@ function Sparkline({
   return (
     <div className="space-y-1">
       <div className="flex items-center justify-between text-xs font-mono-num text-[var(--ink-secondary)]">
-        <span>Terakhir: {formatVal(last)}</span>
-        <span>Puncak: {formatVal(peak)}</span>
+        <span>Latest: {formatVal(last)}</span>
+        <span>Peak: {formatVal(peak)}</span>
       </div>
       <svg
         viewBox={`0 0 ${width} ${height}`}
         className="w-full h-[84px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)] rounded-[4px]"
         role="img"
-        aria-label="Grafik riwayat metrik container"
+        aria-label="Container metric history chart"
       >
         {values.length > 1 ? (
           <polyline
@@ -128,29 +128,29 @@ export function AllContainersPanel({
     <>
       <Panel
         title="All Containers"
-        subtitle="Klik baris container untuk melihat riwayat CPU, Memory, & Network."
+        subtitle="Click a container row to view its CPU, Memory, and Network history."
         actions={
           <Button variant="secondary" size="sm" onClick={onOpenDocker}>
             <Container size={14} strokeWidth={1.75} aria-hidden="true" />
-            <span>Buka Docker</span>
+            <span>Open Docker</span>
             <ArrowRight size={13} aria-hidden="true" />
           </Button>
         }
       >
         {!dockerAvailable ? (
           <p className="text-xs text-[var(--ink-secondary)]">
-            Docker daemon tidak aktif di server ini.
+            Docker daemon is not running on this server.
           </p>
         ) : containers.length === 0 ? (
           <p className="text-xs text-[var(--ink-secondary)]">
-            Belum ada container Docker yang terpasang.
+            No Docker containers found.
           </p>
         ) : (
           <div className="space-y-3">
             <div className="max-w-xs">
               <SearchInput
                 id="dashboard-container-filter"
-                srLabel="Filter container"
+                srLabel="Filter containers"
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
                 placeholder="Filter..."
@@ -229,7 +229,7 @@ export function AllContainersPanel({
 
       <Modal
         open={selected !== null}
-        title={selected ? `Riwayat Container: ${selected.name}` : "Riwayat Container"}
+        title={selected ? `Container History: ${selected.name}` : "Container History"}
         titleId="container-history-title"
         onClose={() => setSelected(null)}
       >
@@ -246,11 +246,11 @@ export function AllContainersPanel({
             </div>
 
             {historyLoading && history.length === 0 ? (
-              <p className="text-xs text-[var(--ink-secondary)]">Memuat sampel riwayat...</p>
+              <p className="text-xs text-[var(--ink-secondary)]">Loading history samples...</p>
             ) : history.length === 0 ? (
               <p className="text-xs text-[var(--ink-secondary)]">
-                Belum ada sampel riwayat untuk container ini (hanya container aktif yang dicatat
-                tiap refresh).
+                No history samples yet for this container (only running containers are recorded
+                on each refresh).
               </p>
             ) : (
               <div className="space-y-4">
@@ -292,10 +292,10 @@ export function AllContainersPanel({
                   onOpenDocker();
                 }}
               >
-                <span>Kelola di Halaman Docker</span>
+                <span>Manage in Docker</span>
               </Button>
               <Button variant="ghost" size="sm" onClick={() => setSelected(null)}>
-                Tutup
+                Close
               </Button>
             </div>
           </div>
