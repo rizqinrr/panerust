@@ -60,7 +60,7 @@ export function App() {
     } catch (err) {
       setDaemonOk(false);
       if (!silent) {
-        setDaemonErr((err as Error).message || "Tidak dapat menghubungi daemon.");
+        setDaemonErr((err as Error).message || "Unable to reach git-deploy daemon.");
       }
     }
   }, []);
@@ -68,6 +68,18 @@ export function App() {
   useEffect(() => {
     void refreshAll();
   }, [refreshAll]);
+
+  useEffect(() => {
+    if (window.parent === window) return;
+    const postHeight = () => {
+      const h = document.documentElement.scrollHeight;
+      window.parent.postMessage({ type: "panerust:resize", height: h }, window.location.origin);
+    };
+    postHeight();
+    const ro = new ResizeObserver(postHeight);
+    ro.observe(document.body);
+    return () => ro.disconnect();
+  }, []);
 
   const activeProject = projects.find((p) => p.id === projectId) || null;
   const activeService =
@@ -87,9 +99,9 @@ export function App() {
       setProjectId(created.id);
       setView("project");
       await refreshAll(true);
-      notify(`Project "${created.name}" dibuat.`);
+      notify(`Project "${created.name}" created.`);
     } catch (err) {
-      setNewProjErr((err as Error).message || "Gagal membuat project.");
+      setNewProjErr((err as Error).message || "Failed to create project.");
     } finally {
       setCreatingProj(false);
     }
@@ -117,9 +129,9 @@ export function App() {
       setServiceId(created.id);
       setView("service");
       await refreshAll(true);
-      notify(`Service "${created.name}" ditambahkan.`);
+      notify(`Service "${created.name}" added.`);
     } catch (err) {
-      setNewSvcErr((err as Error).message || "Gagal membuat service.");
+      setNewSvcErr((err as Error).message || "Failed to create service.");
     } finally {
       setCreatingSvc(false);
     }
@@ -132,7 +144,7 @@ export function App() {
       await confirmState.onConfirm();
       setConfirmState(null);
     } catch (err) {
-      notify((err as Error).message || "Aksi gagal dijalankan.", true);
+      notify((err as Error).message || "Action failed.", true);
     } finally {
       setConfirmBusy(false);
     }
@@ -140,20 +152,20 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--ink-primary)] p-3 sm:p-4">
-      <header className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] px-3.5 py-2.5 mb-3 flex flex-wrap items-center justify-between gap-2.5">
+      <header className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] px-3.5 py-2.5 mb-3 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
             <GitBranch size={16} className="text-[var(--accent-sage)]" />
             <strong className="text-[13.5px] font-semibold">Git Auto-Deploy</strong>
           </div>
 
-          <nav className="flex items-center gap-1" aria-label="Navigasi Git Deploy">
+          <nav className="flex items-center gap-1" aria-label="Git Deploy navigation">
             <button
               type="button"
               onClick={() => setView("projects")}
-              className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[4px] text-xs font-semibold border cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[2px] text-xs font-semibold border cursor-pointer transition-colors ${
                 view !== "providers"
-                  ? "bg-[var(--accent-sage-soft)] border-[#b7cebc] text-[var(--accent-sage-ink)]"
+                  ? "bg-[var(--accent-sage-soft)] border-[var(--accent-sage-border)] text-[var(--accent-sage-ink)]"
                   : "bg-transparent border-transparent text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
               }`}
             >
@@ -163,9 +175,9 @@ export function App() {
             <button
               type="button"
               onClick={() => setView("providers")}
-              className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[4px] text-xs font-semibold border cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[2px] text-xs font-semibold border cursor-pointer transition-colors ${
                 view === "providers"
-                  ? "bg-[var(--accent-sage-soft)] border-[#b7cebc] text-[var(--accent-sage-ink)]"
+                  ? "bg-[var(--accent-sage-soft)] border-[var(--accent-sage-border)] text-[var(--accent-sage-ink)]"
                   : "bg-transparent border-transparent text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
               }`}
             >
@@ -179,28 +191,28 @@ export function App() {
           status={daemonOk === true ? "active" : daemonOk === false ? "failed" : "idle"}
           label={
             daemonOk === true
-              ? "Daemon Aktif · :9922"
+              ? "Daemon Active · :9922"
               : daemonOk === false
-                ? "Daemon Terputus"
-                : "Memeriksa daemon..."
+                ? "Daemon Offline"
+                : "Checking daemon..."
           }
         />
       </header>
 
       <main>
         {daemonOk === false && daemonErr ? (
-          <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] p-5">
+          <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] p-5">
             <h2 className="text-sm font-semibold text-[var(--ink-primary)] m-0">
-              Menghubungkan ke daemon panerust-git-deploy...
+              Connecting to panerust-git-deploy daemon...
             </h2>
             <p className="text-xs text-[var(--ink-secondary)] mt-1 mb-3">{daemonErr}</p>
             <button
               type="button"
               onClick={() => void refreshAll()}
-              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[4px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[2px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-xs font-semibold cursor-pointer"
             >
               <RefreshCw size={13} />
-              <span>Muat Ulang</span>
+              <span>Retry</span>
             </button>
           </div>
         ) : view === "providers" ? (
@@ -209,13 +221,13 @@ export function App() {
             onChanged={() => refreshAll(true)}
             onDeleteProvider={(p) =>
               setConfirmState({
-                title: "Putuskan Git Provider",
-                message: `Putuskan akun "${p.label}" (@${p.account_login})?`,
+                title: "Disconnect Git Provider",
+                message: `Disconnect "${p.label}" (@${p.account_login})?`,
                 danger: true,
                 onConfirm: async () => {
                   await api(`/providers/${encodeURIComponent(p.id)}`, { method: "DELETE" });
                   await refreshAll(true);
-                  notify(`Akun "${p.label}" diputuskan.`);
+                  notify(`Account "${p.label}" disconnected.`);
                 },
               })
             }
@@ -237,8 +249,8 @@ export function App() {
             }}
             onDeleteService={(s) =>
               setConfirmState({
-                title: "Hapus Service",
-                message: `Hapus service "${s.name}" dari project "${activeProject.name}"?`,
+                title: "Delete Service",
+                message: `Delete service "${s.name}" from project "${activeProject.name}"?`,
                 danger: true,
                 onConfirm: async () => {
                   await api(
@@ -246,7 +258,7 @@ export function App() {
                     { method: "DELETE" },
                   );
                   await refreshAll(true);
-                  notify(`Service "${s.name}" dihapus.`);
+                  notify(`Service "${s.name}" deleted.`);
                 },
               })
             }
@@ -279,13 +291,13 @@ export function App() {
             }}
             onDeleteProject={(p) =>
               setConfirmState({
-                title: "Hapus Project",
-                message: `Hapus project "${p.name}"? Container yang sudah berjalan tidak otomatis terhapus.`,
+                title: "Delete Project",
+                message: `Delete project "${p.name}"? Already running Docker containers will not be removed automatically.`,
                 danger: true,
                 onConfirm: async () => {
                   await api(`/projects/${encodeURIComponent(p.id)}`, { method: "DELETE" });
                   await refreshAll(true);
-                  notify(`Project "${p.name}" dihapus.`);
+                  notify(`Project "${p.name}" deleted.`);
                 },
               })
             }
@@ -297,7 +309,7 @@ export function App() {
         <form onSubmit={handleCreateProject} className="space-y-3">
           <div>
             <label className="block text-[11px] font-semibold text-[var(--ink-secondary)] mb-1">
-              Nama Project
+              Project Name
             </label>
             <input
               required
@@ -305,7 +317,7 @@ export function App() {
               value={newProjName}
               onChange={(e) => setNewProjName(e.target.value)}
               placeholder="production / homelab"
-              className="h-9 w-full px-2.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs focus:outline-none focus:border-[var(--accent-sage)]"
+              className="h-9 w-full px-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs focus:outline-none focus:border-[var(--accent-sage)]"
             />
           </div>
           {newProjErr && <p className="text-xs text-[var(--accent-rust)] m-0">{newProjErr}</p>}
@@ -313,14 +325,14 @@ export function App() {
             <button
               type="button"
               onClick={() => setNewProjOpen(false)}
-              className="h-8 px-3 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-semibold cursor-pointer"
+              className="h-8 px-3 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-semibold cursor-pointer"
             >
-              Batal
+              Cancel
             </button>
             <button
               type="submit"
               disabled={creatingProj}
-              className="h-8 px-4 rounded-[4px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-xs font-semibold hover:bg-[#31513b] cursor-pointer disabled:opacity-50"
+              className="h-8 px-4 rounded-[2px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-xs font-semibold hover:bg-[#2F5039] cursor-pointer disabled:opacity-50"
             >
               {creatingProj ? "Creating..." : "Create"}
             </button>
@@ -332,15 +344,15 @@ export function App() {
         <form onSubmit={handleCreateService} className="space-y-3">
           <div>
             <label className="block text-[11px] font-semibold text-[var(--ink-secondary)] mb-1">
-              Nama Service
+              Service Name
             </label>
             <input
               required
               autoFocus
               value={newSvcName}
               onChange={(e) => setNewSvcName(e.target.value)}
-              placeholder="itdesk / bot-wa"
-              className="h-9 w-full px-2.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs focus:outline-none focus:border-[var(--accent-sage)]"
+              placeholder="web-app / bot-wa"
+              className="h-9 w-full px-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs focus:outline-none focus:border-[var(--accent-sage)]"
             />
           </div>
 
@@ -351,7 +363,7 @@ export function App() {
             <select
               value={newSvcSrc}
               onChange={(e) => setNewSvcSrc(e.target.value as "github" | "git" | "raw")}
-              className="h-9 w-full px-2.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs"
+              className="h-9 w-full px-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs"
             >
               <option value="github">GitHub (Connected Account)</option>
               <option value="git">Git URL (Public)</option>
@@ -360,9 +372,9 @@ export function App() {
           </div>
 
           {newSvcSrc === "github" && providers.length === 0 && (
-            <div className="p-2.5 rounded-[5px] border border-[#ead6a3] bg-[var(--accent-amber-soft)] flex items-center justify-between gap-2">
+            <div className="p-2.5 rounded-[4px] border border-[var(--accent-amber-border)] bg-[var(--accent-amber-soft)] flex items-center justify-between gap-2">
               <p className="text-[11.5px] text-[var(--accent-amber)] m-0">
-                Belum ada akun GitHub terhubung.
+                No GitHub account connected yet.
               </p>
               <button
                 type="button"
@@ -370,9 +382,9 @@ export function App() {
                   setNewSvcOpen(false);
                   setView("providers");
                 }}
-                className="h-7 px-2.5 rounded-[4px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-[11px] font-semibold cursor-pointer shrink-0"
+                className="h-7 px-2.5 rounded-[2px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-[11px] font-semibold cursor-pointer shrink-0"
               >
-                Hubungkan GitHub
+                Connect GitHub
               </button>
             </div>
           )}
@@ -383,14 +395,14 @@ export function App() {
             <button
               type="button"
               onClick={() => setNewSvcOpen(false)}
-              className="h-8 px-3 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-semibold cursor-pointer"
+              className="h-8 px-3 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-semibold cursor-pointer"
             >
-              Batal
+              Cancel
             </button>
             <button
               type="submit"
               disabled={creatingSvc}
-              className="h-8 px-4 rounded-[4px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-xs font-semibold hover:bg-[#31513b] cursor-pointer disabled:opacity-50"
+              className="h-8 px-4 rounded-[2px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-xs font-semibold hover:bg-[#2F5039] cursor-pointer disabled:opacity-50"
             >
               {creatingSvc ? "Creating..." : "Create Service"}
             </button>
@@ -411,16 +423,16 @@ export function App() {
       {toast && (
         <div
           role="status"
-          className={`fixed bottom-4 right-4 z-50 flex items-center gap-2 px-3.5 py-2.5 rounded-[5px] border shadow-md text-xs font-medium ${
+          className={`fixed bottom-4 right-4 z-50 flex items-center gap-2 px-3.5 py-2.5 rounded-[4px] border shadow-md text-xs font-medium ${
             toast.isError
-              ? "bg-[var(--accent-rust-soft)] border-[#ecc4b6] text-[var(--accent-rust)]"
-              : "bg-[var(--bg-surface)] border-[#b7cebc] text-[var(--accent-sage-ink)]"
+              ? "bg-[var(--accent-rust-soft)] border-[var(--accent-rust-border)] text-[var(--accent-rust)]"
+              : "bg-[var(--bg-surface)] border-[var(--accent-sage-border)] text-[var(--accent-sage-ink)]"
           }`}
         >
           <span>{toast.text}</span>
           <button
             type="button"
-            aria-label="Tutup notifikasi"
+            aria-label="Dismiss notification"
             onClick={() => setToast(null)}
             className="bg-transparent border-0 p-0.5 text-current opacity-70 hover:opacity-100 cursor-pointer"
           >
