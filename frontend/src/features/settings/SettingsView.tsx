@@ -38,7 +38,7 @@ export function SettingsView({
       setDiscovered(disc);
       setLoadError(null);
     } catch (err) {
-      setLoadError(err instanceof ApiError ? err.message : "Gagal memuat pengaturan.");
+      setLoadError(err instanceof ApiError ? err.message : "Failed to load settings.");
     } finally {
       setLoading(false);
     }
@@ -57,8 +57,8 @@ export function SettingsView({
     return (
       <StateView
         kind="loading"
-        title="Memuat pengaturan sistem..."
-        description="Membaca profil akun, preferensi waktu, dan daftar aplikasi."
+        title="Loading system settings..."
+        description="Reading account profile, timezone preferences, and app configuration."
       />
     );
   }
@@ -67,9 +67,9 @@ export function SettingsView({
     return (
       <StateView
         kind="error"
-        title="Gagal memuat halaman pengaturan"
+        title="Failed to load settings page"
         description={loadError}
-        actionLabel="Coba Lagi"
+        actionLabel="Try Again"
         onAction={() => void loadAll()}
       />
     );
