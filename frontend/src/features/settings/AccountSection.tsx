@@ -29,15 +29,15 @@ export function AccountSection({
     setMsg(null);
     setModalError(null);
     if (!username.trim() || username.trim().length < 2) {
-      setMsg({ kind: "error", text: "Username minimal 2 karakter." });
+      setMsg({ kind: "error", text: "Username must be at least 2 characters." });
       return;
     }
     if (newPassword && newPassword.length < 6) {
-      setMsg({ kind: "error", text: "Password baru minimal 6 karakter." });
+      setMsg({ kind: "error", text: "New password must be at least 6 characters." });
       return;
     }
     if (newPassword && newPassword !== confirmNewPassword) {
-      setMsg({ kind: "error", text: "Konfirmasi password baru tidak cocok." });
+      setMsg({ kind: "error", text: "New password confirmation does not match." });
       return;
     }
     setConfirmOpen(true);
@@ -45,7 +45,7 @@ export function AccountSection({
 
   const executeSave = async (password?: string) => {
     if (!password) {
-      setModalError("Masukkan password saat ini untuk melanjutkan.");
+      setModalError("Enter your current password to continue.");
       return;
     }
     setBusy(true);
@@ -65,11 +65,11 @@ export function AccountSection({
       setNewPassword("");
       setConfirmNewPassword("");
       setConfirmOpen(false);
-      const okText = "Profil & kredensial admin berhasil disimpan.";
+      const okText = "Admin profile and credentials saved.";
       setMsg({ kind: "success", text: okText });
       pushToast("success", okText);
     } catch (err) {
-      setModalError(err instanceof ApiError ? err.message : "Gagal menyimpan perubahan akun.");
+      setModalError(err instanceof ApiError ? err.message : "Failed to save account changes.");
     } finally {
       setBusy(false);
     }
@@ -78,22 +78,22 @@ export function AccountSection({
   return (
     <>
       <Panel
-        title="Akun & Kredensial Admin"
-        subtitle="Tersimpan aman di settings.json (0600), terpisah dari binary sehingga aman saat update"
+        title="Admin Account & Credentials"
+        subtitle="Stored securely in settings.json (0600), kept intact across binary upgrades"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <TextInput
               id="set-username"
-              label="Username Admin"
+              label="Admin Username"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
             />
             <TextInput
               id="set-email"
               type="email"
-              label="Email Admin (opsional, bisa dipakai login)"
-              placeholder="admin@email.com"
+              label="Admin Email (optional, can be used to sign in)"
+              placeholder="admin@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
@@ -104,8 +104,8 @@ export function AccountSection({
               id="set-new-pass"
               type="password"
               autoComplete="new-password"
-              label="Password Baru (kosongkan jika tetap)"
-              placeholder="Minimal 6 karakter"
+              label="New Password (leave blank to keep current)"
+              placeholder="Minimum 6 characters"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
             />
@@ -113,8 +113,8 @@ export function AccountSection({
               id="set-confirm-pass"
               type="password"
               autoComplete="new-password"
-              label="Ulangi Password Baru"
-              placeholder="Ketik ulang password baru"
+              label="Confirm New Password"
+              placeholder="Re-type new password"
               value={confirmNewPassword}
               onChange={(e) => setConfirmNewPassword(e.target.value)}
             />
@@ -125,7 +125,7 @@ export function AccountSection({
           <div className="flex justify-end">
             <Button type="submit" variant="primary" size="sm" disabled={busy}>
               <Save size={14} strokeWidth={1.75} aria-hidden="true" />
-              <span>Simpan Perubahan Akun</span>
+              <span>Save Account Changes</span>
             </Button>
           </div>
         </form>
@@ -133,13 +133,13 @@ export function AccountSection({
 
       <ConfirmModal
         open={confirmOpen}
-        title="Verifikasi Password Admin"
+        title="Verify Admin Password"
         description={
           newPassword
-            ? "Masukkan password saat ini untuk memperbarui username/email dan password baru."
-            : "Masukkan password saat ini untuk menyimpan perubahan akun admin."
+            ? "Enter your current password to update username/email and set a new password."
+            : "Enter your current password to save admin account changes."
         }
-        confirmLabel="Simpan Akun"
+        confirmLabel="Save Account"
         requirePassword
         busy={busy}
         error={modalError}
