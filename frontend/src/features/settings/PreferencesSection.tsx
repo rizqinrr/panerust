@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { useEffect, useState } from "react";
+import { RefreshCw, Save } from "lucide-react";
 import { apiRequest, ApiError } from "../../lib/api";
 import { checkGithubUpdate, type UpdateReleaseInfo } from "../../lib/updates";
 import type { PublicSettings } from "../../lib/types";
@@ -11,6 +11,7 @@ import {
   pushToast,
   SelectField,
   StatusBadge,
+  TextInput,
 } from "../../components/ui";
 import { TIMEZONE_OPTIONS } from "../../components/layout/NavbarClock";
 import { UpdateModal } from "./UpdateModal";
@@ -30,10 +31,19 @@ export function PreferencesSection({
 }: PreferencesSectionProps) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [publicUrl, setPublicUrl] = useState(settings.public_url ?? "");
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
 
-  const handlePreferenceChange = async (patch: { timezone?: string; check_updates?: boolean }) => {
+  useEffect(() => {
+    setPublicUrl(settings.public_url ?? "");
+  }, [settings.public_url]);
+
+  const handlePreferenceChange = async (patch: {
+    timezone?: string;
+    check_updates?: boolean;
+    public_url?: string;
+  }) => {
     setBusy(true);
     setMsg(null);
     try {
@@ -42,10 +52,10 @@ export function PreferencesSection({
         body: JSON.stringify(patch),
       });
       onUpdated(updated);
-      setMsg("Preferensi berhasil disimpan.");
-      pushToast("success", "Preferensi berhasil disimpan.");
+      setMsg("Preferences saved.");
+      pushToast("success", "Preferences saved.");
     } catch (err) {
-      const text = err instanceof ApiError ? err.message : "Gagal menyimpan preferensi.";
+      const text = err instanceof ApiError ? err.message : "Failed to save preferences.";
       setMsg(text);
       pushToast("error", text);
     } finally {
@@ -64,13 +74,13 @@ export function PreferencesSection({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
       <Panel
-        title="Zona Waktu & Preferensi"
-        subtitle="Sinkron untuk tampilan jam di navbar desktop maupun HP"
+        title="Timezone & Preferences"
+        subtitle="Synced with the navbar clock on both desktop and mobile"
       >
         <div className="space-y-4">
           <SelectField
             id="set-timezone"
-            label="Zona Waktu Default"
+            label="Default Timezone"
             value={settings.timezone}
             disabled={busy}
             onChange={(e) => void handlePreferenceChange({ timezone: e.target.value })}
@@ -81,6 +91,35 @@ export function PreferencesSection({
               </option>
             ))}
           </SelectField>
+
+          <div className="space-y-1.5">
+            <div className="flex items-end gap-2">
+              <div className="flex-1">
+                <TextInput
+                  id="set-public-url"
+                  type="url"
+                  mono
+                  label="Public URL (optional)"
+                  placeholder="https://panel.example.com or http://43.157.243.48:1111"
+                  value={publicUrl}
+                  disabled={busy}
+                  onChange={(e) => setPublicUrl(e.target.value)}
+                />
+              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={busy || publicUrl.trim() === (settings.public_url ?? "")}
+                onClick={() => void handlePreferenceChange({ public_url: publicUrl.trim() })}
+              >
+                <Save size={14} strokeWidth={1.75} aria-hidden="true" />
+                <span>Save</span>
+              </Button>
+            </div>
+            <p className="text-xs text-[var(--ink-secondary)]">
+              Used by Auto-Detect Docker and service links instead of the private VPC IP.
+            </p>
+          </div>
 
           <label
             htmlFor="set-check-updates"
@@ -95,10 +134,10 @@ export function PreferencesSection({
               className="mt-0.5 w-4 h-4 accent-[var(--sage-primary)]"
             />
             <span className="text-xs text-[var(--ink-primary)] leading-relaxed">
-              <strong>Cek rilis baru otomatis (via browser)</strong>
+              <strong>Auto-check for new releases (browser-side)</strong>
               <span className="block text-[var(--ink-secondary)] mt-0.5">
-                Cek GitHub Releases tiap 12 jam di browser tanpa membebani RAM server. Matikan jika
-                ingin mode offline penuh.
+                Checks GitHub Releases every 12 hours in your browser with zero server RAM impact.
+                Disable for fully offline mode.
               </span>
             </span>
           </label>
@@ -112,8 +151,8 @@ export function PreferencesSection({
       </Panel>
 
       <Panel
-        title="Versi & Pembaruan PaneRust"
-        subtitle={`Repositori: ${settings.repo}`}
+        title="PaneRust Version & Updates"
+        subtitle={`Repository: ${settings.repo}`}
         actions={<StatusBadge tone="sage">v{settings.version}</StatusBadge>}
       >
         <div className="space-y-3">
@@ -121,12 +160,12 @@ export function PreferencesSection({
             <p className="text-xs text-[var(--ink-secondary)]">
               {updateInfo?.hasUpdate ? (
                 <span className="text-[var(--sage-ink)] font-semibold">
-                  Versi baru v{updateInfo.latestVersion} tersedia!
+                  New version v{updateInfo.latestVersion} is available!
                 </span>
               ) : updateInfo ? (
-                <span>Kamu sudah memakai versi terbaru (v{settings.version}).</span>
+                <span>You are running the latest version (v{settings.version}).</span>
               ) : (
-                <span>Belum ada rilis publik terdeteksi atau jaringan offline.</span>
+                <span>No public release detected yet or offline.</span>
               )}
             </p>
             <Button
@@ -141,15 +180,15 @@ export function PreferencesSection({
                 className={checkingUpdate ? "animate-spin" : ""}
                 aria-hidden="true"
               />
-              <span>{checkingUpdate ? "Mengecek..." : "Cek Update"}</span>
+              <span>{checkingUpdate ? "Checking..." : "Check Updates"}</span>
             </Button>
           </div>
 
           {updateInfo?.hasUpdate && (
-            <div className="p-3 bg-[var(--sage-soft)] border border-[#B7CEBC] rounded-[2px] space-y-2">
+            <div className="p-3 bg-[var(--sage-soft)] border border-[var(--sage-border)] rounded-[2px] space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-[var(--sage-ink)]">
-                  Update aman tanpa menimpa .env, settings.json, &amp; apps.json:
+                  Safe upgrade without overwriting .env, settings.json, or apps.json:
                 </span>
                 <div className="flex items-center gap-2">
                   <Button
@@ -157,15 +196,15 @@ export function PreferencesSection({
                     size="sm"
                     onClick={() => setUpdateModalOpen(true)}
                   >
-                    Perbarui Sekarang
+                    Update Now
                   </Button>
                   <a
                     href={updateInfo.url}
                     target="_blank"
                     rel="noreferrer"
-                    title="Lihat rilis di GitHub"
-                    aria-label="Lihat rilis di GitHub"
-                    className="w-8 h-8 rounded-[4px] inline-flex items-center justify-center border border-[#B7CEBC] bg-[var(--bg-surface)] text-[var(--sage-ink)] hover:bg-[var(--bg-subtle)] active:scale-95 transition-all"
+                    title="View release on GitHub"
+                    aria-label="View release on GitHub"
+                    className="w-8 h-8 rounded-[2px] inline-flex items-center justify-center border border-[var(--sage-border)] bg-[var(--bg-surface)] text-[var(--sage-ink)] hover:bg-[var(--bg-subtle)] active:scale-95 transition-all"
                   >
                     <GithubIcon size={15} />
                   </a>
@@ -173,7 +212,7 @@ export function PreferencesSection({
               </div>
               <div className="flex items-center justify-between gap-2 px-2.5 py-2 bg-[#182019] text-[#EEF1EB] rounded-[4px] font-mono-num text-xs">
                 <code>sudo /opt/panerust/update.sh</code>
-                <CopyButton value="sudo /opt/panerust/update.sh" label="Salin perintah update" />
+                <CopyButton value="sudo /opt/panerust/update.sh" label="Copy update command" />
               </div>
             </div>
           )}
