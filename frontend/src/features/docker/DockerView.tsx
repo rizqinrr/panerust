@@ -41,7 +41,7 @@ export function DockerView() {
         // Only query stats when Docker daemon is reachable (avoids 503 spam)
         void fetchStats();
       } catch (err) {
-        setError(err instanceof ApiError ? err.message : "Gagal memuat daftar container Docker.");
+        setError(err instanceof ApiError ? err.message : "Failed to load Docker containers.");
       } finally {
         if (isInitial) setLoading(false);
       }
@@ -84,7 +84,7 @@ export function DockerView() {
       await fetchContainers(false);
       void fetchStats();
     } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : `Gagal menjalankan ${action}.`);
+      setActionError(err instanceof ApiError ? err.message : `Failed to ${action} container.`);
     } finally {
       setActionBusyId(null);
     }
@@ -104,11 +104,11 @@ export function DockerView() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 flex-wrap">
-          <h2 className="text-sm font-semibold text-[var(--ink-secondary)]">Daftar Container</h2>
+          <h2 className="text-sm font-semibold text-[var(--ink-secondary)]">Containers</h2>
           {!loading && !error && (
             <StatusBadge tone="sage">
               <span className="font-mono-num">
-                {runningCount} / {containers.length} berjalan
+                {runningCount} / {containers.length} running
               </span>
             </StatusBadge>
           )}
@@ -123,42 +123,42 @@ export function DockerView() {
           }}
         >
           <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />
-          <span>Muat Ulang</span>
+          <span>Refresh</span>
         </Button>
       </div>
 
       <SearchInput
         id="docker-search"
-        srLabel="Cari nama atau image container"
+        srLabel="Search container name or image"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="Cari nama container, image, atau status..."
+        placeholder="Search container name, image, or state..."
       />
 
       {loading && containers.length === 0 ? (
         <StateView
           kind="loading"
-          title="Memuat daftar container Docker..."
-          description="Menghubungi /var/run/docker.sock di host."
+          title="Loading Docker containers..."
+          description="Connecting to /var/run/docker.sock on the host."
         />
       ) : error && containers.length === 0 ? (
         <StateView
           kind="error"
-          title="Docker daemon tidak dapat diakses"
+          title="Docker daemon unreachable"
           description={error}
-          actionLabel="Coba Lagi"
+          actionLabel="Try Again"
           onAction={() => void fetchContainers(true)}
         />
       ) : filtered.length === 0 ? (
         <StateView
           kind="empty"
-          title={query ? "Tidak ada container yang cocok" : "Belum ada container Docker"}
+          title={query ? "No matching containers" : "No Docker containers found"}
           description={
             query
-              ? `Pencarian "${query}" tidak menemukan container.`
-              : "Tidak ada container terdaftar di Docker daemon saat ini."
+              ? `No containers matched "${query}".`
+              : "There are currently no containers registered in the Docker daemon."
           }
-          actionLabel={query ? "Reset Pencarian" : undefined}
+          actionLabel={query ? "Clear Search" : undefined}
           onAction={query ? () => setQuery("") : undefined}
         />
       ) : (
@@ -180,36 +180,30 @@ export function DockerView() {
         open={pendingAction !== null}
         title={
           pendingAction?.action === "start"
-            ? `Jalankan container ${pendingAction.container.name}?`
+            ? `Start container ${pendingAction.container.name}?`
             : pendingAction?.action === "stop"
-              ? `Hentikan container ${pendingAction.container.name}?`
+              ? `Stop container ${pendingAction.container.name}?`
               : pendingAction?.action === "remove"
-                ? `Hapus container ${pendingAction.container.name}?`
+                ? `Remove container ${pendingAction.container.name}?`
                 : `Restart container ${pendingAction?.container.name ?? ""}?`
         }
         description={
           pendingAction?.action === "remove"
             ? pendingAction.container.protected
-              ? `Container "${pendingAction.container.name}" ditandai sebagai layanan kritis (protected). Penghapusan akan menghentikan dan menghapus container ini (volume data permanen tetap aman).`
-              : `Container "${pendingAction.container.name}" akan dihentikan (jika masih berjalan) dan dihapus dari Docker. Volume data permanen tidak ikut terhapus.`
+              ? `Container "${pendingAction.container.name}" is marked as a protected service. Removing it will stop and delete the container (persistent volumes remain untouched).`
+              : `Container "${pendingAction.container.name}" will be stopped (if running) and removed from Docker. Persistent volumes will not be deleted.`
             : pendingAction?.container.protected && pendingAction.action !== "start"
-              ? `Container "${pendingAction.container.name}" ditandai sebagai layanan kritis (protected). Pastikan tidak mengganggu aplikasi yang sedang aktif.`
-              : `Tindakan ini akan ${
-                  pendingAction?.action === "start"
-                    ? "menjalankan"
-                    : pendingAction?.action === "stop"
-                      ? "menghentikan"
-                      : "memulai ulang"
-                } container "${pendingAction?.container.name ?? ""}".`
+              ? `Container "${pendingAction.container.name}" is marked as a protected service. Make sure this will not disrupt active applications.`
+              : `This action will ${pendingAction?.action ?? ""} container "${pendingAction?.container.name ?? ""}".`
         }
         confirmLabel={
           pendingAction?.action === "start"
-            ? "Ya, Jalankan"
+            ? "Start Container"
             : pendingAction?.action === "stop"
-              ? "Ya, Hentikan"
+              ? "Stop Container"
               : pendingAction?.action === "remove"
-                ? "Ya, Hapus Container"
-                : "Ya, Restart"
+                ? "Remove Container"
+                : "Restart Container"
         }
         danger={
           pendingAction?.action === "stop" ||
