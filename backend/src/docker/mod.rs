@@ -75,6 +75,40 @@ pub struct DockerDiskCategory {
     pub reclaimable_bytes: u64,
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct DockerImageDiskItem {
+    pub id: String,
+    pub tag: String,
+    pub size_bytes: u64,
+    pub in_use: bool,
+    pub dangling: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct DockerVolumeDiskItem {
+    pub name: String,
+    pub driver: String,
+    pub size_bytes: u64,
+    pub in_use: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct DockerBuildCacheItem {
+    pub id: String,
+    pub description: String,
+    pub cache_type: String,
+    pub size_bytes: u64,
+    pub in_use: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct DockerContainerDiskItem {
+    pub name: String,
+    pub image: String,
+    pub state: String,
+    pub size_bytes: u64,
+}
+
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct DockerDiskUsage {
     pub images: DockerDiskCategory,
@@ -82,6 +116,10 @@ pub struct DockerDiskUsage {
     pub containers: DockerDiskCategory,
     pub volumes: DockerDiskCategory,
     pub total_reclaimable_bytes: u64,
+    pub image_items: Vec<DockerImageDiskItem>,
+    pub build_cache_items: Vec<DockerBuildCacheItem>,
+    pub container_items: Vec<DockerContainerDiskItem>,
+    pub volume_items: Vec<DockerVolumeDiskItem>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -505,43 +543,67 @@ impl DockerService {
             .await
             .map_err(|e| AppError::ServiceUnavailable(format!("Failed to read Docker disk usage: {e}")))?;
 
+        let mut image_items = Vec::new();
         let images = raw
             .image_usage
-            .map(|u| DockerDiskCategory {
-                total_count: u.total_count.unwrap_or(0).max(0) as u64,
-                active_count: u.active_count.unwrap_or(0).max(0) as u64,
-                total_bytes: u.total_size.unwrap_or(0).max(0) as u64,
-                reclaimable_bytes: u.reclaimable.unwrap_or(0).max(0) as u64,
+            .map(|u| {
+                if let Some(items) = u.items {
+                    image_items = parse_image_disk_items(&items);
+                }
+                DockerDiskCategory {
+                    total_count: u.total_count.unwrap_or(0).max(0) as u64,
+                    active_count: u.active_count.unwrap_or(0).max(0) as u64,
+                    total_bytes: u.total_size.unwrap_or(0).max(0) as u64,
+                    reclaimable_bytes: u.reclaimable.unwrap_or(0).max(0) as u64,
+                }
             })
             .unwrap_or_default();
 
+        let mut build_cache_items = Vec::new();
         let build_cache = raw
             .build_cache_usage
-            .map(|u| DockerDiskCategory {
-                total_count: u.total_count.unwrap_or(0).max(0) as u64,
-                active_count: u.active_count.unwrap_or(0).max(0) as u64,
-                total_bytes: u.total_size.unwrap_or(0).max(0) as u64,
-                reclaimable_bytes: u.reclaimable.unwrap_or(0).max(0) as u64,
+            .map(|u| {
+                if let Some(items) = u.items {
+                    build_cache_items = parse_build_cache_items(&items);
+                }
+                DockerDiskCategory {
+                    total_count: u.total_count.unwrap_or(0).max(0) as u64,
+                    active_count: u.active_count.unwrap_or(0).max(0) as u64,
+                    total_bytes: u.total_size.unwrap_or(0).max(0) as u64,
+                    reclaimable_bytes: u.reclaimable.unwrap_or(0).max(0) as u64,
+                }
             })
             .unwrap_or_default();
 
+        let mut container_items = Vec::new();
         let containers = raw
             .container_usage
-            .map(|u| DockerDiskCategory {
-                total_count: u.total_count.unwrap_or(0).max(0) as u64,
-                active_count: u.active_count.unwrap_or(0).max(0) as u64,
-                total_bytes: u.total_size.unwrap_or(0).max(0) as u64,
-                reclaimable_bytes: u.reclaimable.unwrap_or(0).max(0) as u64,
+            .map(|u| {
+                if let Some(items) = u.items {
+                    container_items = parse_container_disk_items(&items);
+                }
+                DockerDiskCategory {
+                    total_count: u.total_count.unwrap_or(0).max(0) as u64,
+                    active_count: u.active_count.unwrap_or(0).max(0) as u64,
+                    total_bytes: u.total_size.unwrap_or(0).max(0) as u64,
+                    reclaimable_bytes: u.reclaimable.unwrap_or(0).max(0) as u64,
+                }
             })
             .unwrap_or_default();
 
+        let mut volume_items = Vec::new();
         let volumes = raw
             .volume_usage
-            .map(|u| DockerDiskCategory {
-                total_count: u.total_count.unwrap_or(0).max(0) as u64,
-                active_count: u.active_count.unwrap_or(0).max(0) as u64,
-                total_bytes: u.total_size.unwrap_or(0).max(0) as u64,
-                reclaimable_bytes: u.reclaimable.unwrap_or(0).max(0) as u64,
+            .map(|u| {
+                if let Some(items) = u.items {
+                    volume_items = parse_volume_disk_items(&items);
+                }
+                DockerDiskCategory {
+                    total_count: u.total_count.unwrap_or(0).max(0) as u64,
+                    active_count: u.active_count.unwrap_or(0).max(0) as u64,
+                    total_bytes: u.total_size.unwrap_or(0).max(0) as u64,
+                    reclaimable_bytes: u.reclaimable.unwrap_or(0).max(0) as u64,
+                }
             })
             .unwrap_or_default();
 
@@ -556,6 +618,10 @@ impl DockerService {
             containers,
             volumes,
             total_reclaimable_bytes,
+            image_items,
+            build_cache_items,
+            container_items,
+            volume_items,
         })
     }
 
@@ -724,5 +790,192 @@ fn parse_container_health(status: &str) -> String {
         "Starting".to_string()
     } else {
         "None".to_string()
+    }
+}
+
+fn short_sha_id(raw: &str) -> String {
+    let trimmed = raw.strip_prefix("sha256:").unwrap_or(raw);
+    trimmed.chars().take(12).collect()
+}
+
+fn parse_image_disk_items(items: &[serde_json::Value]) -> Vec<DockerImageDiskItem> {
+    let mut out: Vec<DockerImageDiskItem> = items
+        .iter()
+        .map(|v| {
+            let id = short_sha_id(v.get("Id").and_then(|x| x.as_str()).unwrap_or(""));
+            let tags: Vec<&str> = v
+                .get("RepoTags")
+                .and_then(|x| x.as_array())
+                .map(|arr| arr.iter().filter_map(|s| s.as_str()).collect())
+                .unwrap_or_default();
+            let first_tag = tags.first().copied().unwrap_or("<none>:<none>");
+            let dangling = tags.is_empty() || first_tag == "<none>:<none>";
+            let tag = if dangling {
+                "<none>".to_string()
+            } else {
+                first_tag.to_string()
+            };
+            let containers = v.get("Containers").and_then(|x| x.as_i64()).unwrap_or(0);
+            let size_bytes = v.get("Size").and_then(|x| x.as_i64()).unwrap_or(0).max(0) as u64;
+            DockerImageDiskItem {
+                id,
+                tag,
+                size_bytes,
+                in_use: containers > 0,
+                dangling,
+            }
+        })
+        .collect();
+    out.sort_by(|a, b| b.size_bytes.cmp(&a.size_bytes));
+    out
+}
+
+fn parse_build_cache_items(items: &[serde_json::Value]) -> Vec<DockerBuildCacheItem> {
+    let mut out: Vec<DockerBuildCacheItem> = items
+        .iter()
+        .filter_map(|v| {
+            let size_bytes = v.get("Size").and_then(|x| x.as_i64()).unwrap_or(0).max(0) as u64;
+            if size_bytes == 0 {
+                return None;
+            }
+            let id = short_sha_id(v.get("ID").and_then(|x| x.as_str()).unwrap_or(""));
+            let description = v
+                .get("Description")
+                .and_then(|x| x.as_str())
+                .unwrap_or("(layer)")
+                .trim()
+                .to_string();
+            let cache_type = v
+                .get("Type")
+                .and_then(|x| x.as_str())
+                .unwrap_or("regular")
+                .to_string();
+            let in_use = v.get("InUse").and_then(|x| x.as_bool()).unwrap_or(false);
+            Some(DockerBuildCacheItem {
+                id,
+                description,
+                cache_type,
+                size_bytes,
+                in_use,
+            })
+        })
+        .collect();
+    out.sort_by(|a, b| b.size_bytes.cmp(&a.size_bytes));
+    out.truncate(15);
+    out
+}
+
+fn parse_container_disk_items(items: &[serde_json::Value]) -> Vec<DockerContainerDiskItem> {
+    let mut out: Vec<DockerContainerDiskItem> = items
+        .iter()
+        .map(|v| {
+            let name = v
+                .get("Names")
+                .and_then(|x| x.as_array())
+                .and_then(|arr| arr.first())
+                .and_then(|s| s.as_str())
+                .unwrap_or("unknown")
+                .trim_start_matches('/')
+                .to_string();
+            let image = v
+                .get("Image")
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .to_string();
+            let state = v
+                .get("State")
+                .and_then(|x| x.as_str())
+                .unwrap_or("unknown")
+                .to_string();
+            let size_bytes = v
+                .get("SizeRw")
+                .and_then(|x| x.as_i64())
+                .unwrap_or(0)
+                .max(0) as u64;
+            DockerContainerDiskItem {
+                name,
+                image,
+                state,
+                size_bytes,
+            }
+        })
+        .collect();
+    out.sort_by(|a, b| b.size_bytes.cmp(&a.size_bytes));
+    out
+}
+
+fn parse_volume_disk_items(items: &[serde_json::Value]) -> Vec<DockerVolumeDiskItem> {
+    let mut out: Vec<DockerVolumeDiskItem> = items
+        .iter()
+        .map(|v| {
+            let name = v
+                .get("Name")
+                .and_then(|x| x.as_str())
+                .unwrap_or("unknown")
+                .to_string();
+            let driver = v
+                .get("Driver")
+                .and_then(|x| x.as_str())
+                .unwrap_or("local")
+                .to_string();
+            let usage = v.get("UsageData");
+            let size_bytes = usage
+                .and_then(|u| u.get("Size"))
+                .and_then(|x| x.as_i64())
+                .unwrap_or(0)
+                .max(0) as u64;
+            let ref_count = usage
+                .and_then(|u| u.get("RefCount"))
+                .and_then(|x| x.as_i64())
+                .unwrap_or(0);
+            DockerVolumeDiskItem {
+                name,
+                driver,
+                size_bytes,
+                in_use: ref_count > 0,
+            }
+        })
+        .collect();
+    out.sort_by(|a, b| b.size_bytes.cmp(&a.size_bytes));
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_docker_df_items_cleanly() {
+        let images = vec![
+            serde_json::json!({
+                "Id": "sha256:abcdef1234567890",
+                "RepoTags": ["caddy:alpine"],
+                "Containers": 1,
+                "Size": 50_000_000
+            }),
+            serde_json::json!({
+                "Id": "sha256:1111222233334444",
+                "RepoTags": ["<none>:<none>"],
+                "Containers": 0,
+                "Size": 120_000_000
+            }),
+        ];
+        let parsed = parse_image_disk_items(&images);
+        assert_eq!(parsed.len(), 2);
+        assert_eq!(parsed[0].tag, "<none>");
+        assert!(parsed[0].dangling);
+        assert!(!parsed[0].in_use);
+        assert_eq!(parsed[1].tag, "caddy:alpine");
+        assert!(parsed[1].in_use);
+
+        let vols = vec![serde_json::json!({
+            "Name": "caddy_data",
+            "Driver": "local",
+            "UsageData": { "Size": 298, "RefCount": 1 }
+        })];
+        let parsed_vols = parse_volume_disk_items(&vols);
+        assert_eq!(parsed_vols[0].name, "caddy_data");
+        assert_eq!(parsed_vols[0].size_bytes, 298);
+        assert!(parsed_vols[0].in_use);
     }
 }
