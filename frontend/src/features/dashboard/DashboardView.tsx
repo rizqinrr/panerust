@@ -7,10 +7,12 @@ import type {
   BatteryStatus,
   ContainerInfo,
   ContainerStat,
+  DockerDiskUsage,
   ListeningPort,
   SystemStats,
 } from "../../lib/types";
 import { StateView } from "../../components/ui/StateView";
+import { DockerCleanupModal } from "../docker/DockerCleanupModal";
 import { AllContainersPanel } from "./AllContainersPanel";
 import { BatteryPanel } from "./BatteryPanel";
 import { DiskPanel } from "./DiskPanel";
@@ -44,6 +46,8 @@ export function DashboardView({
   const [ports, setPorts] = useState<ListeningPort[]>([]);
   const [containers, setContainers] = useState<ContainerInfo[]>([]);
   const [containerStats, setContainerStats] = useState<Record<string, ContainerStat>>({});
+  const [dockerDisk, setDockerDisk] = useState<DockerDiskUsage | null>(null);
+  const [cleanupOpen, setCleanupOpen] = useState(false);
   const [dockerAvailable, setDockerAvailable] = useState(true);
   const [extrasError, setExtrasError] = useState<string | null>(null);
 
@@ -62,18 +66,19 @@ export function DashboardView({
         const cList = await apiRequest<ContainerInfo[]>("/api/docker/containers");
         setContainers(cList);
         setDockerAvailable(true);
-        if (cList.some((c) => c.state === "running")) {
-          const cStats = await apiRequest<Record<string, ContainerStat>>("/api/docker/stats").catch(
-            () => ({}),
-          );
-          setContainerStats(cStats);
-        } else {
-          setContainerStats({});
-        }
+        const [cStats, dDisk] = await Promise.all([
+          cList.some((c) => c.state === "running")
+            ? apiRequest<Record<string, ContainerStat>>("/api/docker/stats").catch(() => ({}))
+            : Promise.resolve({}),
+          apiRequest<DockerDiskUsage>("/api/docker/disk").catch(() => null),
+        ]);
+        setContainerStats(cStats);
+        if (dDisk) setDockerDisk(dDisk);
       } catch {
         setDockerAvailable(false);
         setContainers([]);
         setContainerStats({});
+        setDockerDisk(null);
       }
 
       setExtrasError(null);
@@ -145,7 +150,13 @@ export function DashboardView({
       )}
 
       <div className={`grid grid-cols-1 ${battery?.present ? "lg:grid-cols-2" : ""} gap-3 items-start`}>
-        {stats && <DiskPanel disks={stats.disks} />}
+        {stats && (
+          <DiskPanel
+            disks={stats.disks}
+            dockerDisk={dockerDisk}
+            onRequestCleanup={() => setCleanupOpen(true)}
+          />
+        )}
         {battery?.present && (
           <BatteryPanel battery={battery} onUpdated={onBatteryUpdated} />
         )}
@@ -160,6 +171,13 @@ export function DashboardView({
       />
 
       <PortsPanel ports={ports} />
+
+      <DockerCleanupModal
+        open={cleanupOpen}
+        usage={dockerDisk}
+        onCleaned={() => void refreshAll(false)}
+        onClose={() => setCleanupOpen(false)}
+      />
     </div>
   );
 }
