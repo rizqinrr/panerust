@@ -1,0 +1,15 @@
+{
+  "id": "file-share",
+  "name": "File Share",
+  "version": "0.1.0",
+  "description": "Multi-root file manager with Download, Blind Drop, and Collab public share links.",
+  "author": "PaneRust",
+  "sidebar_label": "File Share",
+  "ui_entry": "ui/index.html",
+  "daemon_bin": "panerust-file-share",
+  "public_paths": ["/public"],
+  "transport": {
+    "kind": "tcp",
+    "port": 9923
+  }
+}
