@@ -35,6 +35,8 @@ pub struct PluginManifest {
     pub daemon_bin: Option<String>,
     #[serde(default)]
     pub daemon_args: Vec<String>,
+    #[serde(default)]
+    pub public_paths: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -77,6 +79,33 @@ pub fn validate_plugin_id(id: &str) -> Result<(), AppError> {
         ));
     }
     Ok(())
+}
+
+impl PluginManifest {
+    /// Returns true if `rel_path` (e.g. `"/public/shares/abc"`) matches an explicitly
+    /// declared prefix in `manifest.public_paths`. Rejects `..` segments.
+    pub fn is_public_path_allowed(&self, rel_path: &str) -> bool {
+        if self.public_paths.is_empty() || rel_path.contains("..") {
+            return false;
+        }
+        let normalized = if rel_path.starts_with('/') {
+            rel_path.to_string()
+        } else {
+            format!("/{rel_path}")
+        };
+        self.public_paths.iter().any(|prefix| {
+            let p = prefix.trim();
+            if p.is_empty() {
+                return false;
+            }
+            let p_norm = if p.starts_with('/') {
+                p.trim_end_matches('/').to_string()
+            } else {
+                format!("/{}", p.trim_end_matches('/'))
+            };
+            normalized == p_norm || normalized.starts_with(&format!("{p_norm}/"))
+        })
+    }
 }
 
 impl PluginTransport {
