@@ -29,51 +29,51 @@ export function OnboardingStepper({
     {
       num: 1,
       done: hasProvider,
-      title: "Hubungkan Akun GitHub",
+      title: "Connect GitHub Account",
       desc: hasProvider
-        ? `Terhubung sebagai @${providers[0].account_login}`
-        : "Sambungkan GitHub 1-klik agar bisa pilih repo private/public langsung.",
-      actionLabel: hasProvider ? "Kelola Provider" : "Hubungkan GitHub",
+        ? `Connected as @${providers[0].account_login}`
+        : "Connect GitHub in 1 click to select private or public repositories directly.",
+      actionLabel: hasProvider ? "Manage Providers" : "Connect GitHub",
       icon: Github,
       onClick: onGoProviders,
     },
     {
       num: 2,
       done: hasProject,
-      title: "Buat Project",
+      title: "Create a Project",
       desc: hasProject
-        ? `${projects.length} project sudah dibuat`
-        : "Kelompokkan aplikasi per lingkungan (misal: production, staging).",
-      actionLabel: hasProject ? "Buat Lagi" : "Buat Project",
+        ? `${projects.length} project${projects.length === 1 ? "" : "s"} created`
+        : "Group your services by environment (e.g. production, staging).",
+      actionLabel: hasProject ? "Create Another" : "Create Project",
       icon: FolderPlus,
       onClick: onCreateProject,
     },
     {
       num: 3,
       done: hasService,
-      title: "Tambah Service & Deploy",
+      title: "Add Service & Deploy",
       desc: hasService
-        ? `${totalServices} service siap di-deploy`
-        : "Pilih repository, branch, docker-compose.yml, dan aktifkan Auto-Deploy.",
-      actionLabel: hasProject ? "Buka Project" : "Mulai dari Project",
+        ? `${totalServices} service${totalServices === 1 ? "" : "s"} ready to deploy`
+        : "Pick a repository, branch, docker-compose.yml, and enable Auto-Deploy.",
+      actionLabel: hasProject ? "Open Project" : "Start from Project",
       icon: Rocket,
       onClick: hasProject ? onOpenFirstProject : onCreateProject,
     },
   ];
 
   return (
-    <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] p-4 mb-4">
+    <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] p-4 mb-4">
       <div className="flex items-center justify-between gap-2 mb-3">
         <div>
           <h2 className="text-[13px] font-semibold text-[var(--ink-primary)] m-0">
-            Alur Mulai Cepat Git Auto-Deploy
+            Git Auto-Deploy Quick Start
           </h2>
           <p className="text-xs text-[var(--ink-secondary)] mt-0.5 m-0">
-            Ikuti 3 langkah ini untuk menghubungkan GitHub hingga menjalankan Compose stack.
+            Follow these 3 steps to connect GitHub and deploy your first Compose stack.
           </p>
         </div>
-        <span className="text-[11px] font-mono-num px-2 py-0.5 rounded-[4px] bg-[var(--accent-sage-soft)] text-[var(--accent-sage-ink)] font-semibold">
-          {[hasProvider, hasProject, hasService].filter(Boolean).length}/3 selesai
+        <span className="text-[11px] font-mono-num px-2 py-0.5 rounded-[2px] bg-[var(--accent-sage-soft)] text-[var(--accent-sage-ink)] font-semibold">
+          {[hasProvider, hasProject, hasService].filter(Boolean).length}/3 done
         </span>
       </div>
 
@@ -83,9 +83,9 @@ export function OnboardingStepper({
           return (
             <div
               key={step.num}
-              className={`rounded-[5px] border p-3 flex flex-col justify-between gap-2.5 ${
+              className={`rounded-[4px] border p-3 flex flex-col justify-between gap-2.5 ${
                 step.done
-                  ? "bg-[var(--accent-sage-soft)]/50 border-[#c3d6c8]"
+                  ? "bg-[var(--accent-sage-soft)]/50 border-[var(--accent-sage-border)]"
                   : "bg-[var(--bg-canvas)] border-[var(--border-subtle)]"
               }`}
             >
@@ -111,10 +111,10 @@ export function OnboardingStepper({
                 <button
                   type="button"
                   onClick={step.onClick}
-                  className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[4px] text-[11.5px] font-semibold cursor-pointer transition-colors ${
+                  className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[2px] text-[11.5px] font-semibold cursor-pointer transition-colors ${
                     step.done
                       ? "bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
-                      : "bg-[var(--accent-sage)] border border-[var(--accent-sage-ink)] text-white hover:bg-[#31513b]"
+                      : "bg-[var(--accent-sage)] border border-[var(--accent-sage-ink)] text-white hover:bg-[#2F5039]"
                   }`}
                 >
                   <span>{step.actionLabel}</span>
