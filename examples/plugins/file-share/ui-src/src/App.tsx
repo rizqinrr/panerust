@@ -1,7 +1,16 @@
-import { useCallback, useEffect, useState } from "react";
-import { Folder, FolderCog, Link2, RefreshCw, Share2, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Folder,
+  FolderCog,
+  FolderPlus,
+  Home,
+  Link2,
+  RefreshCw,
+  Upload,
+  X,
+} from "lucide-react";
 import type { RootEntry, ShareEntry } from "./types";
-import { api } from "./api";
+import { API_BASE, api } from "./api";
 import { ConfirmModal, Modal, StatusBadge } from "./components/UiPrimitives";
 import { FilesTab } from "./views/FilesTab";
 import { SharesTab } from "./views/SharesTab";
@@ -13,9 +22,16 @@ export function App() {
   const [tab, setTab] = useState<Tab>("files");
   const [roots, setRoots] = useState<RootEntry[]>([]);
   const [activeRootId, setActiveRootId] = useState("default");
+  const [currentPath, setCurrentPath] = useState("");
+  const [reloadTick, setReloadTick] = useState(0);
+  const [uploading, setUploading] = useState(false);
+
   const [shares, setShares] = useState<ShareEntry[]>([]);
   const [daemonOk, setDaemonOk] = useState<boolean | null>(null);
   const [daemonErr, setDaemonErr] = useState<string | null>(null);
+
+  const [mkdirOpen, setMkdirOpen] = useState(false);
+  const [mkdirName, setMkdirName] = useState("");
 
   const [shareModalTarget, setShareModalTarget] = useState<{
     relPath: string;
@@ -35,6 +51,8 @@ export function App() {
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [toast, setToast] = useState<{ text: string; isError?: boolean } | null>(null);
 
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
   const notify = useCallback((text: string, isError = false) => {
     setToast({ text, isError });
     window.setTimeout(() => {
@@ -51,6 +69,7 @@ export function App() {
       setRoots(rootList);
       if (rootList.length > 0 && !rootList.some((r) => r.id === activeRootId)) {
         setActiveRootId(rootList[0].id);
+        setCurrentPath("");
       }
       setShares(shareList);
       setDaemonOk(true);
@@ -65,17 +84,57 @@ export function App() {
     void refreshMeta();
   }, [refreshMeta]);
 
-  useEffect(() => {
-    if (window.parent === window) return;
-    const postHeight = () => {
-      const h = document.documentElement.scrollHeight;
-      window.parent.postMessage({ type: "panerust:resize", height: h }, window.location.origin);
-    };
-    postHeight();
-    const ro = new ResizeObserver(postHeight);
-    ro.observe(document.body);
-    return () => ro.disconnect();
-  }, []);
+  const activeRoot = roots.find((r) => r.id === activeRootId) ?? null;
+  const readOnly = activeRoot?.read_only ?? false;
+
+  const uploadFiles = useCallback(
+    async (files: FileList | null) => {
+      if (!files || files.length === 0 || !activeRootId || readOnly) return;
+      setUploading(true);
+      try {
+        const form = new FormData();
+        for (const f of Array.from(files)) {
+          form.append("file", f, f.name);
+        }
+        const res = await fetch(
+          `${API_BASE}/files/upload?root=${encodeURIComponent(activeRootId)}&path=${encodeURIComponent(currentPath)}`,
+          { method: "POST", body: form, credentials: "same-origin" },
+        );
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error((json as { error?: string }).error || `Upload failed (${res.status})`);
+        }
+        notify(`Uploaded ${files.length} file(s).`);
+        setReloadTick((t) => t + 1);
+      } catch (err) {
+        notify((err as Error).message || "Upload failed.", true);
+      } finally {
+        setUploading(false);
+      }
+    },
+    [activeRootId, currentPath, readOnly, notify],
+  );
+
+  async function handleMkdir(e: React.FormEvent) {
+    e.preventDefault();
+    if (!mkdirName.trim()) return;
+    try {
+      await api("/files/mkdir", {
+        method: "POST",
+        body: JSON.stringify({
+          root: activeRootId,
+          path: currentPath,
+          name: mkdirName.trim(),
+        }),
+      });
+      setMkdirOpen(false);
+      setMkdirName("");
+      notify("Folder created.");
+      setReloadTick((t) => t + 1);
+    } catch (err) {
+      notify((err as Error).message || "Failed to create folder.", true);
+    }
+  }
 
   async function handleCreateShare(e: React.FormEvent) {
     e.preventDefault();
@@ -118,54 +177,148 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--ink-primary)] p-3 sm:p-4">
-      <header className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] px-3.5 py-2.5 mb-3 flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2">
-            <Share2 size={16} className="text-[var(--accent-sage)]" />
-            <strong className="text-[13.5px] font-semibold">File Share</strong>
+    <div className="h-dvh flex flex-col lg:flex-row bg-[var(--bg-surface)] text-[var(--ink-primary)] overflow-hidden">
+      {/* Secondary File Browser Sidebar (matching PaneRust FilesView) */}
+      <aside className="lg:w-56 lg:shrink-0 border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 p-3 flex flex-col justify-between gap-4 overflow-y-auto">
+        <div className="space-y-4">
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            className="hidden"
+            onChange={(e) => {
+              void uploadFiles(e.target.files);
+              e.target.value = "";
+            }}
+          />
+
+          <div className="grid grid-cols-2 lg:grid-cols-1 gap-2">
+            <button
+              type="button"
+              disabled={uploading || readOnly || daemonOk === false}
+              onClick={() => {
+                if (tab !== "files") setTab("files");
+                fileInputRef.current?.click();
+              }}
+              className="w-full h-9 px-3 rounded-[2px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-[#2F5039] cursor-pointer disabled:opacity-50"
+            >
+              <Upload size={14} strokeWidth={1.75} />
+              <span>{uploading ? "Uploading..." : "Upload File"}</span>
+            </button>
+            <button
+              type="button"
+              disabled={readOnly || daemonOk === false}
+              onClick={() => {
+                if (tab !== "files") setTab("files");
+                setMkdirName("");
+                setMkdirOpen(true);
+              }}
+              className="w-full h-9 px-3 rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-[var(--bg-subtle)] cursor-pointer disabled:opacity-50"
+            >
+              <FolderPlus size={14} strokeWidth={1.75} />
+              <span>New Folder</span>
+            </button>
           </div>
 
-          <nav className="flex items-center gap-1" aria-label="File Share navigation">
-            {(
-              [
-                ["files", "Files", Folder],
-                ["shares", `Shares (${shares.length})`, Link2],
-                ["roots", `Roots (${roots.length})`, FolderCog],
-              ] as const
-            ).map(([key, label, Icon]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setTab(key)}
-                className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[2px] text-xs font-semibold border cursor-pointer transition-colors ${
-                  tab === key
-                    ? "bg-[var(--accent-sage-soft)] border-[var(--accent-sage-border)] text-[var(--accent-sage-ink)]"
-                    : "bg-transparent border-transparent text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
-                }`}
-              >
-                <Icon size={13} />
-                <span>{label}</span>
-              </button>
-            ))}
-          </nav>
+          {/* Storage Roots */}
+          <div className="space-y-1">
+            <p className="px-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-secondary)] m-0">
+              Storage Roots
+            </p>
+            {roots.map((r, idx) => {
+              const active = tab === "files" && activeRootId === r.id;
+              return (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => {
+                    setTab("files");
+                    if (activeRootId !== r.id) {
+                      setActiveRootId(r.id);
+                      setCurrentPath("");
+                    }
+                  }}
+                  className={`w-full px-2.5 py-1.5 rounded-[2px] flex items-center justify-between gap-2 text-xs font-medium cursor-pointer transition-colors border-0 text-left ${
+                    active
+                      ? "bg-[var(--accent-sage-soft)] text-[var(--accent-sage-ink)]"
+                      : "bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2 min-w-0">
+                    {idx === 0 ? (
+                      <Home size={14} strokeWidth={1.75} className="shrink-0" />
+                    ) : (
+                      <Folder size={14} strokeWidth={1.75} className="shrink-0" />
+                    )}
+                    <span className="truncate">{r.label}</span>
+                  </span>
+                  {r.read_only && (
+                    <span className="text-[10px] font-mono-num text-[var(--accent-amber)] shrink-0">
+                      RO
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Sharing & Config */}
+          <div className="space-y-1 pt-2 border-t border-[var(--border-subtle)]">
+            <p className="px-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-secondary)] m-0">
+              Sharing
+            </p>
+            <button
+              type="button"
+              onClick={() => setTab("shares")}
+              className={`w-full px-2.5 py-1.5 rounded-[2px] flex items-center justify-between gap-2 text-xs font-medium cursor-pointer transition-colors border-0 text-left ${
+                tab === "shares"
+                  ? "bg-[var(--accent-sage-soft)] text-[var(--accent-sage-ink)]"
+                  : "bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+              }`}
+            >
+              <span className="inline-flex items-center gap-2">
+                <Link2 size={14} strokeWidth={1.75} />
+                <span>Shared Links</span>
+              </span>
+              <span className="font-mono-num text-[11px] opacity-80">{shares.length}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("roots")}
+              className={`w-full px-2.5 py-1.5 rounded-[2px] flex items-center justify-between gap-2 text-xs font-medium cursor-pointer transition-colors border-0 text-left ${
+                tab === "roots"
+                  ? "bg-[var(--accent-sage-soft)] text-[var(--accent-sage-ink)]"
+                  : "bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+              }`}
+            >
+              <span className="inline-flex items-center gap-2">
+                <FolderCog size={14} strokeWidth={1.75} />
+                <span>Manage Roots</span>
+              </span>
+              <span className="font-mono-num text-[11px] opacity-80">{roots.length}</span>
+            </button>
+          </div>
         </div>
 
-        <StatusBadge
-          tone={daemonOk === true ? "sage" : daemonOk === false ? "rust" : "neutral"}
-          label={
-            daemonOk === true
-              ? "Daemon Active · :9923"
-              : daemonOk === false
-                ? "Daemon Offline"
-                : "Checking daemon..."
-          }
-        />
-      </header>
+        {/* Footer Daemon Status */}
+        <div className="pt-2 border-t border-[var(--border-subtle)]">
+          <StatusBadge
+            tone={daemonOk === true ? "sage" : daemonOk === false ? "rust" : "neutral"}
+            label={
+              daemonOk === true
+                ? "Daemon Active · :9923"
+                : daemonOk === false
+                  ? "Daemon Offline"
+                  : "Checking daemon..."
+            }
+          />
+        </div>
+      </aside>
 
-      <main>
+      {/* Main Content Area */}
+      <main className="flex-1 min-w-0 flex flex-col overflow-hidden">
         {daemonOk === false && daemonErr ? (
-          <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] p-5">
+          <div className="p-6">
             <h2 className="text-sm font-semibold text-[var(--ink-primary)] m-0">
               Connecting to panerust-file-share daemon...
             </h2>
@@ -195,9 +348,12 @@ export function App() {
           />
         ) : (
           <FilesTab
-            roots={roots}
-            activeRootId={activeRootId}
-            onChangeRoot={setActiveRootId}
+            rootId={activeRootId}
+            rootLabel={activeRoot?.label ?? activeRootId}
+            currentPath={currentPath}
+            reloadTick={reloadTick}
+            onPathChange={setCurrentPath}
+            onDropUpload={(files) => void uploadFiles(files)}
             onShareTarget={(t) => {
               setShareModalTarget(t);
               setShareKind("download");
@@ -208,6 +364,34 @@ export function App() {
           />
         )}
       </main>
+
+      <Modal open={mkdirOpen} title="New Folder" onClose={() => setMkdirOpen(false)} maxWidth="max-w-sm">
+        <form onSubmit={handleMkdir} className="space-y-3">
+          <input
+            required
+            autoFocus
+            value={mkdirName}
+            onChange={(e) => setMkdirName(e.target.value)}
+            placeholder="Folder name"
+            className="h-9 w-full px-2.5 rounded-[2px] border border-[var(--border-subtle)] text-xs"
+          />
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setMkdirOpen(false)}
+              className="h-8 px-3 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="h-8 px-3.5 rounded-[2px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-xs font-semibold cursor-pointer"
+            >
+              Create
+            </button>
+          </div>
+        </form>
+      </Modal>
 
       <Modal
         open={shareModalTarget !== null}
