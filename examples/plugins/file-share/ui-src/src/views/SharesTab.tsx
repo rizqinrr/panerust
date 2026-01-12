@@ -22,25 +22,26 @@ export function SharesTab({
   onNotify,
 }: SharesTabProps) {
   const [snippetTarget, setSnippetTarget] = useState<ShareEntry | null>(null);
-
   const origin = window.location.origin;
 
   return (
-    <div className="space-y-3">
-      <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] p-4">
-        <h2 className="text-[14px] font-semibold text-[var(--ink-primary)] m-0">
-          Public Share Links ({shares.length})
+    <div className="flex-1 min-h-0 flex flex-col">
+      <div className="px-4 py-3 border-b border-[var(--border-subtle)] shrink-0">
+        <h2 className="text-sm font-semibold text-[var(--ink-primary)] m-0">
+          Shared Links ({shares.length})
         </h2>
         <p className="text-xs text-[var(--ink-secondary)] mt-0.5 m-0">
-          Share files or folders without requiring a PaneRust admin account. Use Blind Drop to receive uploads privately.
+          Public Download, Blind Drop, and Collab links accessible without a PaneRust admin login.
         </p>
+      </div>
 
+      <div className="flex-1 overflow-auto p-4">
         {shares.length === 0 ? (
-          <p className="text-xs text-[var(--ink-secondary)] mt-4 mb-0">
-            No active share links. Click the Share icon on any file or folder in the Files tab.
+          <p className="text-xs text-[var(--ink-secondary)] m-0">
+            No active share links. Click the Share icon on any file or folder in a storage root.
           </p>
         ) : (
-          <div className="mt-3 space-y-2">
+          <div className="space-y-2">
             {shares.map((s) => {
               const viewUrl = `${origin}${PUBLIC_BASE}/view/${s.token}`;
               const tone =
@@ -57,9 +58,11 @@ export function SharesTab({
                       </strong>
                       <StatusBadge tone={tone} label={s.kind.toUpperCase()} />
                       {s.has_password && (
-                        <StatusBadge tone="neutral" label="Password" />
+                        <span className="inline-flex items-center gap-1 text-[11px] text-[var(--ink-secondary)]">
+                          <Lock size={11} />
+                          <span>Password</span>
+                        </span>
                       )}
-                      {s.has_password && <Lock size={12} className="text-[var(--ink-secondary)]" />}
                     </div>
                     <p className="text-[11px] font-mono-num text-[var(--ink-secondary)] m-0 truncate">
                       {s.root_id}:/{s.rel_path} · {s.download_count} downloads · {s.upload_count} uploads
@@ -114,7 +117,7 @@ export function SharesTab({
             })}
           </div>
         )}
-      </section>
+      </div>
 
       <Modal
         open={snippetTarget !== null}
