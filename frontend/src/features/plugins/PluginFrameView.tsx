@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import type { PluginInfo } from "../../lib/types";
 import { Button, StateView, StatusBadge } from "../../components/ui";
@@ -9,25 +8,6 @@ interface PluginFrameViewProps {
 }
 
 export function PluginFrameView({ plugin, onBack }: PluginFrameViewProps) {
-  const [frameHeight, setFrameHeight] = useState<number>(780);
-
-  useEffect(() => {
-    setFrameHeight(780);
-  }, [plugin?.id]);
-
-  useEffect(() => {
-    const onMessage = (event: MessageEvent) => {
-      if (event.origin !== window.location.origin) return;
-      const data = event.data as { type?: string; height?: unknown } | null;
-      if (data?.type === "panerust:resize" && typeof data.height === "number" && Number.isFinite(data.height)) {
-        const clamped = Math.max(520, Math.min(4000, Math.ceil(data.height) + 24));
-        setFrameHeight(clamped);
-      }
-    };
-    window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
-  }, []);
-
   if (!plugin) {
     return (
       <StateView
@@ -65,7 +45,7 @@ export function PluginFrameView({ plugin, onBack }: PluginFrameViewProps) {
   }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 flex-wrap">
           <Button variant="secondary" size="sm" onClick={onBack}>
@@ -80,15 +60,12 @@ export function PluginFrameView({ plugin, onBack }: PluginFrameViewProps) {
         </div>
       </div>
 
-      <div className="bg-[var(--bg-canvas)] rounded-[4px] overflow-hidden -mx-1">
+      <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] overflow-hidden h-[calc(100dvh-8.75rem)] min-h-[540px]">
         <iframe
           title={`${plugin.name} plugin interface`}
           src={`/api/plugins/${encodeURIComponent(plugin.id)}/ui`}
           sandbox="allow-scripts allow-forms allow-same-origin allow-top-navigation-by-user-activation allow-popups allow-modals"
-          width="100%"
-          height={frameHeight}
-          style={{ height: `${frameHeight}px` }}
-          className="w-full min-h-[78dvh] border-0 block bg-[var(--bg-canvas)]"
+          className="w-full h-full border-0 block bg-[var(--bg-surface)]"
         />
       </div>
     </div>
