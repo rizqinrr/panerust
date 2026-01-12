@@ -69,18 +69,6 @@ export function App() {
     void refreshAll();
   }, [refreshAll]);
 
-  useEffect(() => {
-    if (window.parent === window) return;
-    const postHeight = () => {
-      const h = document.documentElement.scrollHeight;
-      window.parent.postMessage({ type: "panerust:resize", height: h }, window.location.origin);
-    };
-    postHeight();
-    const ro = new ResizeObserver(postHeight);
-    ro.observe(document.body);
-    return () => ro.disconnect();
-  }, []);
-
   const activeProject = projects.find((p) => p.id === projectId) || null;
   const activeService =
     activeProject?.services?.find((s) => s.id === serviceId) || null;
@@ -151,7 +139,7 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--ink-primary)] p-3 sm:p-4">
+    <div className="min-h-full bg-[var(--bg-canvas)] text-[var(--ink-primary)] p-3 sm:p-4">
       <header className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] px-3.5 py-2.5 mb-3 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
