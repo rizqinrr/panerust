@@ -54,16 +54,21 @@ export function RootsTab({
   }
 
   return (
-    <div className="space-y-3">
-      <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] p-4">
-        <h2 className="text-[14px] font-semibold text-[var(--ink-primary)] m-0">
-          Add Storage Root
+    <div className="flex-1 min-h-0 flex flex-col">
+      <div className="px-4 py-3 border-b border-[var(--border-subtle)] shrink-0">
+        <h2 className="text-sm font-semibold text-[var(--ink-primary)] m-0">
+          Manage Storage Roots ({roots.length})
         </h2>
-        <p className="text-xs text-[var(--ink-secondary)] mt-0.5 mb-3">
-          Expose an existing host directory (or create a new one) inside File Share.
+        <p className="text-xs text-[var(--ink-secondary)] mt-0.5 m-0">
+          Register host directories to browse and share in File Share.
         </p>
+      </div>
 
-        <form onSubmit={handleAdd} className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
+      <div className="flex-1 overflow-auto p-4 space-y-4">
+        <form
+          onSubmit={handleAdd}
+          className="p-3.5 bg-[var(--bg-canvas)]/70 border border-[var(--border-subtle)] rounded-[4px] grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end"
+        >
           <div>
             <label className="block text-[11px] font-semibold text-[var(--ink-secondary)] mb-1">
               ID (slug)
@@ -73,7 +78,7 @@ export function RootsTab({
               value={id}
               onChange={(e) => setId(e.target.value)}
               placeholder="shared"
-              className="h-8 w-full px-2.5 rounded-[2px] border border-[var(--border-subtle)] text-xs font-mono-num"
+              className="h-8 w-full px-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-mono-num"
             />
           </div>
           <div>
@@ -85,7 +90,7 @@ export function RootsTab({
               value={label}
               onChange={(e) => setLabel(e.target.value)}
               placeholder="Team Shared Drive"
-              className="h-8 w-full px-2.5 rounded-[2px] border border-[var(--border-subtle)] text-xs"
+              className="h-8 w-full px-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs"
             />
           </div>
           <div>
@@ -97,7 +102,7 @@ export function RootsTab({
               value={hostPath}
               onChange={(e) => setHostPath(e.target.value)}
               placeholder="/opt/panerust/shared"
-              className="h-8 w-full px-2.5 rounded-[2px] border border-[var(--border-subtle)] text-xs font-mono-num"
+              className="h-8 w-full px-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-mono-num"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -120,12 +125,7 @@ export function RootsTab({
             </button>
           </div>
         </form>
-      </section>
 
-      <section className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] p-4">
-        <h2 className="text-[14px] font-semibold text-[var(--ink-primary)] m-0 mb-2.5">
-          Configured Roots ({roots.length})
-        </h2>
         <div className="space-y-2">
           {roots.map((r) => (
             <div
@@ -170,7 +170,7 @@ export function RootsTab({
             </div>
           ))}
         </div>
-      </section>
+      </div>
     </div>
   );
 }
