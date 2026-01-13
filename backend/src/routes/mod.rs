@@ -6,6 +6,8 @@ mod plugins;
 mod settings;
 mod system;
 
+pub use plugins::short_file_share_view;
+
 use axum::{Router, routing::get};
 
 use crate::state::AppState;
