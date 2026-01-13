@@ -55,6 +55,7 @@ async fn main() {
 
     let app = Router::new()
         .nest("/api", routes::api_router())
+        .route("/s/{token}", axum::routing::get(routes::short_file_share_view))
         .fallback(static_assets::serve_spa)
         .layer(CompressionLayer::new())
         .layer(TraceLayer::new_for_http())
