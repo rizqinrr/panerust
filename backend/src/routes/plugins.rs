@@ -220,3 +220,26 @@ async fn public_plugin_path(
     let upstream_uri = format!("{rel_path}{query}");
     forward_to_plugin(&manifest.transport, &upstream_uri, req, None).await
 }
+
+/// Short public share alias (`/s/{token}`) forwarding to the `file-share` plugin's
+/// `/public/view/{token}` when `file-share` is enabled and opts into `/public`.
+pub async fn short_file_share_view(
+    State(state): State<AppState>,
+    Path(token): Path<String>,
+    req: Request<Body>,
+) -> Result<Response, AppError> {
+    if !state.settings.is_plugin_enabled("file-share") {
+        return Err(AppError::NotFound("Share link not found.".to_string()));
+    }
+    let manifest = state
+        .plugins
+        .load_manifest("file-share")
+        .map_err(|_| AppError::NotFound("Share link not found.".to_string()))?;
+    let rel_path = format!("/public/view/{}", token.trim_matches('/'));
+    if !manifest.is_public_path_allowed(&rel_path) {
+        return Err(AppError::Forbidden(
+            "This plugin endpoint is not exposed publicly.".to_string(),
+        ));
+    }
+    forward_to_plugin(&manifest.transport, &rel_path, req, None).await
+}
