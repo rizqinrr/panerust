@@ -43,7 +43,7 @@ export function SharesTab({
         ) : (
           <div className="space-y-2">
             {shares.map((s) => {
-              const viewUrl = `${origin}${PUBLIC_BASE}/view/${s.token}`;
+              const viewUrl = `${origin}/s/${s.token}`;
               const tone =
                 s.kind === "download" ? "sage" : s.kind === "drop" ? "amber" : "neutral";
               return (
@@ -145,19 +145,20 @@ export function SharesTab({
               </div>
             )}
 
-            {snippetTarget.kind !== "drop" && (
-              <div className="space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-[var(--ink-primary)]">Download (cURL)</span>
-                  <CopyButton
-                    text={`curl -L "${origin}${PUBLIC_BASE}/shares/${snippetTarget.token}/download" -o downloaded.bin`}
-                  />
+            {snippetTarget.kind !== "drop" && (() => {
+              const dlCmd = `curl -LOJ "${origin}${PUBLIC_BASE}/shares/${snippetTarget.token}/download${snippetTarget.is_dir ? "?path=file.txt" : ""}"`;
+              return (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-[var(--ink-primary)]">Download (cURL)</span>
+                    <CopyButton text={dlCmd} />
+                  </div>
+                  <pre className="bg-[#161b17] text-[#e5ebe6] p-2.5 rounded-[4px] font-mono-num text-[11px] overflow-x-auto m-0">
+                    {dlCmd}
+                  </pre>
                 </div>
-                <pre className="bg-[#161b17] text-[#e5ebe6] p-2.5 rounded-[4px] font-mono-num text-[11px] overflow-x-auto m-0">
-                  {`curl -L "${origin}${PUBLIC_BASE}/shares/${snippetTarget.token}/download${snippetTarget.is_dir ? "?path=file.txt" : ""}" -o file.txt`}
-                </pre>
-              </div>
-            )}
+              );
+            })()}
           </div>
         )}
       </Modal>
