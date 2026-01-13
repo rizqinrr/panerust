@@ -206,7 +206,7 @@ async fn public_plugin_path(
         return Err(AppError::Forbidden("Plugin is disabled.".to_string()));
     }
     let manifest = state.plugins.load_manifest(&id)?;
-    let rel_path = format!("/{}", rest.trim_start_matches('/'));
+    let rel_path = format!("/public/{}", rest.trim_start_matches('/'));
     if !manifest.is_public_path_allowed(&rel_path) {
         return Err(AppError::Forbidden(
             "This plugin endpoint is not exposed publicly.".to_string(),
