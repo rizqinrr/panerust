@@ -11,7 +11,7 @@ import type {
   ListeningPort,
   SystemStats,
 } from "../../lib/types";
-import { StateView } from "../../components/ui/StateView";
+import { DashboardSkeleton, StateView } from "../../components/ui";
 import { DockerCleanupModal } from "../docker/DockerCleanupModal";
 import { AllContainersPanel } from "./AllContainersPanel";
 import { BatteryPanel } from "./BatteryPanel";
@@ -107,13 +107,7 @@ export function DashboardView({
   const error = hostError ?? extrasError;
 
   if (hostLoading && !stats) {
-    return (
-      <StateView
-        kind="loading"
-        title="Loading server telemetry..."
-        description="Reading CPU, memory, network, disk partitions, listening ports, and containers."
-      />
-    );
+    return <DashboardSkeleton />;
   }
 
   if (error && !stats) {
