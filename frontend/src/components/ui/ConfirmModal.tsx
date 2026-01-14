@@ -109,6 +109,7 @@ export function ConfirmModal({
           <Button
             type="submit"
             variant={danger ? "danger" : "primary"}
+            loading={busy}
             disabled={!isInputValid || busy}
           >
             {busy ? "Processing..." : confirmLabel}
