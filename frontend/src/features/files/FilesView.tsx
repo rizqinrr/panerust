@@ -20,6 +20,7 @@ import {
   AlertBanner,
   Button,
   ConfirmModal,
+  FilesTableSkeleton,
   ProgressBar,
   pushToast,
   SearchInput,
@@ -413,14 +414,8 @@ export function FilesView() {
         )}
 
         <div className="flex-1 overflow-x-auto">
-          {loading && !data ? (
-            <div className="p-6">
-              <StateView
-                kind="loading"
-                title="Loading directory..."
-                description="Reading files and partition capacity."
-              />
-            </div>
+          {loading ? (
+            <FilesTableSkeleton rows={7} />
           ) : error && !data ? (
             <div className="p-6">
               <StateView
