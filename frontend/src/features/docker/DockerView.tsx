@@ -3,7 +3,14 @@ import { ChevronDown, HardDrive, RefreshCw, Trash2 } from "lucide-react";
 import { apiRequest, ApiError } from "../../lib/api";
 import { formatBytes } from "../../lib/format";
 import type { ContainerInfo, ContainerStat, DockerDiskUsage } from "../../lib/types";
-import { Button, ConfirmModal, SearchInput, StateView, StatusBadge } from "../../components/ui";
+import {
+  Button,
+  ConfirmModal,
+  DockerSkeleton,
+  SearchInput,
+  StateView,
+  StatusBadge,
+} from "../../components/ui";
 import { ContainerRow } from "./ContainerRow";
 import { DockerCleanupModal } from "./DockerCleanupModal";
 import { LogsModal } from "./LogsModal";
@@ -306,11 +313,7 @@ export function DockerView() {
       />
 
       {loading && containers.length === 0 ? (
-        <StateView
-          kind="loading"
-          title="Loading Docker containers..."
-          description="Connecting to /var/run/docker.sock on the host."
-        />
+        <DockerSkeleton />
       ) : error && containers.length === 0 ? (
         <StateView
           kind="error"
