@@ -1,6 +1,7 @@
+import { useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import type { PluginInfo } from "../../lib/types";
-import { Button, StateView, StatusBadge } from "../../components/ui";
+import { Button, Skeleton, StateView, StatusBadge } from "../../components/ui";
 
 interface PluginFrameViewProps {
   plugin: PluginInfo | null;
@@ -8,6 +9,12 @@ interface PluginFrameViewProps {
 }
 
 export function PluginFrameView({ plugin, onBack }: PluginFrameViewProps) {
+  const [frameLoaded, setFrameLoaded] = useState(false);
+
+  useEffect(() => {
+    setFrameLoaded(false);
+  }, [plugin?.id]);
+
   if (!plugin) {
     return (
       <StateView
@@ -60,12 +67,34 @@ export function PluginFrameView({ plugin, onBack }: PluginFrameViewProps) {
         </div>
       </div>
 
-      <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] overflow-hidden h-[calc(100dvh-8.75rem)] min-h-[540px]">
+      <div className="relative bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] overflow-hidden h-[calc(100dvh-8.75rem)] min-h-[540px]">
+        {!frameLoaded && (
+          <div
+            role="status"
+            aria-label={`Loading ${plugin.name}`}
+            className="absolute inset-0 z-10 p-4 bg-[var(--bg-surface)] space-y-3"
+          >
+            <div className="flex items-center justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">
+              <Skeleton className="h-5 w-44" />
+              <Skeleton className="h-6 w-28" />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <Skeleton className="h-24 w-full rounded-[4px]" />
+              <Skeleton className="h-24 w-full rounded-[4px]" />
+              <Skeleton className="h-24 w-full rounded-[4px]" />
+            </div>
+            <Skeleton className="h-44 w-full rounded-[4px]" />
+          </div>
+        )}
         <iframe
+          key={plugin.id}
           title={`${plugin.name} plugin interface`}
           src={`/api/plugins/${encodeURIComponent(plugin.id)}/ui`}
           sandbox="allow-scripts allow-forms allow-same-origin allow-top-navigation-by-user-activation allow-popups allow-modals"
-          className="w-full h-full border-0 block bg-[var(--bg-surface)]"
+          onLoad={() => setFrameLoaded(true)}
+          className={`w-full h-full border-0 block bg-[var(--bg-surface)] transition-opacity duration-150 ${
+            frameLoaded ? "opacity-100" : "opacity-0"
+          }`}
         />
       </div>
     </div>
