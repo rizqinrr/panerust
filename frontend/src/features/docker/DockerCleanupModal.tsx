@@ -283,8 +283,8 @@ export function DockerCleanupModal({
           <Button variant="secondary" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button type="submit" variant="danger" disabled={nothingSelected || busy}>
-            <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
+          <Button type="submit" variant="danger" loading={busy} disabled={nothingSelected || busy}>
+            {!busy && <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />}
             <span>{busy ? "Cleaning..." : "Clean Selected"}</span>
           </Button>
         </div>
