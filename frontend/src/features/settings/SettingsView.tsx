@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { apiRequest, ApiError } from "../../lib/api";
 import type { UpdateReleaseInfo } from "../../lib/updates";
 import type { AppsConfig, DiscoveredDockerConfig, PublicSettings } from "../../lib/types";
-import { StateView } from "../../components/ui";
+import { CardsSkeleton, StateView } from "../../components/ui";
 import { AccountSection } from "./AccountSection";
 import { AppsEditorSection } from "./AppsEditorSection";
 import { PowerSection } from "./PowerSection";
@@ -54,13 +54,7 @@ export function SettingsView({
   };
 
   if (loading && !settings) {
-    return (
-      <StateView
-        kind="loading"
-        title="Loading system settings..."
-        description="Reading account profile, timezone preferences, and app configuration."
-      />
-    );
+    return <CardsSkeleton count={3} />;
   }
 
   if (loadError && !settings) {
