@@ -223,8 +223,23 @@ export function FilesTab({
 
       {/* Scrollable Table Body */}
       <div className="flex-1 overflow-auto">
-        {loading && !data ? (
-          <div className="p-8 text-center text-xs text-[var(--ink-secondary)]">Loading files...</div>
+        {loading ? (
+          <div className="divide-y divide-[var(--border-subtle)]" role="status" aria-label="Loading files">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="px-4 py-2.5 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                  <span className="block h-4 w-4 rounded-[2px] skeleton-shimmer shrink-0" />
+                  <span className="block h-3.5 w-44 max-w-full rounded-[2px] skeleton-shimmer" />
+                </div>
+                <span className="block h-3.5 w-16 rounded-[2px] skeleton-shimmer shrink-0" />
+                <span className="hidden sm:block h-3.5 w-28 rounded-[2px] skeleton-shimmer shrink-0" />
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="block h-7 w-7 rounded-[2px] skeleton-shimmer" />
+                  <span className="block h-7 w-7 rounded-[2px] skeleton-shimmer" />
+                </div>
+              </div>
+            ))}
+          </div>
         ) : filtered.length === 0 ? (
           <div className="p-10 text-center text-xs text-[var(--ink-secondary)]">
             {query
