@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, Copy, X } from "lucide-react";
+import { Check, Copy, Loader2, X } from "lucide-react";
 import { copyToClipboard } from "../api";
 
 export function StatusBadge({
@@ -131,13 +131,14 @@ export function ConfirmModal({
           type="button"
           onClick={onConfirm}
           disabled={busy}
-          className={`h-8 px-3.5 rounded-[2px] border text-xs font-semibold cursor-pointer disabled:opacity-50 transition-colors ${
+          className={`inline-flex items-center gap-1.5 h-8 px-3.5 rounded-[2px] border text-xs font-semibold cursor-pointer disabled:opacity-50 transition-colors ${
             danger
               ? "bg-[var(--accent-rust)] border-[#6F280F] text-white hover:bg-[#8C3515]"
               : "bg-[var(--accent-sage)] border-[var(--accent-sage-ink)] text-white hover:bg-[#2F5039]"
           }`}
         >
-          {busy ? "Processing..." : confirmLabel}
+          {busy && <Loader2 size={13} className="animate-spin" />}
+          <span>{busy ? "Processing..." : confirmLabel}</span>
         </button>
       </div>
     </Modal>
