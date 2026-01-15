@@ -77,7 +77,7 @@ export function LoginView({ onSuccess }: LoginViewProps) {
 
           {error && <AlertBanner tone="error">{error}</AlertBanner>}
 
-          <Button type="submit" variant="primary" disabled={busy} className="w-full">
+          <Button type="submit" variant="primary" loading={busy} className="w-full">
             {busy ? "Verifying credentials..." : "Sign In"}
           </Button>
         </form>
