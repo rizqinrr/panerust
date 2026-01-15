@@ -21,6 +21,7 @@ import type {
 import {
   AlertBanner,
   Button,
+  CardsSkeleton,
   ConfirmModal,
   CopyButton,
   Modal,
@@ -176,13 +177,7 @@ export function PluginsView({
   };
 
   if (loading && !data) {
-    return (
-      <StateView
-        kind="loading"
-        title="Scanning plugin packages..."
-        description="Reading manifest.json files from the optional plugins directory."
-      />
-    );
+    return <CardsSkeleton count={3} />;
   }
 
   if (error && !data) {
@@ -368,7 +363,7 @@ export function PluginsView({
           {catalogError && <AlertBanner tone="error">{catalogError}</AlertBanner>}
 
           {catalogLoading && catalog.length === 0 ? (
-            <StateView kind="loading" title="Loading official plugin catalog..." />
+            <CardsSkeleton count={4} />
           ) : (
             catalog.map((item) => {
               const isInstalled = installedIds.has(item.id);
