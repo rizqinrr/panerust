@@ -188,7 +188,29 @@ export function App() {
       </header>
 
       <main>
-        {daemonOk === false && daemonErr ? (
+        {daemonOk === null ? (
+          <div className="space-y-3" role="status" aria-label="Loading projects">
+            <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] p-4 flex items-center justify-between gap-3">
+              <div className="space-y-2">
+                <span className="block h-4 w-32 rounded-[2px] skeleton-shimmer" />
+                <span className="block h-3 w-64 rounded-[2px] skeleton-shimmer" />
+              </div>
+              <span className="block h-8 w-28 rounded-[2px] skeleton-shimmer" />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] p-4 space-y-3"
+                >
+                  <span className="block h-4 w-36 rounded-[2px] skeleton-shimmer" />
+                  <span className="block h-3 w-24 rounded-[2px] skeleton-shimmer" />
+                  <span className="block h-6 w-full rounded-[2px] skeleton-shimmer" />
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : daemonOk === false && daemonErr ? (
           <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] p-5">
             <h2 className="text-sm font-semibold text-[var(--ink-primary)] m-0">
               Connecting to panerust-git-deploy daemon...
