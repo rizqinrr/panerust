@@ -44,18 +44,29 @@ jobs:
         working-directory: daemons/git-deploy
         run: cargo build --release
 
+      - name: Build optional file-share plugin daemon
+        working-directory: daemons/file-share
+        run: cargo build --release
+
       - name: Package binary & SHA256SUMS
         run: |
-          mkdir -p release-artifacts pkg-git-deploy
+          mkdir -p release-artifacts pkg-git-deploy/ui pkg-file-share/ui
           cp backend/target/release/panerust release-artifacts/panerust-linux-x86_64
           cp daemons/git-deploy/target/release/panerust-git-deploy release-artifacts/panerust-git-deploy-linux-x86_64
-          cp -r examples/plugins/git-deploy/* pkg-git-deploy/
+          cp examples/plugins/git-deploy/manifest.json pkg-git-deploy/
+          cp -r examples/plugins/git-deploy/ui/* pkg-git-deploy/ui/
           cp daemons/git-deploy/target/release/panerust-git-deploy pkg-git-deploy/panerust-git-deploy
           chmod 0755 pkg-git-deploy/panerust-git-deploy
           tar -czf release-artifacts/git-deploy-linux-x86_64.tar.gz -C pkg-git-deploy .
+          cp daemons/file-share/target/release/panerust-file-share release-artifacts/panerust-file-share-linux-x86_64
+          cp examples/plugins/file-share/manifest.json pkg-file-share/
+          cp -r examples/plugins/file-share/ui/* pkg-file-share/ui/
+          cp daemons/file-share/target/release/panerust-file-share pkg-file-share/panerust-file-share
+          chmod 0755 pkg-file-share/panerust-file-share
+          tar -czf release-artifacts/file-share-linux-x86_64.tar.gz -C pkg-file-share .
           cp deploy/update.sh release-artifacts/update.sh
           cp deploy/uninstall.sh release-artifacts/uninstall.sh
-          (cd release-artifacts && sha256sum panerust-linux-x86_64 > SHA256SUMS && sha256sum git-deploy-linux-x86_64.tar.gz > git-deploy-linux-x86_64.tar.gz.sha256)
+          (cd release-artifacts && sha256sum panerust-linux-x86_64 > SHA256SUMS && sha256sum git-deploy-linux-x86_64.tar.gz > git-deploy-linux-x86_64.tar.gz.sha256 && sha256sum file-share-linux-x86_64.tar.gz > file-share-linux-x86_64.tar.gz.sha256)
           ls -lh release-artifacts/
 
       - name: Extract release notes from CHANGELOG.md
@@ -92,6 +103,9 @@ jobs:
             release-artifacts/panerust-git-deploy-linux-x86_64
             release-artifacts/git-deploy-linux-x86_64.tar.gz
             release-artifacts/git-deploy-linux-x86_64.tar.gz.sha256
+            release-artifacts/panerust-file-share-linux-x86_64
+            release-artifacts/file-share-linux-x86_64.tar.gz
+            release-artifacts/file-share-linux-x86_64.tar.gz.sha256
             release-artifacts/SHA256SUMS
             release-artifacts/update.sh
             release-artifacts/uninstall.sh
