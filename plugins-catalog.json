@@ -56,6 +56,20 @@
       "sha256": "from-release",
       "manual_install_cmd": "mkdir -p /opt/panerust/plugins/git-deploy && curl -fsSL https://github.com/rizqinrr/panerust/releases/latest/download/git-deploy-linux-x86_64.tar.gz | tar -xz -C /opt/panerust/plugins/git-deploy",
       "manual_uninstall_cmd": "rm -rf /opt/panerust/plugins/git-deploy"
+    },
+    {
+      "id": "file-share",
+      "name": "File Share",
+      "version": "0.1.0",
+      "category": "Storage",
+      "description": "Multi-root file manager with Download, Blind Drop, and Collab public share links (/s/{token}), optional password protection, and cURL API snippets.",
+      "author": "PaneRust",
+      "permissions": ["ui-iframe", "managed-daemon:panerust-file-share", "local-http-proxy:9923", "public-share:/s/{token}"],
+      "risk_note": "Runs panerust-file-share daemon locally on 127.0.0.1:9923 and exposes opt-in public share links (/s/{token}) for files or folders you explicitly share.",
+      "download_url": "https://github.com/rizqinrr/panerust/releases/latest/download/file-share-linux-x86_64.tar.gz",
+      "sha256": "from-release",
+      "manual_install_cmd": "mkdir -p /opt/panerust/plugins/file-share && curl -fsSL https://github.com/rizqinrr/panerust/releases/latest/download/file-share-linux-x86_64.tar.gz | tar -xz -C /opt/panerust/plugins/file-share",
+      "manual_uninstall_cmd": "rm -rf /opt/panerust/plugins/file-share"
     }
   ]
 }
