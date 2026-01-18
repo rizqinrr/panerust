@@ -28,10 +28,24 @@ export interface ShareEntry {
   name: string;
   is_dir: boolean;
   kind: "download" | "drop" | "collab";
+  allow_delete: boolean;
   has_password: boolean;
   max_file_bytes: number | null;
   expires_at: string | null;
+  view_count: number;
   download_count: number;
   upload_count: number;
+  created_at: string;
+}
+
+export interface ShareEventEntry {
+  id: number;
+  action: string;
+  file_path: string;
+  client_ip: string;
+  device_summary: string;
+  user_agent: string;
+  accept_language: string;
+  referer: string;
   created_at: string;
 }
