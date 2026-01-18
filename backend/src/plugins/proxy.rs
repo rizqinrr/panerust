@@ -25,6 +25,7 @@ pub async fn forward_to_plugin(
     upstream_path_and_query: &str,
     req: Request<Body>,
     admin_user: Option<&str>,
+    client_ip: Option<&str>,
 ) -> Result<Response<Body>, AppError> {
     let (parts, body) = req.into_parts();
     let is_public = admin_user.is_none();
@@ -62,6 +63,11 @@ pub async fn forward_to_plugin(
     }
 
     builder = builder.header(header::HOST, "localhost");
+    if let Some(ip) = client_ip {
+        if let Ok(ip_val) = HeaderValue::from_str(ip) {
+            builder = builder.header(HeaderName::from_static("x-panerust-client-ip"), ip_val);
+        }
+    }
     if let Some(user) = admin_user {
         if let Ok(user_val) = HeaderValue::from_str(user) {
             builder = builder.header(HeaderName::from_static("x-panerust-user"), user_val);
