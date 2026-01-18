@@ -39,6 +39,7 @@ export function App() {
     isDir: boolean;
   } | null>(null);
   const [shareKind, setShareKind] = useState<"download" | "drop" | "collab">("download");
+  const [shareAllowDelete, setShareAllowDelete] = useState(false);
   const [sharePassword, setSharePassword] = useState("");
   const [shareExpiryHours, setShareExpiryHours] = useState<string>("168");
   const [creatingShare, setCreatingShare] = useState(false);
@@ -147,11 +148,13 @@ export function App() {
           root_id: activeRootId,
           rel_path: shareModalTarget.relPath,
           kind: shareModalTarget.isDir ? shareKind : "download",
+          allow_delete: shareModalTarget.isDir && shareKind !== "download" ? shareAllowDelete : false,
           password: sharePassword.trim() || null,
           expires_in_hours: shareExpiryHours ? Number(shareExpiryHours) : null,
         }),
       });
       setShareModalTarget(null);
+      setShareAllowDelete(false);
       setSharePassword("");
       await refreshMeta();
       setTab("shares");
@@ -357,6 +360,7 @@ export function App() {
             onShareTarget={(t) => {
               setShareModalTarget(t);
               setShareKind("download");
+              setShareAllowDelete(false);
               setSharePassword("");
             }}
             onConfirmAction={setConfirmState}
@@ -420,6 +424,23 @@ export function App() {
                 )}
               </select>
             </div>
+
+            {shareModalTarget.isDir && shareKind === "collab" && (
+              <label className="flex items-start gap-2 text-xs text-[var(--ink-primary)] cursor-pointer p-2.5 bg-[var(--bg-canvas)] border border-[var(--border-subtle)] rounded-[2px]">
+                <input
+                  type="checkbox"
+                  checked={shareAllowDelete}
+                  onChange={(e) => setShareAllowDelete(e.target.checked)}
+                  className="mt-0.5 accent-[var(--accent-sage)]"
+                />
+                <span>
+                  <strong className="block">Allow recipients to delete files</strong>
+                  <span className="text-[11px] text-[var(--ink-secondary)]">
+                    Adds a Delete button on the public share page for this folder.
+                  </span>
+                </span>
+              </label>
+            )}
 
             <div>
               <label className="block text-[11px] font-semibold text-[var(--ink-secondary)] mb-1">
