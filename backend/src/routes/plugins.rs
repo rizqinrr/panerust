@@ -1,8 +1,10 @@
+use std::net::SocketAddr;
+
 use axum::{
     Json, Router,
     body::Body,
-    extract::{Path, Request, State},
-    http::{HeaderValue, header},
+    extract::{ConnectInfo, Path, Request, State},
+    http::{HeaderMap, HeaderValue, header},
     response::{IntoResponse, Response},
     routing::{any, delete, get, post},
 };
@@ -194,11 +196,33 @@ async fn proxy_inner(
         .unwrap_or_default();
     let upstream_uri = format!("/{}{}", rest.trim_start_matches('/'), query);
     let admin_user = state.settings.admin_username();
-    forward_to_plugin(&manifest.transport, &upstream_uri, req, Some(&admin_user)).await
+    forward_to_plugin(&manifest.transport, &upstream_uri, req, Some(&admin_user), None).await
+}
+
+fn resolve_client_ip(headers: &HeaderMap, peer: SocketAddr) -> String {
+    if let Some(cf) = headers.get("cf-connecting-ip").and_then(|v| v.to_str().ok()) {
+        let s = cf.trim();
+        if !s.is_empty() {
+            return s.to_string();
+        }
+    }
+    if let Some(real) = headers.get("x-real-ip").and_then(|v| v.to_str().ok()) {
+        let s = real.trim();
+        if !s.is_empty() {
+            return s.to_string();
+        }
+    }
+    if let Some(xff) = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()) {
+        if let Some(first) = xff.split(',').next().map(str::trim).filter(|s| !s.is_empty()) {
+            return first.to_string();
+        }
+    }
+    peer.ip().to_string()
 }
 
 async fn public_plugin_path(
     State(state): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
     Path((id, rest)): Path<(String, String)>,
     req: Request<Body>,
 ) -> Result<Response, AppError> {
@@ -218,13 +242,15 @@ async fn public_plugin_path(
         .map(|q| format!("?{q}"))
         .unwrap_or_default();
     let upstream_uri = format!("{rel_path}{query}");
-    forward_to_plugin(&manifest.transport, &upstream_uri, req, None).await
+    let client_ip = resolve_client_ip(req.headers(), peer);
+    forward_to_plugin(&manifest.transport, &upstream_uri, req, None, Some(&client_ip)).await
 }
 
 /// Short public share alias (`/s/{token}`) forwarding to the `file-share` plugin's
 /// `/public/view/{token}` when `file-share` is enabled and opts into `/public`.
 pub async fn short_file_share_view(
     State(state): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
     Path(token): Path<String>,
     req: Request<Body>,
 ) -> Result<Response, AppError> {
@@ -241,5 +267,6 @@ pub async fn short_file_share_view(
             "This plugin endpoint is not exposed publicly.".to_string(),
         ));
     }
-    forward_to_plugin(&manifest.transport, &rel_path, req, None).await
+    let client_ip = resolve_client_ip(req.headers(), peer);
+    forward_to_plugin(&manifest.transport, &rel_path, req, None, Some(&client_ip)).await
 }
