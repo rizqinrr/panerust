@@ -90,7 +90,7 @@ export function PluginFrameView({ plugin, onBack }: PluginFrameViewProps) {
           key={plugin.id}
           title={`${plugin.name} plugin interface`}
           src={`/api/plugins/${encodeURIComponent(plugin.id)}/ui`}
-          sandbox="allow-scripts allow-forms allow-same-origin allow-top-navigation-by-user-activation allow-popups allow-modals"
+          sandbox="allow-scripts allow-forms allow-same-origin allow-top-navigation-by-user-activation allow-popups allow-modals allow-downloads"
           onLoad={() => setFrameLoaded(true)}
           className={`w-full h-full border-0 block bg-[var(--bg-surface)] transition-opacity duration-150 ${
             frameLoaded ? "opacity-100" : "opacity-0"
