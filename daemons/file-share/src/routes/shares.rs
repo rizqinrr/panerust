@@ -27,11 +27,26 @@ pub struct ShareEntry {
     pub name: String,
     pub is_dir: bool,
     pub kind: String,
+    pub allow_delete: bool,
     pub has_password: bool,
     pub max_file_bytes: Option<u64>,
     pub expires_at: Option<String>,
+    pub view_count: u64,
     pub download_count: u64,
     pub upload_count: u64,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ShareEventEntry {
+    pub id: i64,
+    pub action: String,
+    pub file_path: String,
+    pub client_ip: String,
+    pub device_summary: String,
+    pub user_agent: String,
+    pub accept_language: String,
+    pub referer: String,
     pub created_at: String,
 }
 
@@ -41,6 +56,8 @@ pub struct CreateShareRequest {
     #[serde(default)]
     pub rel_path: String,
     pub kind: String,
+    #[serde(default)]
+    pub allow_delete: bool,
     #[serde(default)]
     pub password: Option<String>,
     #[serde(default)]
@@ -53,6 +70,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/", get(list_shares).post(create_share))
         .route("/{token}", delete(revoke_share))
+        .route("/{token}/events", get(list_share_events))
 }
 
 fn display_name(rel_path: &str, root_id: &str) -> String {
@@ -72,7 +90,7 @@ async fn list_shares(State(state): State<AppState>) -> Result<Json<Vec<ShareEntr
     let items = state.db.with_conn(|conn| {
         let mut stmt = conn
             .prepare(
-                "SELECT token, root_id, rel_path, is_dir, kind, password_hash, max_file_bytes, expires_at, download_count, upload_count, created_at
+                "SELECT token, root_id, rel_path, is_dir, kind, allow_delete, password_hash, max_file_bytes, expires_at, view_count, download_count, upload_count, created_at
                  FROM shares ORDER BY created_at DESC",
             )
             .map_err(|e| AppError::Internal(format!("Query failed: {e}")))?;
@@ -80,7 +98,7 @@ async fn list_shares(State(state): State<AppState>) -> Result<Json<Vec<ShareEntr
             .query_map([], |row| {
                 let root_id: String = row.get(1)?;
                 let rel_path: String = row.get(2)?;
-                let pw_hash: Option<String> = row.get(5)?;
+                let pw_hash: Option<String> = row.get(6)?;
                 Ok(ShareEntry {
                     token: row.get(0)?,
                     name: display_name(&rel_path, &root_id),
@@ -88,12 +106,14 @@ async fn list_shares(State(state): State<AppState>) -> Result<Json<Vec<ShareEntr
                     rel_path,
                     is_dir: row.get::<_, i64>(3)? != 0,
                     kind: row.get(4)?,
+                    allow_delete: row.get::<_, i64>(5)? != 0,
                     has_password: pw_hash.is_some(),
-                    max_file_bytes: row.get::<_, Option<i64>>(6)?.map(|v| v.max(0) as u64),
-                    expires_at: row.get(7)?,
-                    download_count: row.get::<_, i64>(8)?.max(0) as u64,
-                    upload_count: row.get::<_, i64>(9)?.max(0) as u64,
-                    created_at: row.get(10)?,
+                    max_file_bytes: row.get::<_, Option<i64>>(7)?.map(|v| v.max(0) as u64),
+                    expires_at: row.get(8)?,
+                    view_count: row.get::<_, i64>(9)?.max(0) as u64,
+                    download_count: row.get::<_, i64>(10)?.max(0) as u64,
+                    upload_count: row.get::<_, i64>(11)?.max(0) as u64,
+                    created_at: row.get(12)?,
                 })
             })
             .map_err(|e| AppError::Internal(format!("Query failed: {e}")))?;
@@ -164,6 +184,8 @@ async fn create_share(
     );
     let created_at = now_iso8601();
 
+    let allow_delete = is_dir && kind != "download" && payload.allow_delete;
+
     let entry = ShareEntry {
         token: token.clone(),
         root_id: root.id.clone(),
@@ -171,9 +193,11 @@ async fn create_share(
         name: display_name(&clean_rel, &root.id),
         is_dir,
         kind: kind.clone(),
+        allow_delete,
         has_password: pw_hash.is_some(),
         max_file_bytes,
         expires_at: expires_at.clone(),
+        view_count: 0,
         download_count: 0,
         upload_count: 0,
         created_at: created_at.clone(),
@@ -181,14 +205,15 @@ async fn create_share(
 
     state.db.with_conn(|conn| {
         conn.execute(
-            "INSERT INTO shares (token, root_id, rel_path, is_dir, kind, password_hash, max_file_bytes, expires_at, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            "INSERT INTO shares (token, root_id, rel_path, is_dir, kind, allow_delete, password_hash, max_file_bytes, expires_at, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             params![
                 entry.token,
                 entry.root_id,
                 entry.rel_path,
                 if entry.is_dir { 1 } else { 0 },
                 entry.kind,
+                if entry.allow_delete { 1 } else { 0 },
                 pw_hash,
                 entry.max_file_bytes.map(|v| v as i64),
                 entry.expires_at,
@@ -200,6 +225,37 @@ async fn create_share(
     })?;
 
     Ok((StatusCode::CREATED, Json(entry)))
+}
+
+async fn list_share_events(
+    State(state): State<AppState>,
+    AxumPath(token): AxumPath<String>,
+) -> Result<Json<Vec<ShareEventEntry>>, AppError> {
+    let items = state.db.with_conn(|conn| {
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, action, file_path, client_ip, device_summary, user_agent, accept_language, referer, created_at
+                 FROM share_events WHERE token = ?1 ORDER BY id DESC LIMIT 100",
+            )
+            .map_err(|e| AppError::Internal(format!("Query failed: {e}")))?;
+        let rows = stmt
+            .query_map(params![token], |row| {
+                Ok(ShareEventEntry {
+                    id: row.get(0)?,
+                    action: row.get(1)?,
+                    file_path: row.get(2)?,
+                    client_ip: row.get(3)?,
+                    device_summary: row.get(4)?,
+                    user_agent: row.get(5)?,
+                    accept_language: row.get(6)?,
+                    referer: row.get(7)?,
+                    created_at: row.get(8)?,
+                })
+            })
+            .map_err(|e| AppError::Internal(format!("Query failed: {e}")))?;
+        Ok(rows.filter_map(Result::ok).collect())
+    })?;
+    Ok(Json(items))
 }
 
 async fn revoke_share(
