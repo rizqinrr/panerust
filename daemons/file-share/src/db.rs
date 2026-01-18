@@ -89,9 +89,31 @@ impl Db {
                 detail TEXT,
                 created_at TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS share_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                token TEXT NOT NULL REFERENCES shares(token) ON DELETE CASCADE,
+                action TEXT NOT NULL,
+                file_path TEXT NOT NULL DEFAULT '',
+                client_ip TEXT NOT NULL DEFAULT '',
+                device_summary TEXT NOT NULL DEFAULT '',
+                user_agent TEXT NOT NULL DEFAULT '',
+                accept_language TEXT NOT NULL DEFAULT '',
+                referer TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_share_events_token ON share_events(token, id DESC);
             ",
         )
         .map_err(|e| AppError::Internal(format!("SQLite migration failed: {e}")))?;
+
+        // Idempotent column migrations for existing databases.
+        for alter in [
+            "ALTER TABLE shares ADD COLUMN allow_delete INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE shares ADD COLUMN view_count INTEGER NOT NULL DEFAULT 0",
+        ] {
+            let _ = conn.execute(alter, []);
+        }
 
         let root_count: i64 = conn
             .query_row("SELECT COUNT(*) FROM roots", [], |row| row.get(0))
