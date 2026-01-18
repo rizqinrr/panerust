@@ -1,4 +1,7 @@
-use std::path::{Path, PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use argon2::{
     Argon2,
@@ -9,7 +12,7 @@ use axum::{
     extract::{Multipart, Path as AxumPath, Query, State},
     http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{Html, IntoResponse, Response},
-    routing::{get, post},
+    routing::{delete, get, post},
 };
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
@@ -17,6 +20,7 @@ use sha2::{Digest, Sha256};
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
 use crate::{
+    db::now_iso8601,
     error::AppError,
     io_util::{FileEntry, list_directory, stream_file_download, stream_multipart_upload},
     main_state::AppState,
@@ -30,6 +34,8 @@ struct ShareContext {
     rel_path: String,
     is_dir: bool,
     kind: String,
+    allow_delete: bool,
+    read_only_root: bool,
     password_hash: Option<String>,
     max_file_bytes: Option<u64>,
     expires_at: Option<String>,
@@ -51,6 +57,7 @@ pub struct PublicShareResponse {
     pub name: String,
     pub kind: String,
     pub is_dir: bool,
+    pub allow_delete: bool,
     pub has_password: bool,
     pub unlocked: bool,
     pub max_file_bytes: Option<u64>,
@@ -65,13 +72,14 @@ pub fn router() -> Router<AppState> {
         .route("/shares/{token}/verify", post(verify_share_password))
         .route("/shares/{token}/download", get(download_public_file))
         .route("/shares/{token}/upload", post(upload_public_file))
+        .route("/shares/{token}/files", delete(delete_public_file))
         .route("/view/{token}", get(serve_public_view))
 }
 
 fn load_active_share(state: &AppState, token: &str) -> Result<ShareContext, AppError> {
     let ctx = state.db.with_conn(|conn| {
         conn.query_row(
-            "SELECT s.token, r.host_path, s.rel_path, s.is_dir, s.kind, s.password_hash, s.max_file_bytes, s.expires_at
+            "SELECT s.token, r.host_path, s.rel_path, s.is_dir, s.kind, s.allow_delete, r.read_only, s.password_hash, s.max_file_bytes, s.expires_at
              FROM shares s
              JOIN roots r ON r.id = s.root_id
              WHERE s.token = ?1",
@@ -83,9 +91,11 @@ fn load_active_share(state: &AppState, token: &str) -> Result<ShareContext, AppE
                     rel_path: row.get(2)?,
                     is_dir: row.get::<_, i64>(3)? != 0,
                     kind: row.get(4)?,
-                    password_hash: row.get(5)?,
-                    max_file_bytes: row.get::<_, Option<i64>>(6)?.map(|v| v.max(0) as u64),
-                    expires_at: row.get(7)?,
+                    allow_delete: row.get::<_, i64>(5)? != 0,
+                    read_only_root: row.get::<_, i64>(6)? != 0,
+                    password_hash: row.get(7)?,
+                    max_file_bytes: row.get::<_, Option<i64>>(8)?.map(|v| v.max(0) as u64),
+                    expires_at: row.get(9)?,
                 })
             },
         )
@@ -101,6 +111,112 @@ fn load_active_share(state: &AppState, token: &str) -> Result<ShareContext, AppE
     }
 
     Ok(ctx)
+}
+
+fn parse_device_summary(ua: &str) -> String {
+    let l = ua.to_ascii_lowercase();
+    if l.is_empty() {
+        return "Unknown".to_string();
+    }
+    if l.contains("curl/") {
+        return "cURL CLI".to_string();
+    }
+    if l.contains("wget/") {
+        return "Wget CLI".to_string();
+    }
+    let os = if l.contains("iphone") {
+        "iPhone"
+    } else if l.contains("ipad") {
+        "iPad"
+    } else if l.contains("android") {
+        "Android"
+    } else if l.contains("windows") {
+        "Windows"
+    } else if l.contains("macintosh") || l.contains("mac os x") {
+        "macOS"
+    } else if l.contains("linux") {
+        "Linux"
+    } else {
+        "Other OS"
+    };
+    let browser = if l.contains("edg/") {
+        "Edge"
+    } else if l.contains("opr/") || l.contains("opera") {
+        "Opera"
+    } else if l.contains("firefox/") {
+        "Firefox"
+    } else if l.contains("chrome/") || l.contains("crios/") {
+        "Chrome"
+    } else if l.contains("safari/") {
+        "Safari"
+    } else {
+        "Browser"
+    };
+    format!("{browser} · {os}")
+}
+
+fn record_share_event(
+    state: &AppState,
+    token: &str,
+    action: &str,
+    file_path: &str,
+    headers: &HeaderMap,
+) {
+    let client_ip = headers
+        .get("x-panerust-client-ip")
+        .or_else(|| headers.get("x-real-ip"))
+        .or_else(|| headers.get("x-forwarded-for"))
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| s.split(',').next())
+        .map(str::trim)
+        .unwrap_or("")
+        .to_string();
+    let user_agent = headers
+        .get(header::USER_AGENT)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .chars()
+        .take(300)
+        .collect::<String>();
+    let device_summary = parse_device_summary(&user_agent);
+    let accept_language = headers
+        .get(header::ACCEPT_LANGUAGE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .split(',')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .chars()
+        .take(40)
+        .collect::<String>();
+    let referer = headers
+        .get(header::REFERER)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .chars()
+        .take(300)
+        .collect::<String>();
+
+    let now = now_iso8601();
+    let _ = state.db.with_conn(|conn| {
+        conn.execute(
+            "INSERT INTO share_events (token, action, file_path, client_ip, device_summary, user_agent, accept_language, referer, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            params![
+                token,
+                action,
+                file_path,
+                client_ip,
+                device_summary,
+                user_agent,
+                accept_language,
+                referer,
+                now
+            ],
+        )
+        .map_err(|e| AppError::Internal(format!("Event log failed: {e}")))
+    });
 }
 
 fn share_cookie_name(token: &str) -> String {
@@ -161,10 +277,22 @@ async fn get_share_info(
     let ctx = load_active_share(&state, &token)?;
     let unlocked = is_share_unlocked(&state, &ctx, &headers);
     let name = share_display_name(&ctx);
+    let req_path = q.path.as_deref().unwrap_or("");
+
+    if req_path.is_empty() {
+        record_share_event(&state, &ctx.token, "view", "", &headers);
+        let _ = state.db.with_conn(|conn| {
+            conn.execute(
+                "UPDATE shares SET view_count = view_count + 1 WHERE token = ?1",
+                params![ctx.token],
+            )
+            .map_err(|e| AppError::Internal(format!("Counter update failed: {e}")))
+        });
+    }
 
     let (clean_path, entries) = if unlocked && ctx.is_dir && ctx.kind != "drop" {
         let scope_root = share_scope_root(&ctx)?;
-        list_directory(&scope_root, q.path.as_deref().unwrap_or(""))?
+        list_directory(&scope_root, req_path)?
     } else {
         (String::new(), Vec::new())
     };
@@ -174,6 +302,7 @@ async fn get_share_info(
         name,
         kind: ctx.kind,
         is_dir: ctx.is_dir,
+        allow_delete: ctx.allow_delete && !ctx.read_only_root,
         has_password: ctx.password_hash.is_some(),
         unlocked,
         max_file_bytes: ctx.max_file_bytes,
@@ -186,6 +315,7 @@ async fn get_share_info(
 async fn verify_share_password(
     State(state): State<AppState>,
     AxumPath(token): AxumPath<String>,
+    headers: HeaderMap,
     Json(payload): Json<VerifyRequest>,
 ) -> Result<Response, AppError> {
     let ctx = load_active_share(&state, &token)?;
@@ -198,9 +328,11 @@ async fn verify_share_password(
         .verify_password(payload.password.as_bytes(), &parsed)
         .is_err()
     {
+        record_share_event(&state, &ctx.token, "unlock_failed", "", &headers);
         return Err(AppError::Unauthorized("Incorrect share password.".to_string()));
     }
 
+    record_share_event(&state, &ctx.token, "unlock", "", &headers);
     let cookie_name = share_cookie_name(&ctx.token);
     let cookie_val = share_cookie_token(&state.share_secret, &ctx.token, pw_hash);
     let cookie = format!("{cookie_name}={cookie_val}; Path=/; HttpOnly; SameSite=Lax; Max-Age=43200");
@@ -228,14 +360,21 @@ async fn download_public_file(
         return Err(AppError::Unauthorized("Share password required.".to_string()));
     }
 
+    let req_path = q.path.as_deref().unwrap_or("");
     let target = if ctx.is_dir {
         let scope_root = share_scope_root(&ctx)?;
-        resolve_existing_in_root(&scope_root, q.path.as_deref().unwrap_or(""))?
+        resolve_existing_in_root(&scope_root, req_path)?
     } else {
         share_scope_root(&ctx)?
     };
 
     let resp = stream_file_download(&target, &headers).await?;
+    let logged_name = if req_path.is_empty() {
+        share_display_name(&ctx)
+    } else {
+        req_path.to_string()
+    };
+    record_share_event(&state, &ctx.token, "download", &logged_name, &headers);
     let _ = state.db.with_conn(|conn| {
         conn.execute(
             "UPDATE shares SET download_count = download_count + 1 WHERE token = ?1",
@@ -254,7 +393,7 @@ async fn upload_public_file(
     multipart: Multipart,
 ) -> Result<(StatusCode, Json<serde_json::Value>), AppError> {
     let ctx = load_active_share(&state, &token)?;
-    if ctx.kind == "download" || !ctx.is_dir {
+    if ctx.kind == "download" || !ctx.is_dir || ctx.read_only_root {
         return Err(AppError::Forbidden(
             "This share link is read-only (download only).".to_string(),
         ));
@@ -279,6 +418,13 @@ async fn upload_public_file(
     )
     .await?;
 
+    let names = uploaded
+        .iter()
+        .map(|u| u.name.as_str())
+        .collect::<Vec<_>>()
+        .join(", ");
+    record_share_event(&state, &ctx.token, "upload", &names, &headers);
+
     let added = uploaded.len() as i64;
     let _ = state.db.with_conn(|conn| {
         conn.execute(
@@ -292,6 +438,41 @@ async fn upload_public_file(
         StatusCode::CREATED,
         Json(serde_json::json!({ "uploaded": uploaded })),
     ))
+}
+
+async fn delete_public_file(
+    State(state): State<AppState>,
+    AxumPath(token): AxumPath<String>,
+    Query(q): Query<PublicPathQuery>,
+    headers: HeaderMap,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let ctx = load_active_share(&state, &token)?;
+    if !ctx.allow_delete || ctx.kind == "download" || !ctx.is_dir || ctx.read_only_root {
+        return Err(AppError::Forbidden(
+            "Deleting files is not allowed on this share link.".to_string(),
+        ));
+    }
+    if !is_share_unlocked(&state, &ctx, &headers) {
+        return Err(AppError::Unauthorized("Share password required.".to_string()));
+    }
+    let rel = q.path.as_deref().unwrap_or("").trim();
+    if rel.is_empty() {
+        return Err(AppError::BadRequest("File path is required.".to_string()));
+    }
+    let scope_root = share_scope_root(&ctx)?;
+    let target = resolve_existing_in_root(&scope_root, rel)?;
+    if target == scope_root {
+        return Err(AppError::BadRequest("Cannot delete the shared root folder.".to_string()));
+    }
+    if target.is_dir() {
+        fs::remove_dir_all(&target)
+            .map_err(|e| AppError::Internal(format!("Failed to delete folder: {e}")))?;
+    } else {
+        fs::remove_file(&target)
+            .map_err(|e| AppError::Internal(format!("Failed to delete file: {e}")))?;
+    }
+    record_share_event(&state, &ctx.token, "delete", rel, &headers);
+    Ok(Json(serde_json::json!({ "ok": true })))
 }
 
 async fn serve_public_view(AxumPath(token): AxumPath<String>) -> Html<String> {
@@ -313,7 +494,7 @@ const PUBLIC_VIEW_HTML: &str = r#"<!doctype html>
     :root { --bg:#F6F7F4; --surface:#FFFFFF; --subtle:#EEF1EB; --border:#C8D0C4; --ink:#182019; --muted:#4B574C; --sage:#3D6348; --sage-soft:#E4EDE6; --rust:#A8431E; --rust-soft:#FBECE6; }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--ink); font-size: 14px; }
-    .wrap { max-width: 760px; margin: 32px auto; padding: 0 16px; }
+    .wrap { max-width: 780px; margin: 32px auto; padding: 0 16px; }
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 20px; }
     .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
     h1 { font-size: 18px; margin: 0; }
@@ -322,12 +503,14 @@ const PUBLIC_VIEW_HTML: &str = r#"<!doctype html>
     .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 2px; font-size: 13px; font-weight: 600; cursor: pointer; border: 1px solid #243F2C; background: var(--sage); color: #fff; text-decoration: none; }
     .btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn-sec { background: var(--surface); color: var(--ink); border-color: var(--border); }
+    .btn-del { background: var(--rust-soft); color: var(--rust); border-color: #E6B8A8; }
     input[type=password] { width: 100%; padding: 9px 12px; border: 1px solid #6F7F6B; border-radius: 2px; font-size: 14px; }
     .dropzone { border: 2px dashed var(--border); border-radius: 4px; padding: 24px; text-align: center; background: var(--bg); margin-top: 14px; cursor: pointer; }
     .dropzone.drag { border-color: var(--sage); background: var(--sage-soft); }
     table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 13px; }
     th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
     th { background: var(--subtle); font-size: 12px; color: var(--muted); }
+    .actions { display: flex; justify-content: flex-end; gap: 6px; }
     .err { background: var(--rust-soft); color: var(--rust); border: 1px solid #E6B8A8; padding: 10px 12px; border-radius: 2px; font-size: 13px; margin-top: 12px; }
     .ok { background: var(--sage-soft); color: #254830; border: 1px solid #B7CEBC; padding: 10px 12px; border-radius: 2px; font-size: 13px; margin-top: 12px; }
   </style>
@@ -392,16 +575,19 @@ const PUBLIC_VIEW_HTML: &str = r#"<!doctype html>
       }
 
       if (data.kind === "download" && !data.is_dir) {
-        body += `<div style="margin-top:18px"><a class="btn" href="${API}/download" download>Download File</a></div>`;
+        body += `<div style="margin-top:18px"><a class="btn" href="${API}/download" target="_blank" rel="noopener">Download File</a></div>`;
       }
 
       if (data.is_dir && data.kind !== "drop") {
         const upBtn = currentPath ? `<button class="btn btn-sec" id="up-btn" style="padding:5px 10px;font-size:12px">.. Parent Folder</button>` : "";
         const rows = (data.entries || []).map((f) => {
-          const act = f.is_dir
+          const dlAct = f.is_dir
             ? `<button class="btn btn-sec dir-btn" data-p="${f.path}" style="padding:4px 10px;font-size:12px">Open</button>`
-            : `<a class="btn" href="${API}/download?path=${encodeURIComponent(f.path)}" download="${f.name}" style="padding:4px 10px;font-size:12px">Download</a>`;
-          return `<tr><td>${f.is_dir ? "[DIR] " : ""}${f.name}</td><td>${f.is_dir ? "-" : fmtBytes(f.size_bytes)}</td><td style="text-align:right">${act}</td></tr>`;
+            : `<a class="btn" href="${API}/download?path=${encodeURIComponent(f.path)}" target="_blank" rel="noopener" style="padding:4px 10px;font-size:12px">Download</a>`;
+          const delAct = data.allow_delete
+            ? `<button class="btn btn-del del-btn" data-p="${f.path}" data-n="${f.name}" style="padding:4px 10px;font-size:12px">Delete</button>`
+            : "";
+          return `<tr><td>${f.is_dir ? "[DIR] " : ""}${f.name}</td><td>${f.is_dir ? "-" : fmtBytes(f.size_bytes)}</td><td><div class="actions">${dlAct}${delAct}</div></td></tr>`;
         }).join("");
         body += `<div class="row" style="margin-top:16px"><span class="muted">/${currentPath}</span>${upBtn}</div>
           <table><thead><tr><th>Name</th><th>Size</th><th style="text-align:right">Action</th></tr></thead>
@@ -429,6 +615,17 @@ const PUBLIC_VIEW_HTML: &str = r#"<!doctype html>
       }
       document.querySelectorAll(".dir-btn").forEach((b) => {
         b.onclick = () => load(b.getAttribute("data-p") || "");
+      });
+      document.querySelectorAll(".del-btn").forEach((b) => {
+        b.onclick = async () => {
+          const p = b.getAttribute("data-p") || "";
+          const n = b.getAttribute("data-n") || p;
+          if (!confirm(`Delete "${n}"?`)) return;
+          const dr = await fetch(API + "/files?path=" + encodeURIComponent(p), { method: "DELETE", credentials: "same-origin" });
+          const dj = await dr.json().catch(() => ({}));
+          statusMsg = dr.ok ? `Deleted "${n}".` : "ERR:" + (dj.error || "Delete failed.");
+          load(currentPath);
+        };
       });
     }
 
