@@ -16,6 +16,7 @@ import { DockerCleanupModal } from "../docker/DockerCleanupModal";
 import { AllContainersPanel } from "./AllContainersPanel";
 import { BatteryPanel } from "./BatteryPanel";
 import { DiskPanel } from "./DiskPanel";
+import { OnboardingChecklist } from "./OnboardingChecklist";
 import { PortsPanel } from "./PortsPanel";
 import { QuickAppsPanel } from "./QuickAppsPanel";
 import { ResourcePanel } from "./ResourcePanel";
@@ -26,6 +27,8 @@ interface DashboardViewProps {
   battery: BatteryStatus | null;
   hostLoading: boolean;
   hostError: string | null;
+  defaultPasswordActive: boolean;
+  installedPluginsCount: number;
   onRefreshHost: (isInitial?: boolean) => Promise<void>;
   onBatteryUpdated: (next: BatteryStatus) => void;
   onNavigate: (tab: TabId) => void;
@@ -37,6 +40,8 @@ export function DashboardView({
   battery,
   hostLoading,
   hostError,
+  defaultPasswordActive,
+  installedPluginsCount,
   onRefreshHost,
   onBatteryUpdated,
   onNavigate,
@@ -134,6 +139,13 @@ export function DashboardView({
       )}
 
       {stats && <ResourcePanel stats={stats} onRefresh={() => void refreshAll(false)} />}
+
+      <OnboardingChecklist
+        defaultPasswordActive={defaultPasswordActive}
+        dockerAvailable={dockerAvailable}
+        installedPluginsCount={installedPluginsCount}
+        onNavigate={onNavigate}
+      />
 
       {apps && (
         <QuickAppsPanel
