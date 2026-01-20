@@ -53,6 +53,12 @@ if [[ "${PORT}" -lt 1024 ]] && command -v setcap >/dev/null 2>&1; then
   setcap 'cap_net_bind_service=+ep' "${APP_DIR}/panerust" || true
 fi
 
+if [[ "${PANERUST_INSTALL_DOCKER:-true}" != "false" ]] && ! command -v docker >/dev/null 2>&1; then
+  echo "[3b/6] Docker not found; installing Docker Engine via get.docker.com..."
+  curl -fsSL https://get.docker.com | sh
+  systemctl enable --now docker || true
+fi
+
 if getent group docker >/dev/null 2>&1 && [[ "${APP_USER}" != "root" ]]; then
   usermod -aG docker "${APP_USER}"
 fi
