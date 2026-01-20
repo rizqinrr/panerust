@@ -201,6 +201,15 @@ export default function App() {
           title={pageTitle}
           timezone={user.timezone}
           batteryPercent={host.battery?.present ? host.battery.percent : null}
+          pluginMeta={
+            route.tab === "plugins" && route.pluginId && selectedPlugin
+              ? {
+                  version: selectedPlugin.version,
+                  reachable: selectedPlugin.reachable,
+                  onBack: () => navigate("plugins", null),
+                }
+              : null
+          }
           onChangeTimezone={(tz) => void handleTimezoneChange(tz)}
           onRequestLogout={() => setLogoutModalOpen(true)}
         />
@@ -262,6 +271,8 @@ export default function App() {
               battery={host.battery}
               hostLoading={host.loading}
               hostError={host.error}
+              defaultPasswordActive={user.default_password_active}
+              installedPluginsCount={(pluginsData?.plugins ?? []).length}
               onRefreshHost={host.refresh}
               onBatteryUpdated={host.setBattery}
               onNavigate={navigate}
