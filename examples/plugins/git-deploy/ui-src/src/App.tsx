@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { FolderKanban, GitBranch, Github, RefreshCw, X } from "lucide-react";
+import { FolderKanban, Github, RefreshCw, X } from "lucide-react";
 import type { ActiveView, ComposeService, GitProvider, Project } from "./types";
 import { api } from "./api";
-import { ConfirmModal, Modal, StatusBadge } from "./components/UiPrimitives";
+import { ConfirmModal, Modal } from "./components/UiPrimitives";
 import { ProjectsView } from "./views/ProjectsView";
 import { ProjectDetailView } from "./views/ProjectDetailView";
 import { GitProvidersView } from "./views/GitProvidersView";
@@ -140,52 +140,40 @@ export function App() {
 
   return (
     <div className="min-h-full bg-[var(--bg-canvas)] text-[var(--ink-primary)] p-3 sm:p-4">
-      <header className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] px-3.5 py-2.5 mb-3 flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2">
-            <GitBranch size={16} className="text-[var(--accent-sage)]" />
-            <strong className="text-[13.5px] font-semibold">Git Auto-Deploy</strong>
-          </div>
+      <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] px-3 py-2 mb-3 flex flex-wrap items-center justify-between gap-2">
+        <nav className="flex items-center gap-1" aria-label="Git Deploy navigation">
+          <button
+            type="button"
+            onClick={() => setView("projects")}
+            className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[2px] text-xs font-semibold border cursor-pointer transition-colors ${
+              view !== "providers"
+                ? "bg-[var(--accent-sage-soft)] border-[var(--accent-sage-border)] text-[var(--accent-sage-ink)]"
+                : "bg-transparent border-transparent text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+            }`}
+          >
+            <FolderKanban size={13} />
+            <span>Projects ({projects.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setView("providers")}
+            className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[2px] text-xs font-semibold border cursor-pointer transition-colors ${
+              view === "providers"
+                ? "bg-[var(--accent-sage-soft)] border-[var(--accent-sage-border)] text-[var(--accent-sage-ink)]"
+                : "bg-transparent border-transparent text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+            }`}
+          >
+            <Github size={13} />
+            <span>Git Providers ({providers.length})</span>
+          </button>
+        </nav>
 
-          <nav className="flex items-center gap-1" aria-label="Git Deploy navigation">
-            <button
-              type="button"
-              onClick={() => setView("projects")}
-              className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[2px] text-xs font-semibold border cursor-pointer transition-colors ${
-                view !== "providers"
-                  ? "bg-[var(--accent-sage-soft)] border-[var(--accent-sage-border)] text-[var(--accent-sage-ink)]"
-                  : "bg-transparent border-transparent text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
-              }`}
-            >
-              <FolderKanban size={13} />
-              <span>Projects ({projects.length})</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setView("providers")}
-              className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[2px] text-xs font-semibold border cursor-pointer transition-colors ${
-                view === "providers"
-                  ? "bg-[var(--accent-sage-soft)] border-[var(--accent-sage-border)] text-[var(--accent-sage-ink)]"
-                  : "bg-transparent border-transparent text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
-              }`}
-            >
-              <Github size={13} />
-              <span>Git Providers ({providers.length})</span>
-            </button>
-          </nav>
-        </div>
-
-        <StatusBadge
-          status={daemonOk === true ? "active" : daemonOk === false ? "failed" : "idle"}
-          label={
-            daemonOk === true
-              ? "Daemon Active · :9922"
-              : daemonOk === false
-                ? "Daemon Offline"
-                : "Checking daemon..."
-          }
-        />
-      </header>
+        {daemonOk === false && (
+          <span className="text-xs font-medium text-[var(--accent-rust-ink)]">
+            Daemon Offline (:9922)
+          </span>
+        )}
+      </div>
 
       <main>
         {daemonOk === null ? (
