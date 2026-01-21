@@ -303,19 +303,12 @@ export function App() {
           </div>
         </div>
 
-        {/* Footer Daemon Status */}
-        <div className="pt-2 border-t border-[var(--border-subtle)]">
-          <StatusBadge
-            tone={daemonOk === true ? "sage" : daemonOk === false ? "rust" : "neutral"}
-            label={
-              daemonOk === true
-                ? "Daemon Active · :9923"
-                : daemonOk === false
-                  ? "Daemon Offline"
-                  : "Checking daemon..."
-            }
-          />
-        </div>
+        {/* Footer Daemon Status (only shown when offline) */}
+        {daemonOk === false && (
+          <div className="pt-2 border-t border-[var(--border-subtle)]">
+            <StatusBadge tone="rust" label="Daemon Offline (:9923)" />
+          </div>
+        )}
       </aside>
 
       {/* Main Content Area */}
