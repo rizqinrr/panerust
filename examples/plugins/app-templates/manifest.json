@@ -1,0 +1,14 @@
+{
+  "id": "app-templates",
+  "name": "App Templates",
+  "version": "0.1.0",
+  "description": "1-click Docker Compose app & runtime store (PHP, Node.js, Python, PostgreSQL, MySQL 8.4 LTS, MariaDB 11.8 LTS, Redis, Uptime Kuma, n8n, WordPress) with automatic port-conflict detection.",
+  "author": "PaneRust",
+  "sidebar_label": "App Store",
+  "ui_entry": "ui/index.html",
+  "daemon_bin": "panerust-app-templates",
+  "transport": {
+    "kind": "tcp",
+    "port": 9924
+  }
+}
