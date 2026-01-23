@@ -293,4 +293,81 @@
       }
     });
   }
+
+  // 6. Auto-inject 1-click Copy buttons on all .code-card headers
+  const COPY_ICON =
+    '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+  const CHECK_ICON =
+    '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+
+  document.querySelectorAll(".code-card").forEach((card) => {
+    const head = card.querySelector(".code-card-head");
+    const pre = card.querySelector("pre.code-block");
+    if (!head || !pre || head.querySelector("button")) return;
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "code-copy-btn";
+    btn.setAttribute("aria-label", "Copy code");
+    btn.innerHTML = `${COPY_ICON}<span>Copy</span>`;
+    btn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText((pre.textContent || "").trim());
+        btn.classList.add("is-copied");
+        btn.innerHTML = `${CHECK_ICON}<span>Copied</span>`;
+        window.setTimeout(() => {
+          btn.classList.remove("is-copied");
+          btn.innerHTML = `${COPY_ICON}<span>Copy</span>`;
+        }, 1600);
+      } catch {
+        btn.innerHTML = "<span>Failed</span>";
+      }
+    });
+    head.appendChild(btn);
+  });
+
+  // 7. Docs scenario tabs
+  document.querySelectorAll("[data-docs-tabs]").forEach((group) => {
+    const buttons = Array.from(group.querySelectorAll(".docs-tab-btn"));
+    const panels = Array.from(group.querySelectorAll("[data-docs-panel]"));
+    buttons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.getAttribute("data-docs-tab");
+        buttons.forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle("is-active", active);
+          b.setAttribute("aria-selected", String(active));
+        });
+        panels.forEach((p) => {
+          p.hidden = p.getAttribute("data-docs-panel") !== key;
+        });
+      });
+    });
+  });
+
+  // 8. Docs sticky TOC scroll-spy
+  const tocLinks = Array.from(document.querySelectorAll(".docs-toc a"));
+  if (tocLinks.length > 0 && "IntersectionObserver" in window) {
+    const sections = tocLinks
+      .map((a) => {
+        const id = a.getAttribute("href")?.replace("#", "");
+        return id ? document.getElementById(id) : null;
+      })
+      .filter(Boolean);
+
+    const setActiveToc = (id) => {
+      tocLinks.forEach((a) => {
+        a.classList.toggle("is-active", a.getAttribute("href") === `#${id}`);
+      });
+    };
+
+    const tocObserver = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.find((e) => e.isIntersecting);
+        if (visible?.target?.id) setActiveToc(visible.target.id);
+      },
+      { rootMargin: "-15% 0px -70% 0px", threshold: 0.05 },
+    );
+    sections.forEach((sec) => tocObserver.observe(sec));
+  }
 })();
