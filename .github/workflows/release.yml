@@ -48,9 +48,13 @@ jobs:
         working-directory: daemons/file-share
         run: cargo build --release
 
+      - name: Build optional app-templates plugin daemon
+        working-directory: daemons/app-templates
+        run: cargo build --release
+
       - name: Package binary & SHA256SUMS
         run: |
-          mkdir -p release-artifacts pkg-git-deploy/ui pkg-file-share/ui
+          mkdir -p release-artifacts pkg-git-deploy/ui pkg-file-share/ui pkg-app-templates/ui
           cp backend/target/release/panerust release-artifacts/panerust-linux-x86_64
           cp daemons/git-deploy/target/release/panerust-git-deploy release-artifacts/panerust-git-deploy-linux-x86_64
           cp examples/plugins/git-deploy/manifest.json pkg-git-deploy/
@@ -64,9 +68,15 @@ jobs:
           cp daemons/file-share/target/release/panerust-file-share pkg-file-share/panerust-file-share
           chmod 0755 pkg-file-share/panerust-file-share
           tar -czf release-artifacts/file-share-linux-x86_64.tar.gz -C pkg-file-share .
+          cp daemons/app-templates/target/release/panerust-app-templates release-artifacts/panerust-app-templates-linux-x86_64
+          cp examples/plugins/app-templates/manifest.json pkg-app-templates/
+          cp -r examples/plugins/app-templates/ui/* pkg-app-templates/ui/
+          cp daemons/app-templates/target/release/panerust-app-templates pkg-app-templates/panerust-app-templates
+          chmod 0755 pkg-app-templates/panerust-app-templates
+          tar -czf release-artifacts/app-templates-linux-x86_64.tar.gz -C pkg-app-templates .
           cp deploy/update.sh release-artifacts/update.sh
           cp deploy/uninstall.sh release-artifacts/uninstall.sh
-          (cd release-artifacts && sha256sum panerust-linux-x86_64 > SHA256SUMS && sha256sum git-deploy-linux-x86_64.tar.gz > git-deploy-linux-x86_64.tar.gz.sha256 && sha256sum file-share-linux-x86_64.tar.gz > file-share-linux-x86_64.tar.gz.sha256)
+          (cd release-artifacts && sha256sum panerust-linux-x86_64 > SHA256SUMS && sha256sum git-deploy-linux-x86_64.tar.gz > git-deploy-linux-x86_64.tar.gz.sha256 && sha256sum file-share-linux-x86_64.tar.gz > file-share-linux-x86_64.tar.gz.sha256 && sha256sum app-templates-linux-x86_64.tar.gz > app-templates-linux-x86_64.tar.gz.sha256)
           ls -lh release-artifacts/
 
       - name: Extract release notes from CHANGELOG.md
@@ -106,6 +116,9 @@ jobs:
             release-artifacts/panerust-file-share-linux-x86_64
             release-artifacts/file-share-linux-x86_64.tar.gz
             release-artifacts/file-share-linux-x86_64.tar.gz.sha256
+            release-artifacts/panerust-app-templates-linux-x86_64
+            release-artifacts/app-templates-linux-x86_64.tar.gz
+            release-artifacts/app-templates-linux-x86_64.tar.gz.sha256
             release-artifacts/SHA256SUMS
             release-artifacts/update.sh
             release-artifacts/uninstall.sh
