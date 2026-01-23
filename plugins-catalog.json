@@ -70,6 +70,20 @@
       "sha256": "from-release",
       "manual_install_cmd": "mkdir -p /opt/panerust/plugins/file-share && curl -fsSL https://github.com/rizqinrr/panerust/releases/latest/download/file-share-linux-x86_64.tar.gz | tar -xz -C /opt/panerust/plugins/file-share",
       "manual_uninstall_cmd": "rm -rf /opt/panerust/plugins/file-share"
+    },
+    {
+      "id": "app-templates",
+      "name": "App Templates",
+      "version": "0.1.0",
+      "category": "Apps",
+      "description": "1-click Docker Compose app & runtime store (PHP, Node.js, Python, Nginx, Caddy, PostgreSQL, MySQL 8.4 LTS, MariaDB 11.8 LTS, Redis, phpMyAdmin, Adminer, Uptime Kuma, n8n, WordPress) with automatic port-conflict detection.",
+      "author": "PaneRust",
+      "permissions": ["ui-iframe", "managed-daemon:panerust-app-templates", "local-http-proxy:9924", "docker-compose"],
+      "risk_note": "Runs panerust-app-templates daemon on 127.0.0.1:9924 and deploys Docker Compose stacks under /opt/panerust/plugins/app-templates/stacks/.",
+      "download_url": "https://github.com/rizqinrr/panerust/releases/latest/download/app-templates-linux-x86_64.tar.gz",
+      "sha256": "from-release",
+      "manual_install_cmd": "mkdir -p /opt/panerust/plugins/app-templates && curl -fsSL https://github.com/rizqinrr/panerust/releases/latest/download/app-templates-linux-x86_64.tar.gz | tar -xz -C /opt/panerust/plugins/app-templates",
+      "manual_uninstall_cmd": "rm -rf /opt/panerust/plugins/app-templates"
     }
   ]
 }
