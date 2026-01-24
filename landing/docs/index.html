@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta
       name="description"
-      content="Documentation for PaneRust: 1-line installation, firewall & reverse proxy setup, configuration, safe updates, uninstall, and opt-in plugins."
+      content="Complete PaneRust documentation: zero-to-one VPS setup, firewall & reverse proxy, core modules, opt-in plugins (App Templates, Git Auto-Deploy, File Share), upgrades, and troubleshooting."
     />
-    <title>PaneRust Docs: Installation, Configuration, &amp; Plugins</title>
+    <title>PaneRust Docs: Installation, Reverse Proxy, &amp; Plugins</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -29,9 +29,9 @@
         <nav class="primary-nav" aria-label="Documentation navigation">
           <a href="../" class="nav-link">Home</a>
           <a href="#install" class="nav-link">Install</a>
-          <a href="#firewall" class="nav-link">Firewall &amp; Proxy</a>
-          <a href="#uninstall" class="nav-link">Uninstall</a>
+          <a href="#reverse-proxy" class="nav-link">Reverse Proxy</a>
           <a href="#plugins" class="nav-link">Plugins</a>
+          <a href="#troubleshooting" class="nav-link">Troubleshooting</a>
           <a href="../changelog/" class="nav-link">Changelog</a>
           <a
             href="https://github.com/rizqinrr/panerust"
@@ -53,13 +53,14 @@
         <aside class="docs-sidebar" aria-label="On this page">
           <p class="docs-sidebar-title">On This Page</p>
           <ul class="docs-toc">
-            <li><a href="#install">1. Quick Install</a></li>
-            <li><a href="#first-login">2. Default Login</a></li>
-            <li><a href="#firewall">3. Firewall &amp; Reverse Proxy</a></li>
-            <li><a href="#config">4. Configuration Files</a></li>
-            <li><a href="#update">5. Safe Upgrade</a></li>
-            <li><a href="#uninstall">6. Uninstall</a></li>
-            <li><a href="#plugins">7. Opt-In Plugins</a></li>
+            <li><a href="#install" class="is-active">1. Quick Install (Fresh VPS)</a></li>
+            <li><a href="#first-login">2. First Login &amp; Hardening</a></li>
+            <li><a href="#reverse-proxy">3. Firewall &amp; Reverse Proxy</a></li>
+            <li><a href="#core-features">4. Core Modules</a></li>
+            <li><a href="#plugins">5. Opt-In Plugins</a></li>
+            <li><a href="#config">6. Config &amp; Safe Upgrade</a></li>
+            <li><a href="#uninstall">7. Clean Uninstall</a></li>
+            <li><a href="#troubleshooting">8. Troubleshooting</a></li>
           </ul>
         </aside>
 
@@ -67,130 +68,266 @@
           <header class="docs-hero">
             <h1>PaneRust Documentation</h1>
             <p class="section-subtitle">
-              Everything needed to install, expose safely, configure, update, and uninstall PaneRust
-              on Ubuntu/Debian x86_64 servers. These docs live only on GitHub Pages and are never
-              bundled into the server binary.
+              Everything needed to go from a fresh Ubuntu/Debian x86_64 VPS to a running server panel
+              with Docker, reverse proxy HTTPS, 1-click app templates, Git auto-deploy, and file sharing.
             </p>
           </header>
 
+          <!-- 1. INSTALL -->
           <section id="install" class="docs-section">
-            <h2>1. Quick Install (Zero-Interaction)</h2>
+            <h2>1. Quick Install (Zero-to-One Fresh VPS)</h2>
             <p>
-              Run the 1-line installer as root. It downloads the latest release binary, verifies its
-              <code>SHA256SUMS</code>, sets up a non-root <code>systemd</code> service
-              (<code>MemoryMax=64M</code>), and starts listening on port <code>1111</code>.
+              Run the 1-line installer as root. It downloads the latest release binary, verifies
+              <code>SHA256SUMS</code>, optionally installs Docker Engine if missing, configures a
+              non-root <code>systemd</code> service (<code>MemoryMax=64M</code>), and starts on
+              port <code>1111</code>.
             </p>
-            <div class="code-card">
-              <div class="code-card-head">
-                <span class="mono">bash · default port 1111</span>
-              </div>
-              <pre class="code-block mono">curl -fsSL https://raw.githubusercontent.com/rizqinrr/panerust/main/deploy/install.sh | sudo bash</pre>
+
+            <div class="docs-callout is-tip">
+              <strong>Prerequisites:</strong> Ubuntu 22.04/24.04 or Debian 12+ (<code>x86_64</code>),
+              <code>curl</code>, and <code>sudo</code> access. All code blocks below include a 1-click Copy button.
             </div>
-            <p>
-              Want to bind port <code>80</code> directly without a reverse proxy? Pass
-              <code>PANERUST_PORT=80</code> (the installer grants <code>cap_net_bind_service</code>
-              automatically):
-            </p>
+
+            <div data-docs-tabs>
+              <div class="docs-tabs-bar" role="tablist" aria-label="Install variants">
+                <button type="button" class="docs-tab-btn is-active" role="tab" aria-selected="true" data-docs-tab="inst-default">
+                  Default (Port 1111 + Auto Docker)
+                </button>
+                <button type="button" class="docs-tab-btn" role="tab" aria-selected="false" data-docs-tab="inst-port80">
+                  Port 80 Direct
+                </button>
+                <button type="button" class="docs-tab-btn" role="tab" aria-selected="false" data-docs-tab="inst-nodocker">
+                  Skip Docker Auto-Install
+                </button>
+              </div>
+
+              <div data-docs-panel="inst-default" style="margin-top: 0.75rem;">
+                <div class="code-card">
+                  <div class="code-card-head">
+                    <span class="mono">bash · recommended fresh VPS install</span>
+                  </div>
+                  <pre class="code-block mono">curl -fsSL https://raw.githubusercontent.com/rizqinrr/panerust/main/deploy/install.sh | sudo bash</pre>
+                </div>
+              </div>
+
+              <div data-docs-panel="inst-port80" hidden style="margin-top: 0.75rem;">
+                <div class="code-card">
+                  <div class="code-card-head">
+                    <span class="mono">bash · bind port 80 directly (grants cap_net_bind_service)</span>
+                  </div>
+                  <pre class="code-block mono">curl -fsSL https://raw.githubusercontent.com/rizqinrr/panerust/main/deploy/install.sh | sudo PANERUST_PORT=80 bash</pre>
+                </div>
+              </div>
+
+              <div data-docs-panel="inst-nodocker" hidden style="margin-top: 0.75rem;">
+                <div class="code-card">
+                  <div class="code-card-head">
+                    <span class="mono">bash · panel only without installing Docker</span>
+                  </div>
+                  <pre class="code-block mono">curl -fsSL https://raw.githubusercontent.com/rizqinrr/panerust/main/deploy/install.sh | sudo PANERUST_INSTALL_DOCKER=false bash</pre>
+                </div>
+              </div>
+            </div>
+
             <div class="code-card">
               <div class="code-card-head">
-                <span class="mono">bash · custom port 80</span>
+                <span class="mono">bash · verify service &amp; local health endpoint</span>
               </div>
-              <pre class="code-block mono">curl -fsSL https://raw.githubusercontent.com/rizqinrr/panerust/main/deploy/install.sh | sudo PANERUST_PORT=80 bash</pre>
+              <pre class="code-block mono">sudo systemctl status panerust --no-pager
+curl -s http://127.0.0.1:1111/api/health</pre>
             </div>
           </section>
 
+          <!-- 2. FIRST LOGIN -->
           <section id="first-login" class="docs-section">
-            <h2>2. Default Login &amp; Password Change</h2>
+            <h2>2. First Login &amp; Security Hardening</h2>
             <p>
-              To keep installation non-interactive, PaneRust seeds default credentials on first
-              boot:
+              To keep installation non-interactive, PaneRust starts with default credentials:
             </p>
             <ul>
               <li><strong>Username:</strong> <code>admin</code></li>
               <li><strong>Password:</strong> <code>admin</code></li>
             </ul>
             <p>
-              When signed in with the default password, PaneRust shows an amber warning banner at
-              the top of the UI. Open <strong>Settings &gt; Akun &amp; Kredensial Admin</strong> to
-              set your own username, optional email, and strong password.
+              Right after signing in, follow the Dashboard <strong>Quick Setup Checklist</strong>:
             </p>
+            <ul>
+              <li>Open <strong>Settings &gt; Admin Account &amp; Credentials</strong> and set a strong password.</li>
+              <li>Set <strong>Public URL</strong> (for example <code>http://YOUR_PUBLIC_IP:1111</code> or <code>https://panel.example.com</code>) so Auto-Detect Docker links and File Share URLs resolve cleanly.</li>
+              <li>Enable UFW firewall so only SSH, HTTP/HTTPS, and your panel port are exposed.</li>
+            </ul>
+
+            <div class="code-card">
+              <div class="code-card-head">
+                <span class="mono">bash · recommended UFW firewall setup (Ubuntu/Debian)</span>
+              </div>
+              <pre class="code-block mono">sudo ufw allow OpenSSH
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
+sudo ufw allow 1111/tcp
+sudo ufw --force enable
+sudo ufw status</pre>
+            </div>
           </section>
 
-          <section id="firewall" class="docs-section">
-            <h2>3. Firewall, SSH Tunnel &amp; Reverse Proxy</h2>
+          <!-- 3. FIREWALL & REVERSE PROXY -->
+          <section id="reverse-proxy" class="docs-section">
+            <h2>3. Reverse Proxy, HTTPS Domain &amp; SSH Tunnel</h2>
             <p>
-              If your browser shows <code>ERR_ADDRESS_UNREACHABLE</code> or times out on a cloud
-              VPS, check that you are using the <strong>public IP</strong> (not the private VPC IP)
-              and that port <code>1111</code> is open:
+              For production servers, put PaneRust behind a reverse proxy with automatic TLS so
+              passwords and File Share links travel over HTTPS.
             </p>
-            <div class="code-card">
-              <div class="code-card-head">
-                <span class="mono">bash · verify health &amp; open UFW</span>
-              </div>
-              <pre class="code-block mono"># 1. Verify PaneRust is running on the server
-curl -s http://127.0.0.1:1111/api/health
 
-# 2. If UFW is active on Ubuntu, allow port 1111
-sudo ufw allow 1111/tcp
+            <div data-docs-tabs>
+              <div class="docs-tabs-bar" role="tablist" aria-label="Proxy options">
+                <button type="button" class="docs-tab-btn is-active" role="tab" aria-selected="true" data-docs-tab="proxy-caddy">
+                  Caddy (Auto HTTPS)
+                </button>
+                <button type="button" class="docs-tab-btn" role="tab" aria-selected="false" data-docs-tab="proxy-nginx">
+                  Nginx + WebSocket
+                </button>
+                <button type="button" class="docs-tab-btn" role="tab" aria-selected="false" data-docs-tab="proxy-ssh">
+                  SSH Tunnel (No Open Port)
+                </button>
+              </div>
 
-# Also allow TCP 1111 in your cloud provider Security Group / Firewall panel.</pre>
-            </div>
-            <p>
-              <strong>Test without opening any firewall port:</strong> forward port <code>1111</code>
-              over SSH from your laptop and open <code>http://localhost:1111</code>:
-            </p>
-            <div class="code-card">
-              <div class="code-card-head">
-                <span class="mono">bash · SSH tunnel from laptop</span>
-              </div>
-              <pre class="code-block mono">ssh -L 1111:127.0.0.1:1111 user@YOUR_SERVER_IP</pre>
-            </div>
-            <p>
-              <strong>Optional HTTPS with Caddy:</strong> if you already run Caddy (host or Docker),
-              proxy a subdomain directly to port <code>1111</code>:
-            </p>
-            <div class="code-card">
-              <div class="code-card-head">
-                <span class="mono">Caddyfile</span>
-              </div>
-              <pre class="code-block mono">panel.example.com {
+              <div data-docs-panel="proxy-caddy" style="margin-top: 0.75rem;">
+                <div class="code-card">
+                  <div class="code-card-head">
+                    <span class="mono">/etc/caddy/Caddyfile · automatic Let's Encrypt SSL</span>
+                  </div>
+                  <pre class="code-block mono">panel.example.com {
     reverse_proxy 127.0.0.1:1111
 }</pre>
+                </div>
+              </div>
+
+              <div data-docs-panel="proxy-nginx" hidden style="margin-top: 0.75rem;">
+                <div class="code-card">
+                  <div class="code-card-head">
+                    <span class="mono">/etc/nginx/sites-available/panerust.conf</span>
+                  </div>
+                  <pre class="code-block mono">server {
+    listen 80;
+    server_name panel.example.com;
+
+    client_max_body_size 0;
+
+    location / {
+        proxy_pass http://127.0.0.1:1111;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+    }
+}</pre>
+                </div>
+              </div>
+
+              <div data-docs-panel="proxy-ssh" hidden style="margin-top: 0.75rem;">
+                <div class="code-card">
+                  <div class="code-card-head">
+                    <span class="mono">bash · run on your laptop, then open http://localhost:1111</span>
+                  </div>
+                  <pre class="code-block mono">ssh -L 1111:127.0.0.1:1111 user@YOUR_SERVER_IP</pre>
+                </div>
+              </div>
             </div>
           </section>
 
-          <section id="config" class="docs-section">
-            <h2>4. Configuration Files</h2>
-            <p>All runtime state lives outside the binary inside <code>/opt/panerust/</code>:</p>
+          <!-- 4. CORE MODULES -->
+          <section id="core-features" class="docs-section">
+            <h2>4. Core Modules</h2>
             <ul>
-              <li><code>.env</code> (<code>0600</code>): port, <code>SESSION_SECRET</code>, <code>PANERUST_DATA_DIR</code>, <code>PANERUST_PLUGINS_DIR</code>.</li>
-              <li><code>settings.json</code> (<code>0600</code>): updated from the Settings UI (admin username/email/password hash, timezone, disabled plugins).</li>
-              <li><code>apps.json</code>: dashboard shortcut cards and <code>protected_containers</code> (editable from Settings UI with Docker auto-detect).</li>
+              <li><strong>Dashboard &amp; Telemetry:</strong> Host specs, live CPU/RAM/Disk/Swap/Load/Network counters, deduplicated physical partitions, listening TCP/UDP ports, and an All Containers live table with sparklines.</li>
+              <li><strong>Docker Manager &amp; Disk Cleanup:</strong> Inspect running/stopped containers, start/stop/restart with <code>protected_containers</code> confirmation, stream capped SSE logs, and safely prune Build Cache, Dangling/Unused Images, and Stopped Containers (volumes are always preserved).</li>
+              <li><strong>Backup File Manager:</strong> Sandboxed directory browser with streaming uploads (<code>500 MiB</code> free-space safety floor) and HTTP <code>Range</code> downloads.</li>
+              <li><strong>Settings &amp; App Cards:</strong> Manage admin credentials, timezone clock, <code>Public URL</code>, Auto-Detect Docker cards, and 1-click binary updates.</li>
             </ul>
           </section>
 
-          <section id="update" class="docs-section">
-            <h2>5. Safe Upgrade</h2>
+          <!-- 5. PLUGINS -->
+          <section id="plugins" class="docs-section">
+            <h2>5. Opt-In Plugins</h2>
             <p>
-              Upgrades replace only the binary after verifying <code>SHA256SUMS</code> and roll back
-              automatically if <code>systemd</code> fails to start. Your <code>.env</code>,
-              <code>settings.json</code>, <code>apps.json</code>, and backup files are never touched.
+              PaneRust Core ships with zero active plugins (<code>0 MB</code> overhead). Install
+              official plugins directly from the <strong>Plugins</strong> page in 1 click, or review
+              each plugin below:
+            </p>
+
+            <h3>App Templates (<code>app-templates</code> · Port 9924)</h3>
+            <p>
+              1-click Docker Compose catalog for runtimes (PHP 8.4, Node.js 26 LTS, Python 3.14,
+              Nginx, Caddy), databases (PostgreSQL 18, MySQL 8.4 LTS, MariaDB 11.8 LTS, Redis 8),
+              admin tools (phpMyAdmin, Adminer), and self-hosted apps (Uptime Kuma 2, n8n, WordPress).
+              Automatically detects listening host/Docker ports to avoid port conflicts and generates
+              secure random database passwords.
+            </p>
+
+            <h3>Git Auto-Deploy (<code>git-deploy</code> · Port 9922)</h3>
+            <p>
+              Dokploy-style Projects and Compose Services with GitHub App OAuth or Fine-Grained PAT,
+              <code>.env</code> editor, live deployment logs, and a Hybrid Self-Hosted Runner webhook
+              for private VPS deployments without exposing webhooks publicly.
+            </p>
+
+            <h3>File Share (<code>file-share</code> · Port 9923)</h3>
+            <p>
+              Multi-root file browser with short public links (<code>/s/{token}</code>) supporting
+              <strong>Download</strong>, <strong>Blind Drop</strong> (upload-only), and
+              <strong>Collab</strong> modes, optional Argon2 password protection, expiry timers,
+              and visitor activity logs (IP, device/OS, browser).
             </p>
             <div class="code-card">
               <div class="code-card-head">
-                <span class="mono">bash · safe upgrade</span>
+                <span class="mono">bash · upload or download via File Share public link API</span>
+              </div>
+              <pre class="code-block mono"># Upload a file to a Drop or Collab share link:
+curl -X POST "https://panel.example.com/api/plugins/file-share/public/shares/TOKEN/upload" \
+  -F "file=@./myfile.pdf"
+
+# Download a shared file keeping its original filename:
+curl -LOJ "https://panel.example.com/api/plugins/file-share/public/shares/TOKEN/download"</pre>
+            </div>
+
+            <h3>Web Terminal (<code>web-terminal</code> · Port 7681)</h3>
+            <p>
+              Proxies a local <code>ttyd</code> instance on <code>127.0.0.1:7681</code> behind
+              PaneRust session authentication.
+            </p>
+          </section>
+
+          <!-- 6. CONFIG & UPGRADE -->
+          <section id="config" class="docs-section">
+            <h2>6. Configuration Files &amp; Safe Upgrade</h2>
+            <p>All runtime state lives outside the binary in <code>/opt/panerust/</code>:</p>
+            <ul>
+              <li><code>.env</code> (<code>0600</code>): listen port, <code>SESSION_SECRET</code>, <code>PANERUST_DATA_DIR</code>, <code>PANERUST_PLUGINS_DIR</code>.</li>
+              <li><code>settings.json</code> (<code>0600</code>): admin username/email/password hash, timezone, <code>public_url</code>, disabled plugins.</li>
+              <li><code>apps.json</code>: dashboard shortcut cards and <code>protected_containers</code>.</li>
+            </ul>
+
+            <p>
+              Upgrades verify <code>SHA256SUMS</code>, preserve all config and plugins, and roll back
+              automatically if the service fails to boot:
+            </p>
+            <div class="code-card">
+              <div class="code-card-head">
+                <span class="mono">bash · safe binary upgrade</span>
               </div>
               <pre class="code-block mono">sudo /opt/panerust/update.sh</pre>
             </div>
           </section>
 
+          <!-- 7. UNINSTALL -->
           <section id="uninstall" class="docs-section">
-            <h2>6. Clean Uninstall</h2>
+            <h2>7. Clean Uninstall</h2>
             <p>
-              Run the local uninstaller or fetch it directly. It prompts for confirmation twice:
-              first to remove the service, sudoers, udev rule, and <code>/opt/panerust</code>;
-              second to ask whether to keep or delete your backup storage directory
-              (<code>HAPUS DATA</code>).
+              The interactive uninstaller removes the systemd unit, sudoers entry, udev rules, and
+              <code>/opt/panerust</code>, and asks separately before removing backup data:
             </p>
             <div class="code-card">
               <div class="code-card-head">
@@ -198,25 +335,41 @@ sudo ufw allow 1111/tcp
               </div>
               <pre class="code-block mono">sudo /opt/panerust/uninstall.sh
 
-# Or via curl if /opt/panerust/uninstall.sh is not present:
+# Or fetch directly if the local script is missing:
 curl -fsSL https://raw.githubusercontent.com/rizqinrr/panerust/main/deploy/uninstall.sh | sudo bash</pre>
             </div>
           </section>
 
-          <section id="plugins" class="docs-section">
-            <h2>7. Opt-In Plugins</h2>
-            <p>
-              PaneRust Core ships with zero active plugins (<code>0 MB</code> overhead). Optional
-              packages live in <code>/opt/panerust/plugins/&lt;id&gt;/</code> with a
-              <code>manifest.json</code> and talk to Core over a Unix socket or
-              <code>127.0.0.1</code> HTTP/1.1 proxy behind Core authentication. See
-              <a
-                href="https://github.com/rizqinrr/panerust/blob/main/PLUGINS.md"
-                target="_blank"
-                rel="noreferrer"
-              >PLUGINS.md</a>
-              for the full contract.
-            </p>
+          <!-- 8. TROUBLESHOOTING -->
+          <section id="troubleshooting" class="docs-section">
+            <h2>8. Troubleshooting</h2>
+
+            <div class="docs-callout is-warn">
+              <strong>Docker permission denied after install:</strong> If you installed Docker
+              manually after PaneRust, add the service user to the <code>docker</code> group and
+              restart PaneRust.
+            </div>
+
+            <div class="code-card">
+              <div class="code-card-head">
+                <span class="mono">bash · inspect service logs &amp; fix Docker permissions</span>
+              </div>
+              <pre class="code-block mono"># 1. View last 100 lines of PaneRust logs
+sudo journalctl -u panerust -n 100 --no-pager
+
+# 2. Grant Docker socket access to the panel user (replace ubuntu if different)
+sudo usermod -aG docker ubuntu
+sudo systemctl restart panerust</pre>
+            </div>
+
+            <div class="code-card">
+              <div class="code-card-head">
+                <span class="mono">bash · generate a new admin password hash via CLI</span>
+              </div>
+              <pre class="code-block mono">/opt/panerust/panerust hash-password
+# Paste the resulting Argon2 hash into /opt/panerust/settings.json ("password_hash"), then:
+sudo systemctl restart panerust</pre>
+            </div>
           </section>
         </article>
       </div>
@@ -230,9 +383,12 @@ curl -fsSL https://raw.githubusercontent.com/rizqinrr/panerust/main/deploy/unins
         </div>
         <div class="footer-links">
           <a href="../">Home</a>
+          <a href="../changelog/">Changelog</a>
           <a href="https://github.com/rizqinrr/panerust" target="_blank" rel="noreferrer">GitHub</a>
         </div>
       </div>
     </footer>
+
+    <script src="../main.js" defer></script>
   </body>
 </html>
