@@ -1,8 +1,8 @@
 {
   "id": "app-templates",
-  "name": "App Templates",
+  "name": "App Store",
   "version": "0.1.0",
-  "description": "1-click Docker Compose app & runtime store (PHP, Node.js, Python, PostgreSQL, MySQL 8.4 LTS, MariaDB 11.8 LTS, Redis, Uptime Kuma, n8n, WordPress) with automatic port-conflict detection.",
+  "description": "1-click App Store to deploy individual Docker runtimes (PHP, Node.js, Python, Nginx, Caddy), databases, and self-hosted apps from official images.",
   "author": "PaneRust",
   "sidebar_label": "App Store",
   "ui_entry": "ui/index.html",
