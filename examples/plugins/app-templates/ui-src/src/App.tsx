@@ -33,6 +33,35 @@ function randomSecret(len = 20): string {
   return Array.from(arr, (b) => chars[b % chars.length]).join("");
 }
 
+function TemplateLogo({ id }: { id: string }) {
+  const badges: Record<string, { bg: string; fg: string; label: string }> = {
+    php: { bg: "#777BB4", fg: "#FFFFFF", label: "PHP" },
+    nodejs: { bg: "#339933", fg: "#FFFFFF", label: "JS" },
+    python: { bg: "#3776AB", fg: "#FFD43B", label: "PY" },
+    nginx: { bg: "#009639", fg: "#FFFFFF", label: "NX" },
+    caddy: { bg: "#1F88E5", fg: "#FFFFFF", label: "CD" },
+    postgres: { bg: "#336791", fg: "#FFFFFF", label: "PG" },
+    mysql: { bg: "#4479A1", fg: "#FFFFFF", label: "MY" },
+    mariadb: { bg: "#003545", fg: "#FFFFFF", label: "MD" },
+    redis: { bg: "#DC382D", fg: "#FFFFFF", label: "RD" },
+    phpmyadmin: { bg: "#6C78AF", fg: "#F89C0E", label: "PM" },
+    adminer: { bg: "#34567C", fg: "#FFFFFF", label: "AD" },
+    "uptime-kuma": { bg: "#5CDD8B", fg: "#111827", label: "UK" },
+    n8n: { bg: "#EA4B71", fg: "#FFFFFF", label: "n8n" },
+    wordpress: { bg: "#21759B", fg: "#FFFFFF", label: "WP" },
+  };
+  const item = badges[id] ?? { bg: "#3D6348", fg: "#FFFFFF", label: "APP" };
+  return (
+    <span
+      aria-hidden="true"
+      style={{ backgroundColor: item.bg, color: item.fg }}
+      className="inline-flex items-center justify-center w-8 h-8 rounded-[4px] font-mono-num text-[11px] font-bold shrink-0"
+    >
+      {item.label}
+    </span>
+  );
+}
+
 function CopyIconBtn({ value, label }: { value: string; label: string }) {
   const [copied, setCopied] = useState(false);
   return (
@@ -383,13 +412,16 @@ export function App() {
               >
                 <div className="space-y-1.5">
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="text-sm font-semibold text-[var(--ink-primary)] m-0">
-                        {tpl.name}
-                      </h3>
-                      <p className="text-[11px] font-mono-num text-[var(--ink-secondary)] m-0 mt-0.5">
-                        {tpl.image}:{tpl.default_tag}
-                      </p>
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <TemplateLogo id={tpl.id} />
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-semibold text-[var(--ink-primary)] m-0 truncate">
+                          {tpl.name}
+                        </h3>
+                        <p className="text-[11px] font-mono-num text-[var(--ink-secondary)] m-0 mt-0.5 truncate">
+                          {tpl.image}:{tpl.default_tag}
+                        </p>
+                      </div>
                     </div>
                     <span className="px-1.5 py-0.5 rounded-[2px] bg-[var(--bg-subtle)] border border-[var(--border-subtle)] text-[10.5px] font-medium text-[var(--ink-secondary)] shrink-0">
                       {tpl.category}
