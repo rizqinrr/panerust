@@ -1214,6 +1214,38 @@ button:disabled {
   font-weight: 600;
 }
 
+.nav-link.is-active {
+  color: var(--sage-ink);
+  font-weight: 600;
+}
+
+.tech-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.tech-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.6rem;
+  border-radius: 2px;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface);
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--ink-secondary);
+}
+
+.tech-pill svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
 .code-copy-btn {
   display: inline-flex;
   align-items: center;
