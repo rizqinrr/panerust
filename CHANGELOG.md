@@ -2,6 +2,20 @@
 
 All notable changes to PaneRust are documented in this file.
 
+## [0.1.8] - 2026-12-30
+
+### Added
+- **App Store Plugin (`app-templates`)**: 1-click Docker Compose store with 14 official LTS/stable runtimes (PHP, Node.js, Python, Nginx, Caddy), databases (PostgreSQL, MySQL 8.4 LTS, MariaDB 11.8 LTS, Redis), admin tools (phpMyAdmin, Adminer), and self-hosted apps (Uptime Kuma 2, n8n, WordPress) featuring automatic host/Docker port-conflict detection, auto-generated secrets, and Compose YAML preview.
+- **File Share Plugin (`file-share`)**: Multi-root file browser with opt-in short public share links (`/s/{token}`), Download/Drop/Collab modes, Argon2 password protection, public delete option, visitor activity logs (IP, device/OS, browser), and cURL snippets.
+- **Docker Disk Cleanup & Storage Breakdown**: Inspect Images, Build Cache, and Volumes usage and safely prune unused Docker artifacts while protecting `protected_containers` and preserving all volumes.
+- **Zero-to-One Fresh VPS Installer (`deploy/install.sh`)**: Automatically installs Docker Engine via `get.docker.com` if missing (`PANERUST_INSTALL_DOCKER=false` to skip) and configures `docker` group access.
+- **Quick Setup Checklist & Upgraded Guide**: Dismissible Dashboard checklist and live setup progress with copy-ready SSH commands in `/guide`.
+- **Optional `public_url` Setting**: Configure public IP or domain in Settings for accurate Auto-Detect Docker URLs.
+
+### Changed
+- **Full English Core & Plugin UI + Shimmer Skeletons**: Standardized English (`en-US`) copy across Core, `git-deploy`, `file-share`, and `app-templates`, added shimmer skeleton loaders, and fixed plugin iframe sizing.
+- **Unified Plugin Header & GitHub Pages Navigation**: Consolidated plugin version/status controls into `TopBar`, unified the GitHub Pages navbar across Home/Docs/Changelog, and added 1-click Copy buttons + scenario tabs to Docs.
+
 ## [0.1.7] - 2026-12-28
 
 ### Added
