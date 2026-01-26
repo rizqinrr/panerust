@@ -40,12 +40,26 @@ fn argon2_instance() -> Argon2<'static> {
     Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
 }
 
+/// Ask glibc to return freed Argon2 scratchpad pages to the OS immediately.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+fn trim_allocator_memory() {
+    // SAFETY: malloc_trim(0) only releases unused heap pages back to the kernel.
+    unsafe {
+        libc::malloc_trim(0);
+    }
+}
+
+#[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+fn trim_allocator_memory() {}
+
 /// Hash a plaintext password into a PHC Argon2id string.
 pub fn hash_password(plain: &str) -> Result<String, String> {
-    argon2_instance()
+    let res = argon2_instance()
         .hash_password(plain.as_bytes())
         .map(|h| h.to_string())
-        .map_err(|e| format!("Failed to hash password: {e}"))
+        .map_err(|e| format!("Failed to hash password: {e}"));
+    trim_allocator_memory();
+    res
 }
 
 /// Verify a plaintext password against a stored PHC Argon2id hash.
@@ -53,9 +67,11 @@ pub fn verify_password(plain: &str, phc_hash: &str) -> bool {
     let Ok(parsed) = PasswordHash::new(phc_hash) else {
         return false;
     };
-    Argon2::default()
+    let ok = Argon2::default()
         .verify_password(plain.as_bytes(), &parsed)
-        .is_ok()
+        .is_ok();
+    trim_allocator_memory();
+    ok
 }
 
 /// Build the HttpOnly, SameSite=Lax session cookie (HTTP LAN compatible).
