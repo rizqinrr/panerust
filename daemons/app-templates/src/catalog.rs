@@ -402,7 +402,89 @@ static TEMPLATES: &[AppTemplate] = &[
             },
         ],
     },
+    AppTemplate {
+        id: "nextcloud",
+        name: "Nextcloud + MariaDB",
+        category: "Apps",
+        summary: "Self-hosted cloud drive, file sync, and collaboration suite with MariaDB 11.8 LTS and Redis.",
+        image: "nextcloud",
+        default_tag: "stable-apache",
+        tag_options: &["stable-apache", "34-apache", "latest"],
+        default_port: 8087,
+        container_port: 80,
+        has_workspace: false,
+        workspace_mount_hint: "",
+        connection_hint: "http://<HOST>:<PORT>",
+        env_fields: &[
+            EnvFieldSpec {
+                key: "NEXTCLOUD_DB_NAME",
+                label: "Database Name",
+                default_value: "nextcloud",
+                secret: false,
+                required: true,
+                help: "Nextcloud database name.",
+            },
+            EnvFieldSpec {
+                key: "NEXTCLOUD_DB_USER",
+                label: "Database User",
+                default_value: "ncuser",
+                secret: false,
+                required: true,
+                help: "Database username.",
+            },
+            EnvFieldSpec {
+                key: "NEXTCLOUD_DB_PASSWORD",
+                label: "Database Password",
+                default_value: "",
+                secret: true,
+                required: true,
+                help: "Auto-generated database password.",
+            },
+        ],
+    },
+    AppTemplate {
+        id: "immich",
+        name: "Immich Photos",
+        category: "Apps",
+        summary: "Self-hosted photo and video backup with AI search (recommended 2+ GB RAM).",
+        image: "ghcr.io/immich-app/immich-server",
+        default_tag: "release",
+        tag_options: &["release", "v2"],
+        default_port: 2283,
+        container_port: 2283,
+        has_workspace: false,
+        workspace_mount_hint: "",
+        connection_hint: "http://<HOST>:<PORT>",
+        env_fields: &[
+            EnvFieldSpec {
+                key: "DB_DATABASE_NAME",
+                label: "Database Name",
+                default_value: "immich",
+                secret: false,
+                required: true,
+                help: "Immich PostgreSQL database name.",
+            },
+            EnvFieldSpec {
+                key: "DB_USERNAME",
+                label: "Database User",
+                default_value: "postgres",
+                secret: false,
+                required: true,
+                help: "PostgreSQL username.",
+            },
+            EnvFieldSpec {
+                key: "DB_PASSWORD",
+                label: "Database Password",
+                default_value: "",
+                secret: true,
+                required: true,
+                help: "Auto-generated PostgreSQL password.",
+            },
+        ],
+    },
 ];
+
+const LOGGING_BLOCK: &str = "    logging:\n      driver: json-file\n      options:\n        max-size: \"10m\"\n        max-file: \"3\"\n";
 
 pub fn render_compose_yaml(
     tpl: &AppTemplate,
@@ -414,7 +496,7 @@ pub fn render_compose_yaml(
     let image = format!("{}:{}", tpl.image, tag);
     let container_name = format!("panerust-app-{}", slug);
 
-    match tpl.id {
+    let yaml = match tpl.id {
         "php" => format!(
             "services:\n  app:\n    image: {image}\n    container_name: {container_name}\n    restart: unless-stopped\n    ports:\n      - \"{host_port}:80\"\n    volumes:\n      - ./workspace:/var/www/html\n"
         ),
@@ -471,8 +553,18 @@ pub fn render_compose_yaml(
         "wordpress" => format!(
             "services:\n  db:\n    image: mariadb:11.8\n    container_name: {container_name}-db\n    restart: unless-stopped\n    environment:\n      MARIADB_DATABASE: ${{WORDPRESS_DB_NAME}}\n      MARIADB_USER: ${{WORDPRESS_DB_USER}}\n      MARIADB_PASSWORD: ${{WORDPRESS_DB_PASSWORD}}\n      MARIADB_RANDOM_ROOT_PASSWORD: \"1\"\n    volumes:\n      - wp_db:/var/lib/mysql\n  wordpress:\n    image: {image}\n    container_name: {container_name}\n    restart: unless-stopped\n    depends_on:\n      - db\n    environment:\n      WORDPRESS_DB_HOST: db:3306\n      WORDPRESS_DB_NAME: ${{WORDPRESS_DB_NAME}}\n      WORDPRESS_DB_USER: ${{WORDPRESS_DB_USER}}\n      WORDPRESS_DB_PASSWORD: ${{WORDPRESS_DB_PASSWORD}}\n    ports:\n      - \"{host_port}:80\"\n    volumes:\n      - wp_html:/var/www/html\nvolumes:\n  wp_db:\n  wp_html:\n"
         ),
+        "nextcloud" => format!(
+            "services:\n  db:\n    image: mariadb:11.8\n    container_name: {container_name}-db\n    restart: unless-stopped\n    command: --transaction-isolation=READ-COMMITTED --binlog-format=ROW\n    environment:\n      MARIADB_DATABASE: ${{NEXTCLOUD_DB_NAME}}\n      MARIADB_USER: ${{NEXTCLOUD_DB_USER}}\n      MARIADB_PASSWORD: ${{NEXTCLOUD_DB_PASSWORD}}\n      MARIADB_RANDOM_ROOT_PASSWORD: \"1\"\n    volumes:\n      - nc_db:/var/lib/mysql\n  redis:\n    image: redis:8-alpine\n    container_name: {container_name}-redis\n    restart: unless-stopped\n  nextcloud:\n    image: {image}\n    container_name: {container_name}\n    restart: unless-stopped\n    depends_on:\n      - db\n      - redis\n    environment:\n      MYSQL_HOST: db\n      MYSQL_DATABASE: ${{NEXTCLOUD_DB_NAME}}\n      MYSQL_USER: ${{NEXTCLOUD_DB_USER}}\n      MYSQL_PASSWORD: ${{NEXTCLOUD_DB_PASSWORD}}\n      REDIS_HOST: redis\n    ports:\n      - \"{host_port}:80\"\n    volumes:\n      - nc_html:/var/www/html\nvolumes:\n  nc_db:\n  nc_html:\n"
+        ),
+        "immich" => format!(
+            "services:\n  redis:\n    image: redis:8-alpine\n    container_name: {container_name}-redis\n    restart: unless-stopped\n  database:\n    image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0\n    container_name: {container_name}-db\n    restart: unless-stopped\n    environment:\n      POSTGRES_PASSWORD: ${{DB_PASSWORD}}\n      POSTGRES_USER: ${{DB_USERNAME}}\n      POSTGRES_DB: ${{DB_DATABASE_NAME}}\n      POSTGRES_INITDB_ARGS: \"--data-checksums\"\n    volumes:\n      - immich_db:/var/lib/postgresql/data\n  immich-machine-learning:\n    image: ghcr.io/immich-app/immich-machine-learning:{tag}\n    container_name: {container_name}-ml\n    restart: unless-stopped\n    volumes:\n      - immich_model_cache:/cache\n  immich-server:\n    image: {image}\n    container_name: {container_name}\n    restart: unless-stopped\n    depends_on:\n      - redis\n      - database\n    environment:\n      DB_HOSTNAME: database\n      DB_USERNAME: ${{DB_USERNAME}}\n      DB_PASSWORD: ${{DB_PASSWORD}}\n      DB_DATABASE_NAME: ${{DB_DATABASE_NAME}}\n      REDIS_HOSTNAME: redis\n    ports:\n      - \"{host_port}:2283\"\n    volumes:\n      - immich_upload:/data\nvolumes:\n  immich_db:\n  immich_upload:\n  immich_model_cache:\n"
+        ),
         _ => String::new(),
-    }
+    };
+    yaml.replace(
+        "    restart: unless-stopped\n",
+        &format!("    restart: unless-stopped\n{LOGGING_BLOCK}"),
+    )
 }
 
 pub fn starter_file_for(template_id: &str, name: &str) -> Option<(&'static str, String)> {
