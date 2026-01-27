@@ -47,3 +47,12 @@ export interface InstalledInstance {
   status: string;
   stack_dir: string;
 }
+
+export interface DeployJob {
+  id: string;
+  slug: string;
+  status: "running" | "succeeded" | "failed";
+  lines: string[];
+  error: string | null;
+  instance: InstalledInstance | null;
+}
