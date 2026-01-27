@@ -13,15 +13,31 @@ use std::{
     collections::HashMap,
     net::SocketAddr,
     path::{Path as FsPath, PathBuf},
+    process::Stdio,
     sync::Arc,
     time::{SystemTime, UNIX_EPOCH},
 };
-use tokio::{process::Command, sync::Mutex};
+use tokio::{
+    io::{AsyncBufReadExt, BufReader},
+    process::Command,
+    sync::Mutex,
+};
 
 #[derive(Clone)]
 struct AppState {
     data_dir: PathBuf,
     op_lock: Arc<Mutex<()>>,
+    jobs: Arc<Mutex<HashMap<String, DeployJob>>>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct DeployJob {
+    id: String,
+    slug: String,
+    status: String,
+    lines: Vec<String>,
+    error: Option<String>,
+    instance: Option<InstanceView>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -40,7 +56,7 @@ struct InstanceMeta {
     created_at: u64,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 struct InstanceView {
     #[serde(flatten)]
     meta: InstanceMeta,
@@ -95,6 +111,7 @@ struct DeleteQuery {
 struct LogsQuery {
     #[serde(default = "default_tail")]
     tail: u16,
+    since: Option<String>,
 }
 
 fn default_tail() -> u16 {
@@ -378,10 +395,10 @@ async fn list_instances(
     Ok(Json(items))
 }
 
-async fn create_instance(
-    State(state): State<AppState>,
-    Json(req): Json<CreateInstanceRequest>,
-) -> Result<(StatusCode, Json<InstanceView>), (StatusCode, Json<serde_json::Value>)> {
+async fn prepare_instance_stack(
+    state: &AppState,
+    req: CreateInstanceRequest,
+) -> Result<(String, PathBuf, InstanceMeta), (StatusCode, Json<serde_json::Value>)> {
     let Some(tpl) = catalog::find_template(&req.template_id) else {
         return Err(api_err(StatusCode::NOT_FOUND, "Unknown template_id"));
     };
@@ -392,7 +409,6 @@ async fn create_instance(
         ));
     };
 
-    let _guard = state.op_lock.lock().await;
     let stack_dir = stacks_root(&state.data_dir).join(&slug);
     if stack_dir.exists() {
         return Err(api_err(
@@ -474,6 +490,16 @@ async fn create_instance(
         return Err(api_err(StatusCode::INTERNAL_SERVER_ERROR, e));
     }
 
+    Ok((slug, stack_dir, meta))
+}
+
+async fn create_instance(
+    State(state): State<AppState>,
+    Json(req): Json<CreateInstanceRequest>,
+) -> Result<(StatusCode, Json<InstanceView>), (StatusCode, Json<serde_json::Value>)> {
+    let _guard = state.op_lock.lock().await;
+    let (slug, stack_dir, meta) = prepare_instance_stack(&state, req).await?;
+
     if let Err(err) = run_compose(&stack_dir, &slug, &["up", "-d", "--remove-orphans"]).await {
         let _ = run_compose(&stack_dir, &slug, &["down"]).await;
         let _ = tokio::fs::remove_dir_all(&stack_dir).await;
@@ -489,6 +515,186 @@ async fn create_instance(
             stack_dir: stack_dir.display().to_string(),
         }),
     ))
+}
+
+async fn push_job_line(jobs: &Arc<Mutex<HashMap<String, DeployJob>>>, job_id: &str, line: String) {
+    let mut map = jobs.lock().await;
+    if let Some(job) = map.get_mut(job_id) {
+        if job.lines.len() >= 600 {
+            job.lines.remove(0);
+        }
+        job.lines.push(line);
+    }
+}
+
+async fn stream_compose_into_job(
+    stack_dir: &FsPath,
+    slug: &str,
+    args: &[&str],
+    jobs: &Arc<Mutex<HashMap<String, DeployJob>>>,
+    job_id: &str,
+) -> Result<(), String> {
+    let project = format!("panerust-app-{slug}");
+    let mut child = Command::new("docker")
+        .arg("compose")
+        .arg("--progress")
+        .arg("plain")
+        .arg("-p")
+        .arg(&project)
+        .args(args)
+        .current_dir(stack_dir)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("Failed to invoke docker compose: {e}"))?;
+
+    let stdout = child.stdout.take();
+    let stderr = child.stderr.take();
+
+    let jobs_out = jobs.clone();
+    let id_out = job_id.to_string();
+    let t_out = tokio::spawn(async move {
+        if let Some(out) = stdout {
+            let mut lines = BufReader::new(out).lines();
+            while let Ok(Some(line)) = lines.next_line().await {
+                if !line.trim().is_empty() {
+                    push_job_line(&jobs_out, &id_out, line).await;
+                }
+            }
+        }
+    });
+
+    let jobs_err = jobs.clone();
+    let id_err = job_id.to_string();
+    let t_err = tokio::spawn(async move {
+        if let Some(err) = stderr {
+            let mut lines = BufReader::new(err).lines();
+            while let Ok(Some(line)) = lines.next_line().await {
+                if !line.trim().is_empty() {
+                    push_job_line(&jobs_err, &id_err, line).await;
+                }
+            }
+        }
+    });
+
+    let status = child
+        .wait()
+        .await
+        .map_err(|e| format!("Failed waiting for docker compose: {e}"))?;
+    let _ = t_out.await;
+    let _ = t_err.await;
+
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!("docker compose exited with {status}"))
+    }
+}
+
+async fn deploy_instance(
+    State(state): State<AppState>,
+    Json(req): Json<CreateInstanceRequest>,
+) -> Result<(StatusCode, Json<serde_json::Value>), (StatusCode, Json<serde_json::Value>)> {
+    let (slug, stack_dir, meta) = {
+        let _guard = state.op_lock.lock().await;
+        prepare_instance_stack(&state, req).await?
+    };
+
+    let job_id = format!("{}-{}", slug, now_unix());
+    {
+        let mut map = state.jobs.lock().await;
+        // Keep recent jobs bounded so memory stays small.
+        if map.len() > 24 {
+            let finished: Vec<String> = map
+                .iter()
+                .filter(|(_, j)| j.status != "running")
+                .map(|(k, _)| k.clone())
+                .collect();
+            for k in finished {
+                map.remove(&k);
+            }
+        }
+        map.insert(
+            job_id.clone(),
+            DeployJob {
+                id: job_id.clone(),
+                slug: slug.clone(),
+                status: "running".to_string(),
+                lines: vec![format!("$ docker compose -p panerust-app-{slug} pull && up -d")],
+                error: None,
+                instance: None,
+            },
+        );
+    }
+
+    let state_bg = state.clone();
+    let job_id_bg = job_id.clone();
+    let slug_bg = slug.clone();
+    tokio::spawn(async move {
+        let _guard = state_bg.op_lock.lock().await;
+        let pull_res =
+            stream_compose_into_job(&stack_dir, &slug_bg, &["pull"], &state_bg.jobs, &job_id_bg)
+                .await;
+        if let Err(err) = pull_res {
+            push_job_line(&state_bg.jobs, &job_id_bg, format!("ERROR: {err}")).await;
+            let _ = run_compose(&stack_dir, &slug_bg, &["down"]).await;
+            let _ = tokio::fs::remove_dir_all(&stack_dir).await;
+            let mut map = state_bg.jobs.lock().await;
+            if let Some(job) = map.get_mut(&job_id_bg) {
+                job.status = "failed".to_string();
+                job.error = Some(err);
+            }
+            return;
+        }
+
+        let up_res = stream_compose_into_job(
+            &stack_dir,
+            &slug_bg,
+            &["up", "-d", "--remove-orphans"],
+            &state_bg.jobs,
+            &job_id_bg,
+        )
+        .await;
+        if let Err(err) = up_res {
+            push_job_line(&state_bg.jobs, &job_id_bg, format!("ERROR: {err}")).await;
+            let _ = run_compose(&stack_dir, &slug_bg, &["down"]).await;
+            let _ = tokio::fs::remove_dir_all(&stack_dir).await;
+            let mut map = state_bg.jobs.lock().await;
+            if let Some(job) = map.get_mut(&job_id_bg) {
+                job.status = "failed".to_string();
+                job.error = Some(err);
+            }
+            return;
+        }
+
+        let status = detect_stack_status(&slug_bg).await;
+        push_job_line(&state_bg.jobs, &job_id_bg, format!("Done (status: {status}).")).await;
+        let mut map = state_bg.jobs.lock().await;
+        if let Some(job) = map.get_mut(&job_id_bg) {
+            job.status = "succeeded".to_string();
+            job.instance = Some(InstanceView {
+                meta,
+                status,
+                stack_dir: stack_dir.display().to_string(),
+            });
+        }
+    });
+
+    Ok((
+        StatusCode::ACCEPTED,
+        Json(serde_json::json!({ "job_id": job_id, "slug": slug })),
+    ))
+}
+
+async fn get_job(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Json<DeployJob>, (StatusCode, Json<serde_json::Value>)> {
+    let map = state.jobs.lock().await;
+    map.get(&id)
+        .cloned()
+        .map(Json)
+        .ok_or_else(|| api_err(StatusCode::NOT_FOUND, "Deploy job not found"))
 }
 
 async fn instance_action(
@@ -529,7 +735,18 @@ async fn instance_logs(
         return Err(api_err(StatusCode::NOT_FOUND, "Instance not found"));
     }
     let tail = q.tail.clamp(10, 500).to_string();
-    let logs = run_compose(&stack_dir, &id, &["logs", "--no-color", "--tail", &tail])
+    let since_clean = q.since.as_deref().map(str::trim).filter(|s| {
+        !s.is_empty()
+            && s.len() <= 40
+            && s.chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | ':' | '.' | '+'))
+    });
+    let mut args = vec!["logs", "--no-color", "--tail", &tail];
+    if let Some(since) = since_clean {
+        args.push("--since");
+        args.push(since);
+    }
+    let logs = run_compose(&stack_dir, &id, &args)
         .await
         .map_err(|e| api_err(StatusCode::BAD_GATEWAY, e))?;
     Ok(Json(serde_json::json!({ "id": id, "logs": logs })))
@@ -568,6 +785,7 @@ async fn main() {
     let state = AppState {
         data_dir,
         op_lock: Arc::new(Mutex::new(())),
+        jobs: Arc::new(Mutex::new(HashMap::new())),
     };
 
     let app = Router::new()
@@ -575,6 +793,8 @@ async fn main() {
         .route("/templates", get(list_templates))
         .route("/ports/check", get(check_port))
         .route("/instances", get(list_instances).post(create_instance))
+        .route("/instances/deploy", post(deploy_instance))
+        .route("/jobs/{id}", get(get_job))
         .route("/instances/preview", post(preview_instance))
         .route("/instances/{id}", axum::routing::delete(delete_instance))
         .route("/instances/{id}/logs", get(instance_logs))
