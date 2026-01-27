@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Boxes,
   Check,
+  ChevronDown,
+  ChevronRight,
   Code2,
   Copy,
+  Eraser,
   ExternalLink,
   Eye,
   EyeOff,
@@ -16,11 +19,12 @@ import {
   RotateCw,
   Search,
   Square,
+  Terminal,
   Trash2,
   X,
 } from "lucide-react";
-import { api } from "./api";
-import type { AppTemplate, InstalledInstance, PortCheckResult } from "./types";
+import { api, copyToClipboard } from "./api";
+import type { AppTemplate, DeployJob, InstalledInstance, PortCheckResult } from "./types";
 
 type Tab = "catalog" | "installed";
 
@@ -49,6 +53,8 @@ function TemplateLogo({ id }: { id: string }) {
     "uptime-kuma": { bg: "#5CDD8B", fg: "#111827", label: "UK" },
     n8n: { bg: "#EA4B71", fg: "#FFFFFF", label: "n8n" },
     wordpress: { bg: "#21759B", fg: "#FFFFFF", label: "WP" },
+    nextcloud: { bg: "#0082C9", fg: "#FFFFFF", label: "NC" },
+    immich: { bg: "#4250AF", fg: "#FFFFFF", label: "IM" },
   };
   const item = badges[id] ?? { bg: "#3D6348", fg: "#FFFFFF", label: "APP" };
   return (
@@ -70,9 +76,11 @@ function CopyIconBtn({ value, label }: { value: string; label: string }) {
       title={copied ? "Copied" : label}
       aria-label={copied ? "Copied" : label}
       onClick={() => {
-        void navigator.clipboard?.writeText(value).then(() => {
-          setCopied(true);
-          window.setTimeout(() => setCopied(false), 1600);
+        void copyToClipboard(value).then((ok) => {
+          if (ok) {
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 1600);
+          }
         });
       }}
       className="inline-flex items-center justify-center w-7 h-7 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer shrink-0"
@@ -116,13 +124,18 @@ export function App() {
   const [checkingPort, setCheckingPort] = useState(false);
   const [envValues, setEnvValues] = useState<Record<string, string>>({});
   const [revealedSecrets, setRevealedSecrets] = useState<Record<string, boolean>>({});
+  const [showAdvancedEnv, setShowAdvancedEnv] = useState(false);
   const [composePreview, setComposePreview] = useState<string | null>(null);
   const [deploying, setDeploying] = useState(false);
+  const [deployJob, setDeployJob] = useState<DeployJob | null>(null);
   const [deployErr, setDeployErr] = useState<string | null>(null);
+  const deployLogRef = useRef<HTMLPreElement | null>(null);
 
   // Installed actions state
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [logsModal, setLogsModal] = useState<{ id: string; text: string } | null>(null);
+  const [logsModal, setLogsModal] = useState<{ id: string; text: string; since?: string } | null>(
+    null,
+  );
   const [deleteTarget, setDeleteTarget] = useState<InstalledInstance | null>(null);
   const [removeVolumes, setRemoveVolumes] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -189,7 +202,9 @@ export function App() {
     }
     setEnvValues(initialEnv);
     setRevealedSecrets({});
+    setShowAdvancedEnv(false);
     setComposePreview(null);
+    setDeployJob(null);
     setDeployErr(null);
   };
 
@@ -233,13 +248,42 @@ export function App() {
     }
   }
 
+  useEffect(() => {
+    if (!deployJob || deployJob.status !== "running") return;
+    const timer = window.setInterval(async () => {
+      try {
+        const latest = await api<DeployJob>(`/jobs/${encodeURIComponent(deployJob.id)}`);
+        setDeployJob(latest);
+        if (latest.status === "succeeded") {
+          setDeploying(false);
+          await loadAll(true);
+          notify(
+            `Deployed ${latest.instance?.template_name ?? selectedTpl?.name ?? latest.slug} (${latest.slug}).`,
+          );
+        } else if (latest.status === "failed") {
+          setDeploying(false);
+          setDeployErr(latest.error || "Deployment failed.");
+        }
+      } catch {
+        // Keep polling on transient network hiccup
+      }
+    }, 800);
+    return () => window.clearInterval(timer);
+  }, [deployJob, loadAll, notify, selectedTpl]);
+
+  useEffect(() => {
+    if (deployLogRef.current) {
+      deployLogRef.current.scrollTop = deployLogRef.current.scrollHeight;
+    }
+  }, [deployJob?.lines.length]);
+
   async function handleDeploy(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedTpl) return;
     setDeploying(true);
     setDeployErr(null);
     try {
-      const created = await api<InstalledInstance>("/instances", {
+      const started = await api<{ job_id: string; slug: string }>("/instances/deploy", {
         method: "POST",
         body: JSON.stringify({
           template_id: selectedTpl.id,
@@ -249,14 +293,17 @@ export function App() {
           env: envValues,
         }),
       });
-      setSelectedTpl(null);
-      setTab("installed");
-      await loadAll(true);
-      notify(`Deployed ${created.template_name} (${created.id}) on port ${created.host_port}.`);
+      setDeployJob({
+        id: started.job_id,
+        slug: started.slug,
+        status: "running",
+        lines: [`Starting deployment for ${started.slug}...`],
+        error: null,
+        instance: null,
+      });
     } catch (err) {
-      setDeployErr((err as Error).message || "Deployment failed.");
-    } finally {
       setDeploying(false);
+      setDeployErr((err as Error).message || "Deployment failed.");
     }
   }
 
@@ -273,11 +320,17 @@ export function App() {
     }
   }
 
-  async function openLogs(id: string) {
+  async function openLogs(id: string, since?: string) {
     setBusyId(id);
     try {
-      const res = await api<{ logs: string }>(`/instances/${encodeURIComponent(id)}/logs?tail=150`);
-      setLogsModal({ id, text: res.logs || "No log output yet." });
+      const qs = new URLSearchParams({ tail: "150" });
+      if (since) qs.set("since", since);
+      const res = await api<{ logs: string }>(`/instances/${encodeURIComponent(id)}/logs?${qs}`);
+      setLogsModal({
+        id,
+        since,
+        text: res.logs || (since ? "No new log output since cleared." : "No log output yet."),
+      });
     } catch (err) {
       notify((err as Error).message || "Failed to fetch logs.", true);
     } finally {
@@ -725,63 +778,89 @@ export function App() {
                 />
               </div>
 
-              {selectedTpl.env_fields.map((field) => {
-                const isRevealed = Boolean(revealedSecrets[field.key]);
-                return (
-                  <div key={field.key} className="space-y-1">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-medium text-[var(--ink-primary)]">
-                        {field.label}{" "}
-                        <code className="text-[10.5px] font-mono-num text-[var(--ink-secondary)]">
-                          ({field.key})
-                        </code>
-                      </span>
-                      {field.secret && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setEnvValues((prev) => ({
-                              ...prev,
-                              [field.key]: randomSecret(20),
-                            }))
-                          }
-                          className="text-[11px] text-[var(--accent-sage)] bg-transparent border-0 cursor-pointer p-0 underline"
-                        >
-                          Regenerate
-                        </button>
-                      )}
+              {selectedTpl.env_fields.length > 0 && (
+                <div className="border border-[var(--border-subtle)] rounded-[2px] bg-[var(--bg-canvas)]">
+                  <button
+                    type="button"
+                    onClick={() => setShowAdvancedEnv((v) => !v)}
+                    className="w-full px-3 py-2 flex items-center justify-between text-xs font-medium text-[var(--ink-primary)] bg-transparent border-0 cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      {showAdvancedEnv ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                      <span>Environment &amp; Database Credentials</span>
+                    </span>
+                    <span className="text-[10.5px] font-mono-num text-[var(--accent-sage-ink)]">
+                      Auto-filled ({selectedTpl.env_fields.length})
+                    </span>
+                  </button>
+                  {showAdvancedEnv && (
+                    <div className="px-3 pb-3 pt-1 space-y-2.5 border-t border-[var(--border-subtle)]">
+                      {selectedTpl.env_fields.map((field) => {
+                        const isRevealed = Boolean(revealedSecrets[field.key]);
+                        return (
+                          <div key={field.key} className="space-y-1">
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs font-medium text-[var(--ink-primary)]">
+                                {field.label}{" "}
+                                <code className="text-[10.5px] font-mono-num text-[var(--ink-secondary)]">
+                                  ({field.key})
+                                </code>
+                              </span>
+                              {field.secret && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setEnvValues((prev) => ({
+                                      ...prev,
+                                      [field.key]: randomSecret(20),
+                                    }))
+                                  }
+                                  className="text-[11px] text-[var(--accent-sage)] bg-transparent border-0 cursor-pointer p-0 underline"
+                                >
+                                  Regenerate
+                                </button>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type={field.secret && !isRevealed ? "password" : "text"}
+                                required={field.required}
+                                value={envValues[field.key] ?? ""}
+                                onChange={(e) =>
+                                  setEnvValues((prev) => ({ ...prev, [field.key]: e.target.value }))
+                                }
+                                className="flex-1 h-8 px-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-mono-num"
+                              />
+                              {field.secret && (
+                                <button
+                                  type="button"
+                                  aria-label={isRevealed ? "Hide value" : "Show value"}
+                                  onClick={() =>
+                                    setRevealedSecrets((prev) => ({
+                                      ...prev,
+                                      [field.key]: !isRevealed,
+                                    }))
+                                  }
+                                  className="w-8 h-8 inline-flex items-center justify-center rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] cursor-pointer"
+                                >
+                                  {isRevealed ? <EyeOff size={13} /> : <Eye size={13} />}
+                                </button>
+                              )}
+                              <CopyIconBtn
+                                value={envValues[field.key] ?? ""}
+                                label={`Copy ${field.key}`}
+                              />
+                            </div>
+                            <p className="text-[11px] text-[var(--ink-secondary)] m-0">
+                              {field.help}
+                            </p>
+                          </div>
+                        );
+                      })}
                     </div>
-                    <div className="flex items-center gap-1.5">
-                      <input
-                        type={field.secret && !isRevealed ? "password" : "text"}
-                        required={field.required}
-                        value={envValues[field.key] ?? ""}
-                        onChange={(e) =>
-                          setEnvValues((prev) => ({ ...prev, [field.key]: e.target.value }))
-                        }
-                        className="flex-1 h-8 px-2.5 rounded-[2px] border border-[var(--border-subtle)] text-xs font-mono-num"
-                      />
-                      {field.secret && (
-                        <button
-                          type="button"
-                          aria-label={isRevealed ? "Hide value" : "Show value"}
-                          onClick={() =>
-                            setRevealedSecrets((prev) => ({
-                              ...prev,
-                              [field.key]: !isRevealed,
-                            }))
-                          }
-                          className="w-8 h-8 inline-flex items-center justify-center rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] cursor-pointer"
-                        >
-                          {isRevealed ? <EyeOff size={13} /> : <Eye size={13} />}
-                        </button>
-                      )}
-                      <CopyIconBtn value={envValues[field.key] ?? ""} label={`Copy ${field.key}`} />
-                    </div>
-                    <p className="text-[11px] text-[var(--ink-secondary)] m-0">{field.help}</p>
-                  </div>
-                );
-              })}
+                  )}
+                </div>
+              )}
 
               {selectedTpl.has_workspace && (
                 <p className="p-2.5 rounded-[2px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)] text-[11px] text-[var(--ink-secondary)] m-0">
@@ -797,6 +876,26 @@ export function App() {
                 </pre>
               )}
 
+              {deployJob && (
+                <div className="border border-[var(--border-strong)] rounded-[2px] overflow-hidden">
+                  <div className="px-3 py-1.5 bg-[#121813] text-[#EEF1EB] flex items-center justify-between text-[11px] font-mono-num">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Terminal size={12} />
+                      <span>Deploy Terminal ({deployJob.status})</span>
+                    </span>
+                    {deployJob.status === "running" && (
+                      <Loader2 size={12} className="animate-spin text-[var(--accent-sage)]" />
+                    )}
+                  </div>
+                  <pre
+                    ref={deployLogRef}
+                    className="p-2.5 bg-[#182019] text-[#EEF1EB] text-[11px] font-mono-num max-h-52 overflow-auto m-0 whitespace-pre-wrap"
+                  >
+                    {deployJob.lines.join("\n")}
+                  </pre>
+                </div>
+              )}
+
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)]">
                 <button
                   type="button"
@@ -810,21 +909,38 @@ export function App() {
                 </button>
 
                 <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedTpl(null)}
-                    className="h-8 px-3 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-medium text-[var(--ink-primary)] cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={deploying}
-                    className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-[2px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
-                  >
-                    {deploying && <Loader2 size={13} className="animate-spin" />}
-                    <span>{deploying ? "Deploying..." : "Deploy Stack"}</span>
-                  </button>
+                  {deployJob?.status === "succeeded" ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedTpl(null);
+                        setDeployJob(null);
+                        setTab("installed");
+                      }}
+                      className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-[2px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-xs font-semibold cursor-pointer"
+                    >
+                      <Check size={13} />
+                      <span>Go to Installed</span>
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedTpl(null)}
+                        className="h-8 px-3 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-medium text-[var(--ink-primary)] cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={deploying}
+                        className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-[2px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                      >
+                        {deploying && <Loader2 size={13} className="animate-spin" />}
+                        <span>{deploying ? "Deploying..." : "Deploy Stack"}</span>
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             </form>
@@ -841,18 +957,45 @@ export function App() {
           className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-3"
         >
           <div className="bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-[4px] w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
-            <div className="px-4 py-2.5 border-b border-[var(--border-subtle)] flex items-center justify-between">
+            <div className="px-4 py-2.5 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
               <strong className="text-xs font-semibold font-mono-num">
                 Logs: {logsModal.id}
               </strong>
-              <button
-                type="button"
-                aria-label="Close logs"
-                onClick={() => setLogsModal(null)}
-                className="w-7 h-7 inline-flex items-center justify-center rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] cursor-pointer"
-              >
-                <X size={14} />
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => void openLogs(logsModal.id, logsModal.since)}
+                  className="inline-flex items-center gap-1 h-7 px-2 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[11px] font-medium text-[var(--ink-primary)] cursor-pointer"
+                >
+                  <RefreshCw size={12} />
+                  <span>Refresh</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void openLogs(logsModal.id, new Date().toISOString())}
+                  className="inline-flex items-center gap-1 h-7 px-2 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[11px] font-medium text-[var(--ink-primary)] cursor-pointer"
+                >
+                  <Eraser size={12} />
+                  <span>Clear</span>
+                </button>
+                {logsModal.since && (
+                  <button
+                    type="button"
+                    onClick={() => void openLogs(logsModal.id)}
+                    className="inline-flex items-center gap-1 h-7 px-2 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[11px] font-medium text-[var(--ink-secondary)] cursor-pointer"
+                  >
+                    <span>Show all</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  aria-label="Close logs"
+                  onClick={() => setLogsModal(null)}
+                  className="w-7 h-7 inline-flex items-center justify-center rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] cursor-pointer"
+                >
+                  <X size={14} />
+                </button>
+              </div>
             </div>
             <pre className="p-3 bg-[#182019] text-[#EEF1EB] text-[11px] font-mono-num overflow-auto flex-1 m-0 whitespace-pre-wrap">
               {logsModal.text}
