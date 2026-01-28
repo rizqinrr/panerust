@@ -1,0 +1,14 @@
+{
+  "id": "proxy-manager",
+  "name": "Proxy Manager",
+  "version": "0.1.0",
+  "description": "Caddy reverse proxy and custom domain manager with automatic Let's Encrypt HTTPS certificates and live DNS verification.",
+  "author": "PaneRust",
+  "sidebar_label": "Domains",
+  "ui_entry": "ui/index.html",
+  "daemon_bin": "panerust-proxy-manager",
+  "transport": {
+    "kind": "tcp",
+    "port": 9925
+  }
+}
