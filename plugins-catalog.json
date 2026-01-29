@@ -74,9 +74,9 @@
     {
       "id": "app-templates",
       "name": "App Store",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "category": "Apps",
-      "description": "1-click App Store to deploy individual Docker runtimes (PHP, Node.js, Python, Nginx, Caddy), databases, and self-hosted apps from official images.",
+      "description": "1-click App Store to deploy individual Docker runtimes (PHP, Node.js, Python, Nginx, Caddy), databases, and self-hosted apps (WordPress, Nextcloud, Immich, n8n, Uptime Kuma) with live deploy terminal.",
       "author": "PaneRust",
       "permissions": ["ui-iframe", "managed-daemon:panerust-app-templates", "local-http-proxy:9924", "docker-compose"],
       "risk_note": "Runs panerust-app-templates daemon on 127.0.0.1:9924 and deploys Docker Compose stacks under /opt/panerust/plugins/app-templates/stacks/.",
@@ -84,6 +84,20 @@
       "sha256": "from-release",
       "manual_install_cmd": "mkdir -p /opt/panerust/plugins/app-templates && curl -fsSL https://github.com/rizqinrr/panerust/releases/latest/download/app-templates-linux-x86_64.tar.gz | tar -xz -C /opt/panerust/plugins/app-templates",
       "manual_uninstall_cmd": "rm -rf /opt/panerust/plugins/app-templates"
+    },
+    {
+      "id": "proxy-manager",
+      "name": "Proxy Manager",
+      "version": "0.1.0",
+      "category": "Networking",
+      "description": "Caddy reverse proxy and custom domain manager with automatic Let's Encrypt HTTPS certificates, target auto-discovery, and live DNS check.",
+      "author": "PaneRust",
+      "permissions": ["ui-iframe", "managed-daemon:panerust-proxy-manager", "local-http-proxy:9925", "docker-compose"],
+      "risk_note": "Runs panerust-proxy-manager daemon on 127.0.0.1:9925 and manages a Caddy container binding host ports 80 and 443.",
+      "download_url": "https://github.com/rizqinrr/panerust/releases/latest/download/proxy-manager-linux-x86_64.tar.gz",
+      "sha256": "from-release",
+      "manual_install_cmd": "mkdir -p /opt/panerust/plugins/proxy-manager && curl -fsSL https://github.com/rizqinrr/panerust/releases/latest/download/proxy-manager-linux-x86_64.tar.gz | tar -xz -C /opt/panerust/plugins/proxy-manager",
+      "manual_uninstall_cmd": "rm -rf /opt/panerust/plugins/proxy-manager"
     }
   ]
 }
