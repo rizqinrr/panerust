@@ -265,13 +265,20 @@ sudo ufw status</pre>
               each plugin below:
             </p>
 
-            <h3>App Templates (<code>app-templates</code> · Port 9924)</h3>
+            <h3>App Store (<code>app-templates</code> · Port 9924)</h3>
             <p>
               1-click Docker Compose catalog for runtimes (PHP 8.4, Node.js 26 LTS, Python 3.14,
               Nginx, Caddy), databases (PostgreSQL 18, MySQL 8.4 LTS, MariaDB 11.8 LTS, Redis 8),
-              admin tools (phpMyAdmin, Adminer), and self-hosted apps (Uptime Kuma 2, n8n, WordPress).
-              Automatically detects listening host/Docker ports to avoid port conflicts and generates
-              secure random database passwords.
+              admin tools (phpMyAdmin, Adminer), and self-hosted apps (Uptime Kuma 2, n8n, WordPress,
+              Nextcloud + MariaDB, and Immich Photos). Features live deploy terminal output, automatic
+              host/Docker port-conflict detection, auto-generated secrets, and Clear Logs.
+            </p>
+
+            <h3>Proxy Manager (<code>proxy-manager</code> · Port 9925)</h3>
+            <p>
+              Caddy reverse proxy and custom domain manager with automatic Let's Encrypt HTTPS
+              certificates, live DNS A/AAAA check, WebSocket support, and auto-discovery of
+              PaneRust (<code>127.0.0.1:1111</code>) and active Docker container ports.
             </p>
 
             <h3>Git Auto-Deploy (<code>git-deploy</code> · Port 9922)</h3>
