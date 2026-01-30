@@ -52,9 +52,13 @@ jobs:
         working-directory: daemons/app-templates
         run: cargo build --release
 
+      - name: Build optional proxy-manager plugin daemon
+        working-directory: daemons/proxy-manager
+        run: cargo build --release
+
       - name: Package binary & SHA256SUMS
         run: |
-          mkdir -p release-artifacts pkg-git-deploy/ui pkg-file-share/ui pkg-app-templates/ui
+          mkdir -p release-artifacts pkg-git-deploy/ui pkg-file-share/ui pkg-app-templates/ui pkg-proxy-manager/ui
           cp backend/target/release/panerust release-artifacts/panerust-linux-x86_64
           cp daemons/git-deploy/target/release/panerust-git-deploy release-artifacts/panerust-git-deploy-linux-x86_64
           cp examples/plugins/git-deploy/manifest.json pkg-git-deploy/
@@ -74,9 +78,15 @@ jobs:
           cp daemons/app-templates/target/release/panerust-app-templates pkg-app-templates/panerust-app-templates
           chmod 0755 pkg-app-templates/panerust-app-templates
           tar -czf release-artifacts/app-templates-linux-x86_64.tar.gz -C pkg-app-templates .
+          cp daemons/proxy-manager/target/release/panerust-proxy-manager release-artifacts/panerust-proxy-manager-linux-x86_64
+          cp examples/plugins/proxy-manager/manifest.json pkg-proxy-manager/
+          cp -r examples/plugins/proxy-manager/ui/* pkg-proxy-manager/ui/
+          cp daemons/proxy-manager/target/release/panerust-proxy-manager pkg-proxy-manager/panerust-proxy-manager
+          chmod 0755 pkg-proxy-manager/panerust-proxy-manager
+          tar -czf release-artifacts/proxy-manager-linux-x86_64.tar.gz -C pkg-proxy-manager .
           cp deploy/update.sh release-artifacts/update.sh
           cp deploy/uninstall.sh release-artifacts/uninstall.sh
-          (cd release-artifacts && sha256sum panerust-linux-x86_64 > SHA256SUMS && sha256sum git-deploy-linux-x86_64.tar.gz > git-deploy-linux-x86_64.tar.gz.sha256 && sha256sum file-share-linux-x86_64.tar.gz > file-share-linux-x86_64.tar.gz.sha256 && sha256sum app-templates-linux-x86_64.tar.gz > app-templates-linux-x86_64.tar.gz.sha256)
+          (cd release-artifacts && sha256sum panerust-linux-x86_64 > SHA256SUMS && sha256sum git-deploy-linux-x86_64.tar.gz > git-deploy-linux-x86_64.tar.gz.sha256 && sha256sum file-share-linux-x86_64.tar.gz > file-share-linux-x86_64.tar.gz.sha256 && sha256sum app-templates-linux-x86_64.tar.gz > app-templates-linux-x86_64.tar.gz.sha256 && sha256sum proxy-manager-linux-x86_64.tar.gz > proxy-manager-linux-x86_64.tar.gz.sha256)
           ls -lh release-artifacts/
 
       - name: Extract release notes from CHANGELOG.md
@@ -119,6 +129,9 @@ jobs:
             release-artifacts/panerust-app-templates-linux-x86_64
             release-artifacts/app-templates-linux-x86_64.tar.gz
             release-artifacts/app-templates-linux-x86_64.tar.gz.sha256
+            release-artifacts/panerust-proxy-manager-linux-x86_64
+            release-artifacts/proxy-manager-linux-x86_64.tar.gz
+            release-artifacts/proxy-manager-linux-x86_64.tar.gz.sha256
             release-artifacts/SHA256SUMS
             release-artifacts/update.sh
             release-artifacts/uninstall.sh
