@@ -2,6 +2,19 @@
 
 All notable changes to PaneRust are documented in this file.
 
+## [0.1.9] - 2026-12-30
+
+### Added
+- **Proxy Manager Plugin (`proxy-manager` v0.1.0)**: Custom domain reverse proxy powered by Caddy with automatic Let's Encrypt HTTPS, live DNS A/AAAA check, auto-discovery of PaneRust and running Docker targets, WebSocket support, `Caddyfile` preview, and Clear Logs.
+- **Live Deploy Terminal & Clear Logs (`app-templates` v0.1.1)**: Real-time `docker compose pull && up -d` terminal output inside the Configure & Deploy modal, Clear Logs (`--since`) + Show all in the Logs viewer, and `json-file` log rotation (`10m` x 3).
+- **Home Server App Templates (`app-templates` v0.1.1)**: Added **Nextcloud + MariaDB + Redis** (`stable-apache`) and **Immich Photos** (`ghcr.io/immich-app/immich-server:release` + VectorChord PostgreSQL).
+- **Plugin Install Progress**: Step-by-step installation log inside the Plugin Catalog install modal.
+
+### Fixed & Optimized
+- **HTTP-Safe Clipboard Copy (`app-templates`)**: Added `document.execCommand("copy")` fallback so Copy buttons work over plain HTTP (`http://<VPS-IP>:1111`) as well as HTTPS.
+- **Cleaner Default Deploy Form & DB Host Access**: Collapsed auto-filled environment/DB credentials under an expandable section and ensured `host.docker.internal:host-gateway` is configured for phpMyAdmin and Adminer.
+- **Post-Login Memory Optimization**: Added `libc::malloc_trim(0)` after Argon2id hashing/verification on Linux glibc so the 19 MiB scratchpad arena is returned to the OS immediately.
+
 ## [0.1.8] - 2026-12-30
 
 ### Added
