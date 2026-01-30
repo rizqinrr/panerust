@@ -68,6 +68,16 @@
         </p>
 
         <article class="doc-card" style="margin-top: 28px; padding: 24px; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 4px;">
+          <h2 style="margin-top: 0;">v0.1.9 (2026-12-30)</h2>
+          <ul>
+            <li><strong>Proxy Manager Plugin (<code>proxy-manager</code> v0.1.0):</strong> Custom domain reverse proxy powered by Caddy with automatic Let's Encrypt HTTPS, live DNS check, and target auto-discovery for PaneRust and Docker containers.</li>
+            <li><strong>Live Deploy Terminal &amp; Clear Logs (<code>app-templates</code> v0.1.1):</strong> Streamed <code>docker compose pull &amp;&amp; up -d</code> terminal output during deployment, Clear Logs (<code>--since</code>), and 10m log rotation.</li>
+            <li><strong>Home Server Templates:</strong> Added <strong>Nextcloud + MariaDB + Redis</strong> and <strong>Immich Photos</strong> to App Store.</li>
+            <li><strong>HTTP Clipboard &amp; Memory Trim:</strong> Fixed Copy buttons on plain HTTP origins and added <code>malloc_trim(0)</code> after Argon2id login verification to release memory back to the OS.</li>
+          </ul>
+        </article>
+
+        <article class="doc-card" style="margin-top: 20px; padding: 24px; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 4px;">
           <h2 style="margin-top: 0;">v0.1.8 (2026-12-30)</h2>
           <ul>
             <li><strong>App Store Plugin (<code>app-templates</code>):</strong> 1-click Docker Compose store for PHP, Node.js, Python, Nginx, Caddy, PostgreSQL, MySQL 8.4 LTS, MariaDB 11.8 LTS, Redis, phpMyAdmin, Adminer, Uptime Kuma 2, n8n, and WordPress with automatic port-conflict detection.</li>
