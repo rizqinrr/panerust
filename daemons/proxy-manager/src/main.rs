@@ -8,7 +8,7 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeSet,
-    net::SocketAddr,
+    net::{IpAddr, Ipv4Addr, SocketAddr},
     path::{Path as FsPath, PathBuf},
     sync::Arc,
     time::{SystemTime, UNIX_EPOCH},
@@ -434,21 +434,137 @@ async fn discover_targets() -> impl IntoResponse {
     Json(targets)
 }
 
+fn is_cloudflare_ip(ip_str: &str) -> bool {
+    let Ok(ip) = ip_str.parse::<IpAddr>() else {
+        return false;
+    };
+    match ip {
+        IpAddr::V4(v4) => {
+            let u = u32::from(v4);
+            let ranges: [(Ipv4Addr, u8); 14] = [
+                (Ipv4Addr::new(104, 16, 0, 0), 12),
+                (Ipv4Addr::new(172, 64, 0, 0), 13),
+                (Ipv4Addr::new(162, 158, 0, 0), 15),
+                (Ipv4Addr::new(108, 162, 192, 0), 18),
+                (Ipv4Addr::new(198, 41, 128, 0), 17),
+                (Ipv4Addr::new(188, 114, 96, 0), 20),
+                (Ipv4Addr::new(190, 93, 240, 0), 20),
+                (Ipv4Addr::new(197, 234, 240, 0), 22),
+                (Ipv4Addr::new(141, 101, 64, 0), 18),
+                (Ipv4Addr::new(103, 21, 244, 0), 22),
+                (Ipv4Addr::new(103, 22, 200, 0), 22),
+                (Ipv4Addr::new(103, 31, 4, 0), 22),
+                (Ipv4Addr::new(131, 0, 72, 0), 22),
+                (Ipv4Addr::new(173, 245, 48, 0), 20),
+            ];
+            ranges.iter().any(|(net, prefix)| {
+                let mask = !0u32 << (32 - *prefix);
+                (u & mask) == (u32::from(*net) & mask)
+            })
+        }
+        IpAddr::V6(v6) => {
+            let seg = v6.segments();
+            matches!(
+                (seg[0], seg[1]),
+                (0x2606, 0x4700)
+                    | (0x2400, 0xcb00)
+                    | (0x2803, 0xf800)
+                    | (0x2405, 0xb500)
+                    | (0x2405, 0x8100)
+                    | (0x2c0f, 0xf248)
+            ) || (seg[0] == 0x2a06 && (seg[1] & 0xfff8) == 0x98c0)
+        }
+    }
+}
+
+async fn detect_public_ip() -> Option<String> {
+    for url in ["https://api.ipify.org", "https://ifconfig.me/ip"] {
+        if let Ok(out) = Command::new("curl")
+            .args(["-4", "-fsS", "--max-time", "2", url])
+            .output()
+            .await
+            && out.status.success()
+        {
+            let ip = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            if ip.parse::<Ipv4Addr>().is_ok() {
+                return Some(ip);
+            }
+        }
+    }
+    None
+}
+
+fn classify_dns(domain: &str, resolved: &[String], server_ip: Option<&str>) -> (&'static str, String) {
+    if resolved.is_empty() {
+        let hint = match server_ip {
+            Some(ip) => format!("No DNS record found for {domain}. Add an A Record pointing to {ip}."),
+            None => format!("No DNS record found for {domain}. Add an A Record pointing to your VPS public IP."),
+        };
+        return ("unresolvable", hint);
+    }
+
+    if let Some(ip) = server_ip
+        && resolved.iter().any(|r| r == ip)
+    {
+        return (
+            "match",
+            format!("DNS OK: {domain} points directly to this VPS ({ip}). Ready for Auto HTTPS."),
+        );
+    }
+
+    if resolved.iter().any(|r| is_cloudflare_ip(r)) {
+        let target_hint = server_ip
+            .map(|ip| format!(" Make sure your Cloudflare A Record points to {ip}"))
+            .unwrap_or_else(|| " Make sure your Cloudflare A Record points to this VPS".to_string());
+        return (
+            "cloudflare",
+            format!(
+                "Cloudflare Proxy (orange cloud) detected.{target_hint} and set Cloudflare SSL/TLS mode to \"Full\" (or switch to \"DNS Only\" temporarily for first-time SSL issuance)."
+            ),
+        );
+    }
+
+    match server_ip {
+        Some(ip) => (
+            "mismatch",
+            format!(
+                "IP mismatch: {domain} currently points to {}, but this VPS public IP is {ip}. Update your DNS A Record to {ip}.",
+                resolved.join(", ")
+            ),
+        ),
+        None => (
+            "unknown_host_ip",
+            format!(
+                "Resolved to {}. Verify that this matches your VPS public IP before enabling Auto HTTPS.",
+                resolved.join(", ")
+            ),
+        ),
+    }
+}
+
 async fn check_dns(
     Query(q): Query<DnsCheckQuery>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     let domain = validate_domain(&q.domain).map_err(|e| api_err(StatusCode::BAD_REQUEST, e))?;
+    let (lookup_res, server_ip) = tokio::join!(
+        tokio::net::lookup_host(format!("{domain}:80")),
+        detect_public_ip()
+    );
     let mut ips = BTreeSet::new();
-    if let Ok(addrs) = tokio::net::lookup_host(format!("{domain}:80")).await {
+    if let Ok(addrs) = lookup_res {
         for addr in addrs {
             ips.insert(addr.ip().to_string());
         }
     }
     let resolved: Vec<String> = ips.into_iter().collect();
+    let (status, message) = classify_dns(&domain, &resolved, server_ip.as_deref());
     Ok(Json(serde_json::json!({
         "domain": domain,
         "resolved": !resolved.is_empty(),
         "ips": resolved,
+        "server_ip": server_ip,
+        "status": status,
+        "message": message,
     })))
 }
 
@@ -620,5 +736,24 @@ mod tests {
         assert!(cfg.contains("wp.example.com {"));
         assert!(cfg.contains("reverse_proxy 127.0.0.1:8086"));
         assert!(!cfg.contains("off.example.com"));
+    }
+
+    #[test]
+    fn dns_classification_detects_match_cloudflare_and_mismatch() {
+        let (s1, _) = classify_dns("a.example.com", &["43.157.243.48".into()], Some("43.157.243.48"));
+        assert_eq!(s1, "match");
+
+        let (s2, _) = classify_dns(
+            "mumeera.id",
+            &["104.21.45.42".into(), "172.67.209.106".into(), "2606:4700:3030::6815:2d2a".into()],
+            Some("43.157.243.48"),
+        );
+        assert_eq!(s2, "cloudflare");
+
+        let (s3, _) = classify_dns("nurman.my.id", &["43.156.207.5".into()], Some("43.157.243.48"));
+        assert_eq!(s3, "mismatch");
+
+        let (s4, _) = classify_dns("none.example.com", &[], Some("43.157.243.48"));
+        assert_eq!(s4, "unresolvable");
     }
 }
