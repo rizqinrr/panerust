@@ -469,14 +469,23 @@ export function PluginsView({
         onClose={() => setToggleTarget(null)}
       />
 
-      <Modal
+      <ConfirmModal
         open={installTarget !== null}
-        titleId="plugin-install-modal-title"
         title={
           installTarget?.upgrade
             ? `Update plugin "${installTarget.item.name}" to v${installTarget.item.version}?`
             : `Install plugin "${installTarget?.item.name ?? ""}" v${installTarget?.item.version ?? ""}?`
         }
+        description={
+          installTarget
+            ? installTarget.upgrade
+              ? "The new package will be downloaded from the official GitHub release, SHA256-verified, and unpacked without deleting your configuration data."
+              : `Package will be downloaded from the official GitHub release and SHA256-verified. Permissions & risk note: ${installTarget.item.risk_note}`
+            : ""
+        }
+        confirmLabel={installTarget?.upgrade ? "Update Plugin" : "Install Plugin"}
+        busy={busy}
+        onConfirm={() => void executeInstall()}
         onClose={() => {
           if (!busy) {
             setInstallTarget(null);
@@ -484,42 +493,12 @@ export function PluginsView({
           }
         }}
       >
-        <div className="space-y-3">
-          <p className="text-xs text-[var(--rust-muted)] leading-relaxed">
-            {installTarget
-              ? installTarget.upgrade
-                ? "The new package will be downloaded from the official GitHub release, SHA256-verified, and unpacked without deleting your configuration data."
-                : `Package will be downloaded from the official GitHub release and SHA256-verified. Permissions & risk note: ${installTarget.item.risk_note}`
-              : ""}
-          </p>
-          {installSteps.length > 0 && (
-            <pre className="p-2.5 rounded-[2px] bg-[#182019] text-[#EEF1EB] text-[11px] font-mono overflow-x-auto whitespace-pre-wrap">
-              {installSteps.join("\n")}
-            </pre>
-          )}
-          <div className="flex justify-end gap-2 pt-2 border-t border-[var(--rust-border)]">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                setInstallTarget(null);
-                setInstallSteps([]);
-              }}
-              className="btn-secondary text-xs disabled:opacity-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void executeInstall()}
-              className="btn-primary text-xs inline-flex items-center gap-1.5 disabled:opacity-60"
-            >
-              {busy ? "Installing..." : installTarget?.upgrade ? "Update Plugin" : "Install Plugin"}
-            </button>
-          </div>
-        </div>
-      </Modal>
+        {installSteps.length > 0 && (
+          <pre className="p-2.5 rounded-[2px] bg-[#182019] text-[#EEF1EB] text-[11px] font-mono overflow-x-auto whitespace-pre-wrap">
+            {installSteps.join("\n")}
+          </pre>
+        )}
+      </ConfirmModal>
 
       <ConfirmModal
         open={uninstallTarget !== null}
