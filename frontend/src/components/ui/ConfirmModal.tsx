@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { AlertBanner } from "./AlertBanner";
 import { Button } from "./Button";
 import { Modal } from "./Modal";
@@ -15,6 +15,7 @@ interface ConfirmModalProps {
   requirePassword?: boolean;
   busy?: boolean;
   error?: string | null;
+  children?: ReactNode;
   onConfirm: (input?: string) => void;
   onClose: () => void;
 }
@@ -29,6 +30,7 @@ export function ConfirmModal({
   requirePassword = false,
   busy = false,
   error = null,
+  children,
   onConfirm,
   onClose,
 }: ConfirmModalProps) {
@@ -99,6 +101,8 @@ export function ConfirmModal({
             />
           </div>
         )}
+
+        {children}
 
         {error && <AlertBanner tone="error">{error}</AlertBanner>}
 
