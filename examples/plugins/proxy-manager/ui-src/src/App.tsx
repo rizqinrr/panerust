@@ -46,6 +46,9 @@ interface DnsResult {
   domain: string;
   resolved: boolean;
   ips: string[];
+  server_ip?: string | null;
+  status?: "match" | "cloudflare" | "mismatch" | "unresolvable" | "unknown_host_ip";
+  message?: string;
 }
 
 type Tab = "domains" | "config";
@@ -504,15 +507,28 @@ export function App() {
                   </button>
                 </div>
                 {dnsCheck && (
-                  <p
-                    className={`text-[11px] m-0 ${
-                      dnsCheck.resolved ? "text-[var(--accent-sage-ink)]" : "text-[var(--accent-amber)]"
+                  <div
+                    className={`p-2 rounded-[2px] border text-[11px] space-y-1 ${
+                      dnsCheck.status === "match"
+                        ? "bg-[var(--accent-sage-soft)] border-[var(--accent-sage-border)] text-[var(--accent-sage-ink)]"
+                        : dnsCheck.status === "cloudflare" || dnsCheck.status === "unknown_host_ip"
+                          ? "bg-[var(--accent-amber-soft)] border-[var(--accent-amber-border)] text-[var(--accent-amber)]"
+                          : "bg-[var(--accent-rust-soft)] border-[var(--accent-rust-border)] text-[var(--accent-rust)]"
                     }`}
                   >
-                    {dnsCheck.resolved
-                      ? `DNS resolves to: ${dnsCheck.ips.join(", ")}`
-                      : "Domain has no DNS A/AAAA record resolving yet."}
-                  </p>
+                    <p className="m-0 font-medium leading-snug">
+                      {dnsCheck.message ??
+                        (dnsCheck.resolved
+                          ? `DNS resolves to: ${dnsCheck.ips.join(", ")}`
+                          : "Domain has no DNS A/AAAA record resolving yet.")}
+                    </p>
+                    {dnsCheck.ips.length > 0 && (
+                      <p className="m-0 font-mono-num text-[10.5px] opacity-85">
+                        Resolved: {dnsCheck.ips.join(", ")}
+                        {dnsCheck.server_ip ? ` · VPS IP: ${dnsCheck.server_ip}` : ""}
+                      </p>
+                    )}
+                  </div>
                 )}
               </div>
 
