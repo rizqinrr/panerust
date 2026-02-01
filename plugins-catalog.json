@@ -74,7 +74,7 @@
     {
       "id": "app-templates",
       "name": "App Store",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "category": "Apps",
       "description": "1-click App Store to deploy individual Docker runtimes (PHP, Node.js, Python, Nginx, Caddy), databases, and self-hosted apps (WordPress, Nextcloud, Immich, n8n, Uptime Kuma) with live deploy terminal.",
       "author": "PaneRust",
@@ -88,7 +88,7 @@
     {
       "id": "proxy-manager",
       "name": "Proxy Manager",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "category": "Networking",
       "description": "Caddy reverse proxy and custom domain manager with automatic Let's Encrypt HTTPS certificates, target auto-discovery, and live DNS check.",
       "author": "PaneRust",
