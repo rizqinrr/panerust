@@ -2,6 +2,15 @@
 
 All notable changes to PaneRust are documented in this file.
 
+## [0.1.10] - 2026-12-30
+
+### Added
+- **Official Brand SVG Logos (`app-templates` v0.1.2)**: Replaced text-initial squares with crisp offline-bundled official SVG logos (via `simple-icons`) for all 16 App Store templates (PHP, Node.js, Python, Nginx, Caddy, PostgreSQL, MySQL, MariaDB, Redis, phpMyAdmin, Adminer, Uptime Kuma, n8n, WordPress, Nextcloud, and Immich).
+- **Smart DNS Check (`proxy-manager` v0.1.1)**: Compares resolved DNS records against the VPS public IP and detects Cloudflare Proxy (orange cloud) IP ranges, displaying actionable guidance for `match`, `cloudflare`, `mismatch`, and `unresolvable` states.
+
+### Fixed
+- **Consistent Plugin Install Dialog**: Upgraded reusable `ConfirmModal` to accept optional `children` (for install progress logs) and restored it in `PluginsView` so modal buttons match the rest of PaneRust.
+
 ## [0.1.9] - 2026-12-30
 
 ### Added
