@@ -36,6 +36,28 @@ pub fn find_template(id: &str) -> Option<&'static AppTemplate> {
     TEMPLATES.iter().find(|t| t.id == id)
 }
 
+pub fn repo_url_for(id: &str) -> &'static str {
+    match id {
+        "php" => "https://github.com/php/php-src",
+        "nodejs" => "https://github.com/nodejs/node",
+        "python" => "https://github.com/python/cpython",
+        "nginx" => "https://github.com/nginx/nginx",
+        "caddy" => "https://github.com/caddyserver/caddy",
+        "postgres" => "https://github.com/postgres/postgres",
+        "mysql" => "https://github.com/mysql/mysql-server",
+        "mariadb" => "https://github.com/MariaDB/server",
+        "redis" => "https://github.com/redis/redis",
+        "phpmyadmin" => "https://github.com/phpmyadmin/phpmyadmin",
+        "adminer" => "https://github.com/vrana/adminer",
+        "uptime-kuma" => "https://github.com/louislam/uptime-kuma",
+        "n8n" => "https://github.com/n8n-io/n8n",
+        "wordpress" => "https://github.com/WordPress/WordPress",
+        "nextcloud" => "https://github.com/nextcloud/server",
+        "immich" => "https://github.com/immich-app/immich",
+        _ => "https://github.com",
+    }
+}
+
 static TEMPLATES: &[AppTemplate] = &[
     // --- Runtimes & Web Servers ---
     AppTemplate {
