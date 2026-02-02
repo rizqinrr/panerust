@@ -239,6 +239,7 @@ export interface PluginCatalogItem {
   permissions: string[];
   risk_note: string;
   download_url: string;
+  repo_url?: string;
   sha256: string;
   manual_install_cmd: string;
   manual_uninstall_cmd: string;
