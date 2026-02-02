@@ -26,6 +26,7 @@ import {
 import {
   siAdminer,
   siCaddy,
+  siGithub,
   siImmich,
   siMariadb,
   siMysql,
@@ -516,9 +517,25 @@ export function App() {
                         </p>
                       </div>
                     </div>
-                    <span className="px-1.5 py-0.5 rounded-[2px] bg-[var(--bg-subtle)] border border-[var(--border-subtle)] text-[10.5px] font-medium text-[var(--ink-secondary)] shrink-0">
-                      {tpl.category}
-                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {tpl.repo_url && (
+                        <a
+                          href={tpl.repo_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          title={`GitHub: ${tpl.name}`}
+                          aria-label={`Open ${tpl.name} on GitHub`}
+                          className="inline-flex items-center justify-center w-6 h-6 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]"
+                        >
+                          <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true">
+                            <path d={siGithub.path} />
+                          </svg>
+                        </a>
+                      )}
+                      <span className="px-1.5 py-0.5 rounded-[2px] bg-[var(--bg-subtle)] border border-[var(--border-subtle)] text-[10.5px] font-medium text-[var(--ink-secondary)]">
+                        {tpl.category}
+                      </span>
+                    </div>
                   </div>
                   <p className="text-xs text-[var(--ink-secondary)] leading-relaxed m-0">
                     {tpl.summary}
