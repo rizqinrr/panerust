@@ -319,6 +319,7 @@ async fn list_templates() -> impl IntoResponse {
                 "has_workspace": t.has_workspace,
                 "workspace_mount_hint": t.workspace_mount_hint,
                 "connection_hint": t.connection_hint,
+                "repo_url": catalog::repo_url_for(t.id),
                 "env_fields": t.env_fields,
             })
         })
