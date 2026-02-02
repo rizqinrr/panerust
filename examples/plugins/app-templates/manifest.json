@@ -1,7 +1,7 @@
 {
   "id": "app-templates",
   "name": "App Store",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "1-click App Store to deploy individual Docker runtimes (PHP, Node.js, Python, Nginx, Caddy), databases, and self-hosted apps from official images.",
   "author": "PaneRust",
   "sidebar_label": "App Store",
