@@ -22,6 +22,7 @@ export interface AppTemplate {
   has_workspace: boolean;
   workspace_mount_hint: string;
   connection_hint: string;
+  repo_url?: string;
   env_fields: EnvFieldSpec[];
 }
 
