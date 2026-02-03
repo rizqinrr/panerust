@@ -2,6 +2,13 @@
 
 All notable changes to PaneRust are documented in this file.
 
+## [0.1.11] - 2026-12-30
+
+### Added
+- **GitHub Repository Links for All Apps & Plugins**:
+  - Added official GitHub repository links (`repo_url`) to all 16 templates in **App Store** (`app-templates` v0.1.3).
+  - Added GitHub source links (`repo_url`) to every plugin card in **Plugins** (both Installed and Catalog tabs).
+
 ## [0.1.10] - 2026-12-30
 
 ### Added
