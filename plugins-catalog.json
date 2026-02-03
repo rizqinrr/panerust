@@ -11,6 +11,7 @@
       "permissions": ["ui-iframe", "local-http-proxy:9911"],
       "risk_note": "Menambahkan folder alerts-demo ke plugins/. Tidak menyentuh .env, settings.json, atau Docker.",
       "download_url": "https://raw.githubusercontent.com/rizqinrr/panerust/main/examples/plugins/alerts-demo.tar.gz",
+      "repo_url": "https://github.com/rizqinrr/panerust/tree/main/examples/plugins/alerts-demo",
       "sha256": "f6bc6524cedd7d453498722b8b6f844f20dd0b02a4714b8510e045fa30cd5921",
       "manual_install_cmd": "curl -fsSL https://raw.githubusercontent.com/rizqinrr/panerust/main/examples/plugins/alerts-demo.tar.gz | tar -xz -C /opt/panerust/plugins",
       "manual_uninstall_cmd": "rm -rf /opt/panerust/plugins/alerts-demo"
@@ -25,6 +26,7 @@
       "permissions": ["ui-iframe", "browser-fetch"],
       "risk_note": "Hanya berupa UI statis (tanpa daemon backend). Target URL disimpan di localStorage browser.",
       "download_url": "https://raw.githubusercontent.com/rizqinrr/panerust/main/examples/plugins/http-monitor.tar.gz",
+      "repo_url": "https://github.com/rizqinrr/panerust/tree/main/examples/plugins/http-monitor",
       "sha256": "b5b2339964fc71a26a6d5908baab70b7c5b06d070aa87252e4e74676191b6ec6",
       "manual_install_cmd": "curl -fsSL https://raw.githubusercontent.com/rizqinrr/panerust/main/examples/plugins/http-monitor.tar.gz | tar -xz -C /opt/panerust/plugins",
       "manual_uninstall_cmd": "rm -rf /opt/panerust/plugins/http-monitor"
@@ -39,6 +41,7 @@
       "permissions": ["ui-iframe", "local-http-proxy:7681", "shell-via-ttyd"],
       "risk_note": "Memberikan akses shell melalui daemon ttyd lokal di 127.0.0.1:7681. Pastikan akun admin menggunakan password kuat.",
       "download_url": "https://raw.githubusercontent.com/rizqinrr/panerust/main/examples/plugins/web-terminal.tar.gz",
+      "repo_url": "https://github.com/rizqinrr/panerust/tree/main/examples/plugins/web-terminal",
       "sha256": "1bc40f3d4f4ad39473736f04a914b2634c3cad7801814ff63375360581be8897",
       "manual_install_cmd": "curl -fsSL https://raw.githubusercontent.com/rizqinrr/panerust/main/examples/plugins/web-terminal.tar.gz | tar -xz -C /opt/panerust/plugins",
       "manual_uninstall_cmd": "rm -rf /opt/panerust/plugins/web-terminal"
@@ -53,6 +56,7 @@
       "permissions": ["ui-iframe", "managed-daemon:panerust-git-deploy", "local-http-proxy:9922", "docker-compose"],
       "risk_note": "Menjalankan daemon panerust-git-deploy secara otomatis di background dan mengeksekusi docker compose di folder stack plugin. Token GitHub disimpan di providers.json (0600).",
       "download_url": "https://github.com/rizqinrr/panerust/releases/latest/download/git-deploy-linux-x86_64.tar.gz",
+      "repo_url": "https://github.com/rizqinrr/panerust/tree/main/examples/plugins/git-deploy",
       "sha256": "from-release",
       "manual_install_cmd": "mkdir -p /opt/panerust/plugins/git-deploy && curl -fsSL https://github.com/rizqinrr/panerust/releases/latest/download/git-deploy-linux-x86_64.tar.gz | tar -xz -C /opt/panerust/plugins/git-deploy",
       "manual_uninstall_cmd": "rm -rf /opt/panerust/plugins/git-deploy"
@@ -67,6 +71,7 @@
       "permissions": ["ui-iframe", "managed-daemon:panerust-file-share", "local-http-proxy:9923", "public-share:/s/{token}"],
       "risk_note": "Runs panerust-file-share daemon locally on 127.0.0.1:9923 and exposes opt-in public share links (/s/{token}) for files or folders you explicitly share.",
       "download_url": "https://github.com/rizqinrr/panerust/releases/latest/download/file-share-linux-x86_64.tar.gz",
+      "repo_url": "https://github.com/rizqinrr/panerust/tree/main/examples/plugins/file-share",
       "sha256": "from-release",
       "manual_install_cmd": "mkdir -p /opt/panerust/plugins/file-share && curl -fsSL https://github.com/rizqinrr/panerust/releases/latest/download/file-share-linux-x86_64.tar.gz | tar -xz -C /opt/panerust/plugins/file-share",
       "manual_uninstall_cmd": "rm -rf /opt/panerust/plugins/file-share"
@@ -74,13 +79,14 @@
     {
       "id": "app-templates",
       "name": "App Store",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "category": "Apps",
       "description": "1-click App Store to deploy individual Docker runtimes (PHP, Node.js, Python, Nginx, Caddy), databases, and self-hosted apps (WordPress, Nextcloud, Immich, n8n, Uptime Kuma) with live deploy terminal.",
       "author": "PaneRust",
       "permissions": ["ui-iframe", "managed-daemon:panerust-app-templates", "local-http-proxy:9924", "docker-compose"],
       "risk_note": "Runs panerust-app-templates daemon on 127.0.0.1:9924 and deploys Docker Compose stacks under /opt/panerust/plugins/app-templates/stacks/.",
       "download_url": "https://github.com/rizqinrr/panerust/releases/latest/download/app-templates-linux-x86_64.tar.gz",
+      "repo_url": "https://github.com/rizqinrr/panerust/tree/main/examples/plugins/app-templates",
       "sha256": "from-release",
       "manual_install_cmd": "mkdir -p /opt/panerust/plugins/app-templates && curl -fsSL https://github.com/rizqinrr/panerust/releases/latest/download/app-templates-linux-x86_64.tar.gz | tar -xz -C /opt/panerust/plugins/app-templates",
       "manual_uninstall_cmd": "rm -rf /opt/panerust/plugins/app-templates"
@@ -95,6 +101,7 @@
       "permissions": ["ui-iframe", "managed-daemon:panerust-proxy-manager", "local-http-proxy:9925", "docker-compose"],
       "risk_note": "Runs panerust-proxy-manager daemon on 127.0.0.1:9925 and manages a Caddy container binding host ports 80 and 443.",
       "download_url": "https://github.com/rizqinrr/panerust/releases/latest/download/proxy-manager-linux-x86_64.tar.gz",
+      "repo_url": "https://github.com/rizqinrr/panerust/tree/main/examples/plugins/proxy-manager",
       "sha256": "from-release",
       "manual_install_cmd": "mkdir -p /opt/panerust/plugins/proxy-manager && curl -fsSL https://github.com/rizqinrr/panerust/releases/latest/download/proxy-manager-linux-x86_64.tar.gz | tar -xz -C /opt/panerust/plugins/proxy-manager",
       "manual_uninstall_cmd": "rm -rf /opt/panerust/plugins/proxy-manager"
