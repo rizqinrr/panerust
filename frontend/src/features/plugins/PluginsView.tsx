@@ -348,6 +348,18 @@ export function PluginsView({
                       <Power size={14} strokeWidth={1.75} aria-hidden="true" />
                       <span>{plugin.enabled ? "Disable" : "Enable"}</span>
                     </Button>
+                    <a
+                      href={
+                        catItem?.repo_url ??
+                        `https://github.com/rizqinrr/panerust/tree/main/examples/plugins/${plugin.id}`
+                      }
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn-secondary text-xs px-2.5 py-1.5 inline-flex items-center gap-1.5"
+                    >
+                      <ExternalLink size={13} strokeWidth={1.75} aria-hidden="true" />
+                      <span>GitHub</span>
+                    </a>
                     <Button
                       variant="secondary"
                       size="sm"
@@ -417,6 +429,18 @@ export function PluginsView({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <a
+                        href={
+                          item.repo_url ??
+                          `https://github.com/rizqinrr/panerust/tree/main/examples/plugins/${item.id}`
+                        }
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn-secondary text-xs px-2.5 py-1.5 inline-flex items-center gap-1.5"
+                      >
+                        <ExternalLink size={13} strokeWidth={1.75} aria-hidden="true" />
+                        <span>GitHub</span>
+                      </a>
                       <Button
                         variant="secondary"
                         size="sm"
