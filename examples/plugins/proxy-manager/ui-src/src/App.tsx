@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Check,
+  Cloud,
   Copy,
   Eraser,
   ExternalLink,
+  Eye,
+  EyeOff,
   FileCode2,
   Globe,
   Loader2,
@@ -51,7 +54,13 @@ interface DnsResult {
   message?: string;
 }
 
-type Tab = "domains" | "config";
+interface TunnelStatus {
+  status: string;
+  has_token: boolean;
+  masked_token: string | null;
+}
+
+type Tab = "domains" | "tunnel" | "config";
 
 export function App() {
   const [tab, setTab] = useState<Tab>("domains");
@@ -77,8 +86,17 @@ export function App() {
   const [checkingDns, setCheckingDns] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formErr, setFormErr] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ProxyRoute | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const [copiedCfg, setCopiedCfg] = useState(false);
+  const [tunnelStatus, setTunnelStatus] = useState<TunnelStatus | null>(null);
+  const [tunnelTokenInput, setTunnelTokenInput] = useState("");
+  const [showTunnelToken, setShowTunnelToken] = useState(false);
+  const [savingTunnel, setSavingTunnel] = useState(false);
+  const [tunnelLogs, setTunnelLogs] = useState("");
+  const [tunnelLogsSince, setTunnelLogsSince] = useState<string | undefined>(undefined);
+  const [copiedTarget, setCopiedTarget] = useState<string | null>(null);
   const [toast, setToast] = useState<{ text: string; isError?: boolean } | null>(null);
 
   const notify = useCallback((text: string, isError = false) => {
@@ -94,24 +112,35 @@ export function App() {
       const sinceVal = sinceOverride !== undefined ? sinceOverride : logsSince;
       const qs = new URLSearchParams({ tail: "150" });
       if (sinceVal) qs.set("since", sinceVal);
-      const [st, rts, tgts, cf, lg] = await Promise.all([
+      const [st, rts, tgts, cf, lg, tst, tlg] = await Promise.all([
         api<ProxyStatus>("/status"),
         api<ProxyRoute[]>("/routes"),
         api<DiscoveredTarget[]>("/targets"),
         api<{ content: string }>("/caddyfile"),
         api<{ logs: string }>(`/logs?${qs}`),
+        api<TunnelStatus>("/tunnel/status"),
+        api<{ logs: string }>(
+          `/tunnel/logs?${new URLSearchParams({
+            tail: "150",
+            ...(tunnelLogsSince ? { since: tunnelLogsSince } : {}),
+          })}`,
+        ),
       ]);
       setStatus(st);
       setRoutes(rts);
       setTargets(tgts);
       setCaddyfile(cf.content);
       setLogs(lg.logs || (sinceVal ? "No new log output since cleared." : "No log output yet."));
+      setTunnelStatus(tst);
+      setTunnelLogs(
+        tlg.logs || (tunnelLogsSince ? "No new log output since cleared." : "No log output yet."),
+      );
     } catch (err) {
       notify((err as Error).message || "Failed to connect to proxy-manager daemon.", true);
     } finally {
       setLoading(false);
     }
-  }, [logsSince, notify]);
+  }, [logsSince, tunnelLogsSince, notify]);
 
   useEffect(() => {
     void loadAll();
@@ -192,13 +221,18 @@ export function App() {
     }
   }
 
-  async function handleDeleteRoute(r: ProxyRoute) {
+  async function confirmDeleteRoute() {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      await api(`/routes/${encodeURIComponent(r.id)}`, { method: "DELETE" });
-      notify(`Removed ${r.domain}.`);
+      await api(`/routes/${encodeURIComponent(deleteTarget.id)}`, { method: "DELETE" });
+      notify(`Removed ${deleteTarget.domain}.`);
+      setDeleteTarget(null);
       await loadAll(true);
     } catch (err) {
       notify((err as Error).message, true);
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -215,7 +249,40 @@ export function App() {
     }
   }
 
+  async function handleSaveTunnelToken(e: React.FormEvent) {
+    e.preventDefault();
+    if (!tunnelTokenInput.trim()) return;
+    setSavingTunnel(true);
+    try {
+      await api("/tunnel/token", {
+        method: "POST",
+        body: JSON.stringify({ token: tunnelTokenInput.trim() }),
+      });
+      setTunnelTokenInput("");
+      notify("Cloudflare Tunnel token saved and container started.");
+      await loadAll(true);
+    } catch (err) {
+      notify((err as Error).message, true);
+    } finally {
+      setSavingTunnel(false);
+    }
+  }
+
+  async function handleTunnelAction(action: "start" | "stop" | "restart") {
+    setBusyAction(true);
+    try {
+      await api(`/tunnel/${action}`, { method: "POST" });
+      notify(`Cloudflare Tunnel ${action} completed.`);
+      await loadAll(true);
+    } catch (err) {
+      notify((err as Error).message, true);
+    } finally {
+      setBusyAction(false);
+    }
+  }
+
   const isRunning = status?.caddy_status === "running";
+  const isTunnelRunning = tunnelStatus?.status === "running";
 
   return (
     <div className="min-h-full bg-[var(--bg-canvas)] text-[var(--ink-primary)] p-3 sm:p-4 space-y-3">
@@ -233,6 +300,18 @@ export function App() {
           >
             <Globe size={13} />
             <span>Domains ({routes.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("tunnel")}
+            className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[2px] text-xs font-semibold border cursor-pointer ${
+              tab === "tunnel"
+                ? "bg-[var(--accent-sage-soft)] border-[var(--accent-sage-border)] text-[var(--accent-sage-ink)]"
+                : "bg-transparent border-transparent text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]"
+            }`}
+          >
+            <Cloud size={13} />
+            <span>Cloudflare Tunnel</span>
           </button>
           <button
             type="button"
@@ -372,7 +451,7 @@ export function App() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => void handleDeleteRoute(r)}
+                        onClick={() => setDeleteTarget(r)}
                         className="inline-flex items-center gap-1 h-7 px-2.5 rounded-[2px] border border-[var(--accent-rust-border)] bg-[var(--accent-rust-soft)] text-[var(--accent-rust)] text-xs font-medium cursor-pointer"
                       >
                         <Trash2 size={12} />
@@ -384,6 +463,243 @@ export function App() {
               })}
             </div>
           )}
+        </div>
+      ) : tab === "tunnel" ? (
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            {/* Tunnel Control Card */}
+            <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold text-[var(--ink-primary)] m-0">
+                    Cloudflare Tunnel (cloudflared)
+                  </h2>
+                  <p className="text-xs text-[var(--ink-secondary)] m-0 mt-0.5">
+                    Expose local PaneRust &amp; Docker apps via Cloudflare Zero Trust without opening ports 80/443.
+                  </p>
+                </div>
+                <span
+                  className={`px-2 py-0.5 rounded-[2px] border text-[11px] font-mono-num ${
+                    isTunnelRunning
+                      ? "bg-[var(--accent-sage-soft)] border-[var(--accent-sage-border)] text-[var(--accent-sage-ink)]"
+                      : "bg-[var(--accent-amber-soft)] border-[var(--accent-amber-border)] text-[var(--accent-amber)]"
+                  }`}
+                >
+                  Tunnel: {tunnelStatus?.status ?? "not_created"}
+                </span>
+              </div>
+
+              {tunnelStatus?.has_token && (
+                <div className="px-3 py-2 rounded-[2px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-mono-num text-[var(--ink-secondary)]">
+                    Saved token: {tunnelStatus.masked_token}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {!isTunnelRunning ? (
+                      <button
+                        type="button"
+                        disabled={busyAction}
+                        onClick={() => void handleTunnelAction("start")}
+                        className="inline-flex items-center gap-1 h-7 px-2.5 rounded-[2px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                      >
+                        <Play size={12} />
+                        <span>Start</span>
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          disabled={busyAction}
+                          onClick={() => void handleTunnelAction("restart")}
+                          className="inline-flex items-center gap-1 h-7 px-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-medium cursor-pointer disabled:opacity-60"
+                        >
+                          <RotateCw size={12} />
+                          <span>Restart</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyAction}
+                          onClick={() => void handleTunnelAction("stop")}
+                          className="inline-flex items-center gap-1 h-7 px-2.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-medium text-[var(--ink-secondary)] cursor-pointer disabled:opacity-60"
+                        >
+                          <Square size={12} />
+                          <span>Stop</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <form onSubmit={(e) => void handleSaveTunnelToken(e)} className="space-y-2">
+                <label className="text-xs font-medium text-[var(--ink-primary)] block">
+                  {tunnelStatus?.has_token ? "Update Tunnel Token" : "Cloudflare Tunnel Token"}
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type={showTunnelToken ? "text" : "password"}
+                    required
+                    placeholder="Paste token or full cloudflared --token command..."
+                    value={tunnelTokenInput}
+                    onChange={(e) => setTunnelTokenInput(e.target.value)}
+                    className="flex-1 h-8 px-2.5 rounded-[2px] border border-[var(--border-subtle)] text-xs font-mono-num"
+                  />
+                  <button
+                    type="button"
+                    aria-label={showTunnelToken ? "Hide token" : "Show token"}
+                    onClick={() => setShowTunnelToken((v) => !v)}
+                    className="w-8 h-8 inline-flex items-center justify-center rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] cursor-pointer"
+                  >
+                    {showTunnelToken ? <EyeOff size={13} /> : <Eye size={13} />}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingTunnel}
+                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[2px] border border-[var(--accent-sage-ink)] bg-[var(--accent-sage)] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                  >
+                    {savingTunnel && <Loader2 size={12} className="animate-spin" />}
+                    <span>{savingTunnel ? "Starting..." : "Save & Run"}</span>
+                  </button>
+                </div>
+              </form>
+
+              {/* Discovered Local Service URLs for quick copy */}
+              <div className="pt-2 border-t border-[var(--border-subtle)] space-y-1.5">
+                <p className="text-xs font-medium text-[var(--ink-primary)] m-0">
+                  Local Service URLs (paste into Cloudflare Public Hostname):
+                </p>
+                <div className="space-y-1">
+                  {targets.map((t) => {
+                    const httpUrl = `http://${t.target}`;
+                    return (
+                      <div
+                        key={t.target}
+                        className="px-2.5 py-1.5 rounded-[2px] bg-[var(--bg-canvas)] border border-[var(--border-subtle)] flex items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="min-w-0 truncate">
+                          <span className="font-medium text-[var(--ink-primary)]">{t.label}</span>{" "}
+                          <code className="font-mono-num text-[var(--ink-secondary)]">{httpUrl}</code>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void copyToClipboard(httpUrl).then((ok) => {
+                              if (ok) {
+                                setCopiedTarget(httpUrl);
+                                window.setTimeout(() => setCopiedTarget(null), 1600);
+                              }
+                            });
+                          }}
+                          className="inline-flex items-center gap-1 h-6 px-2 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[11px] font-medium cursor-pointer shrink-0"
+                        >
+                          {copiedTarget === httpUrl ? <Check size={11} /> : <Copy size={11} />}
+                          <span>{copiedTarget === httpUrl ? "Copied" : "Copy"}</span>
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Step-by-step Tutorial Card */}
+            <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] p-4 space-y-3">
+              <h3 className="text-sm font-semibold text-[var(--ink-primary)] m-0">
+                How to Connect Your Domain via Cloudflare Tunnel
+              </h3>
+              <ol className="text-xs text-[var(--ink-secondary)] space-y-2.5 pl-4 m-0 leading-relaxed">
+                <li>
+                  <strong className="text-[var(--ink-primary)]">Create a Tunnel:</strong> Open{" "}
+                  <a
+                    href="https://one.dash.cloudflare.com/"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[var(--accent-sage-ink)] underline"
+                  >
+                    Cloudflare Zero Trust
+                  </a>{" "}
+                  &rarr; <strong>Networks</strong> &rarr; <strong>Tunnels</strong> &rarr;{" "}
+                  <strong>Create a tunnel</strong> &rarr; choose <strong>Cloudflared</strong>.
+                </li>
+                <li>
+                  <strong className="text-[var(--ink-primary)]">Copy the Token:</strong> In the
+                  install step, choose <strong>Docker</strong>, copy the command (or just the long
+                  token after <code className="font-mono-num">--token</code>), paste it on the
+                  left, and click <strong>Save &amp; Run</strong>. Wait until Tunnel status shows{" "}
+                  <code className="font-mono-num">running</code>.
+                </li>
+                <li>
+                  <strong className="text-[var(--ink-primary)]">Add Domain / Public Hostname:</strong>{" "}
+                  In the same Cloudflare Tunnel page, open the{" "}
+                  <strong>Public Hostname</strong> tab &rarr; <strong>Add a public hostname</strong>:
+                  <ul className="mt-1 space-y-1 pl-4 list-disc">
+                    <li>
+                      <strong>Subdomain / Domain:</strong> e.g.{" "}
+                      <code className="font-mono-num">panel.yourdomain.com</code> or{" "}
+                      <code className="font-mono-num">wp.yourdomain.com</code>
+                    </li>
+                    <li>
+                      <strong>Service Type:</strong> <code className="font-mono-num">HTTP</code>
+                    </li>
+                    <li>
+                      <strong>URL:</strong> paste from the list on the left (e.g.{" "}
+                      <code className="font-mono-num">127.0.0.1:1111</code> for PaneRust or{" "}
+                      <code className="font-mono-num">127.0.0.1:8086</code> for WordPress).
+                    </li>
+                  </ul>
+                </li>
+                <li>
+                  <strong className="text-[var(--ink-primary)]">Done:</strong> Cloudflare
+                  automatically creates the DNS record and HTTPS certificate. You can add as many
+                  domains/subdomains as you want using that single tunnel.
+                </li>
+              </ol>
+            </div>
+          </div>
+
+          {/* Tunnel Logs */}
+          <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] overflow-hidden flex flex-col">
+            <div className="px-3.5 py-2 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
+              <strong className="text-xs font-semibold">Cloudflare Tunnel Logs</strong>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => void loadAll(true)}
+                  className="inline-flex items-center gap-1 h-7 px-2 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[11px] font-medium cursor-pointer"
+                >
+                  <RefreshCw size={12} />
+                  <span>Refresh</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const now = new Date().toISOString();
+                    setTunnelLogsSince(now);
+                    void loadAll(true);
+                  }}
+                  className="inline-flex items-center gap-1 h-7 px-2 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[11px] font-medium cursor-pointer"
+                >
+                  <Eraser size={12} />
+                  <span>Clear</span>
+                </button>
+                {tunnelLogsSince && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTunnelLogsSince(undefined);
+                      void loadAll(true);
+                    }}
+                    className="h-7 px-2 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[11px] text-[var(--ink-secondary)] cursor-pointer"
+                  >
+                    Show all
+                  </button>
+                )}
+              </div>
+            </div>
+            <pre className="p-3 bg-[#182019] text-[#EEF1EB] text-[11px] font-mono-num overflow-auto max-h-[320px] m-0 whitespace-pre-wrap">
+              {tunnelLogs}
+            </pre>
+          </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
@@ -624,6 +940,45 @@ export function App() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {deleteTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Remove ${deleteTarget.domain}`}
+          className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-3"
+        >
+          <div className="bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-[4px] w-full max-w-md p-4 space-y-3">
+            <h3 className="text-sm font-semibold text-[var(--ink-primary)] m-0">
+              Remove domain &ldquo;{deleteTarget.domain}&rdquo;?
+            </h3>
+            <p className="text-xs text-[var(--ink-secondary)] m-0 leading-relaxed">
+              This will remove the reverse proxy route to{" "}
+              <code className="font-mono-num">{deleteTarget.target}</code> and reload Caddy. The
+              underlying app container will stay running.
+            </p>
+            <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+                className="h-8 px-3 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-medium cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => void confirmDeleteRoute()}
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[2px] border border-[var(--accent-rust)] bg-[var(--accent-rust)] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+              >
+                {deleting && <Loader2 size={13} className="animate-spin" />}
+                <span>{deleting ? "Removing..." : "Remove Domain"}</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
