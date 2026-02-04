@@ -24,6 +24,7 @@ import {
   CardsSkeleton,
   ConfirmModal,
   CopyButton,
+  GithubIcon,
   Modal,
   Panel,
   pushToast,
@@ -355,10 +356,11 @@ export function PluginsView({
                       }
                       target="_blank"
                       rel="noreferrer"
-                      className="btn-secondary text-xs px-2.5 py-1.5 inline-flex items-center gap-1.5"
+                      title={`GitHub: ${plugin.name}`}
+                      aria-label={`Open ${plugin.name} on GitHub`}
+                      className="btn-secondary w-8 h-8 inline-flex items-center justify-center p-0"
                     >
-                      <ExternalLink size={13} strokeWidth={1.75} aria-hidden="true" />
-                      <span>GitHub</span>
+                      <GithubIcon size={15} />
                     </a>
                     <Button
                       variant="secondary"
@@ -436,10 +438,11 @@ export function PluginsView({
                         }
                         target="_blank"
                         rel="noreferrer"
-                        className="btn-secondary text-xs px-2.5 py-1.5 inline-flex items-center gap-1.5"
+                        title={`GitHub: ${item.name}`}
+                        aria-label={`Open ${item.name} on GitHub`}
+                        className="btn-secondary w-8 h-8 inline-flex items-center justify-center p-0"
                       >
-                        <ExternalLink size={13} strokeWidth={1.75} aria-hidden="true" />
-                        <span>GitHub</span>
+                        <GithubIcon size={15} />
                       </a>
                       <Button
                         variant="secondary"
