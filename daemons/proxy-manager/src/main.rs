@@ -542,21 +542,54 @@ fn classify_dns(domain: &str, resolved: &[String], server_ip: Option<&str>) -> (
     }
 }
 
+async fn resolve_via_doh(domain: &str) -> Vec<String> {
+    let mut ips = BTreeSet::new();
+    for rtype in ["A", "AAAA"] {
+        let url = format!("https://cloudflare-dns.com/dns-query?name={domain}&type={rtype}");
+        if let Ok(out) = Command::new("curl")
+            .args([
+                "-fsS",
+                "--max-time",
+                "3",
+                "-H",
+                "accept: application/dns-json",
+                &url,
+            ])
+            .output()
+            .await
+            && out.status.success()
+            && let Ok(val) = serde_json::from_slice::<serde_json::Value>(&out.stdout)
+            && let Some(answers) = val.get("Answer").and_then(|a| a.as_array())
+        {
+            for ans in answers {
+                let Some(data) = ans.get("data").and_then(|d| d.as_str()) else {
+                    continue;
+                };
+                if data.parse::<IpAddr>().is_ok() {
+                    ips.insert(data.to_string());
+                }
+            }
+        }
+    }
+    ips.into_iter().collect()
+}
+
 async fn check_dns(
     Query(q): Query<DnsCheckQuery>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     let domain = validate_domain(&q.domain).map_err(|e| api_err(StatusCode::BAD_REQUEST, e))?;
-    let (lookup_res, server_ip) = tokio::join!(
-        tokio::net::lookup_host(format!("{domain}:80")),
-        detect_public_ip()
-    );
-    let mut ips = BTreeSet::new();
-    if let Ok(addrs) = lookup_res {
-        for addr in addrs {
-            ips.insert(addr.ip().to_string());
+    let (doh_ips, server_ip) = tokio::join!(resolve_via_doh(&domain), detect_public_ip());
+    let resolved = if !doh_ips.is_empty() {
+        doh_ips
+    } else {
+        let mut fallback = BTreeSet::new();
+        if let Ok(addrs) = tokio::net::lookup_host(format!("{domain}:80")).await {
+            for addr in addrs {
+                fallback.insert(addr.ip().to_string());
+            }
         }
-    }
-    let resolved: Vec<String> = ips.into_iter().collect();
+        fallback.into_iter().collect()
+    };
     let (status, message) = classify_dns(&domain, &resolved, server_ip.as_deref());
     Ok(Json(serde_json::json!({
         "domain": domain,
@@ -655,6 +688,199 @@ async fn get_logs(
     Ok(Json(serde_json::json!({ "logs": logs })))
 }
 
+#[derive(Debug, Deserialize)]
+struct TunnelTokenInput {
+    token: String,
+}
+
+fn normalize_tunnel_token(raw: &str) -> Result<String, String> {
+    let trimmed = raw.trim();
+    let token = if let Some((_, after)) = trimmed.rsplit_once("--token ") {
+        after.trim()
+    } else if let Some((_, after)) = trimmed.rsplit_once("service install ") {
+        after.trim()
+    } else {
+        trimmed
+    };
+    let clean = token.trim_matches(|c| c == '"' || c == '\'');
+    if clean.len() < 16 || clean.chars().any(char::is_whitespace) {
+        return Err("Invalid Cloudflare Tunnel token.".to_string());
+    }
+    Ok(clean.to_string())
+}
+
+fn render_tunnel_compose_yaml() -> &'static str {
+    "services:\n  cloudflared:\n    image: cloudflare/cloudflared:latest\n    container_name: panerust-proxy-tunnel\n    restart: unless-stopped\n    network_mode: host\n    env_file:\n      - .tunnel.env\n    command: tunnel --no-autoupdate run --token ${TUNNEL_TOKEN}\n    logging:\n      driver: json-file\n      options:\n        max-size: \"10m\"\n        max-file: \"3\"\n"
+}
+
+async fn detect_tunnel_status() -> String {
+    if let Ok(out) = Command::new("docker")
+        .args([
+            "ps",
+            "-a",
+            "--filter",
+            "name=^/panerust-proxy-tunnel$",
+            "--format",
+            "{{.State}}",
+        ])
+        .output()
+        .await
+        && out.status.success()
+    {
+        let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        if text.is_empty() {
+            return "not_created".to_string();
+        }
+        return text;
+    }
+    "unknown".to_string()
+}
+
+async fn read_tunnel_token(data_dir: &FsPath) -> Option<String> {
+    let raw = tokio::fs::read_to_string(data_dir.join(".tunnel.env")).await.ok()?;
+    raw.lines()
+        .find_map(|l| l.strip_prefix("TUNNEL_TOKEN="))
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
+}
+
+async fn run_tunnel_compose(data_dir: &FsPath, args: &[&str]) -> Result<String, String> {
+    let out = Command::new("docker")
+        .arg("compose")
+        .arg("-f")
+        .arg("tunnel-compose.yml")
+        .arg("-p")
+        .arg("panerust-proxy-tunnel")
+        .args(args)
+        .current_dir(data_dir)
+        .output()
+        .await
+        .map_err(|e| format!("Failed to invoke docker compose: {e}"))?;
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    let combined = format!("{stdout}{stderr}").trim().to_string();
+    if out.status.success() {
+        Ok(combined)
+    } else {
+        Err(if combined.is_empty() {
+            format!("docker compose exited with {}", out.status)
+        } else {
+            combined
+        })
+    }
+}
+
+async fn tunnel_status(State(state): State<AppState>) -> impl IntoResponse {
+    let token = read_tunnel_token(&state.data_dir).await;
+    let masked = token.as_ref().map(|t| {
+        if t.len() <= 12 {
+            "••••••••".to_string()
+        } else {
+            format!("{}••••{}", &t[..6], &t[t.len() - 6..])
+        }
+    });
+    Json(serde_json::json!({
+        "status": detect_tunnel_status().await,
+        "has_token": token.is_some(),
+        "masked_token": masked,
+    }))
+}
+
+async fn save_tunnel_token(
+    State(state): State<AppState>,
+    Json(input): Json<TunnelTokenInput>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    let token =
+        normalize_tunnel_token(&input.token).map_err(|e| api_err(StatusCode::BAD_REQUEST, e))?;
+    let _guard = state.op_lock.lock().await;
+    tokio::fs::create_dir_all(&state.data_dir)
+        .await
+        .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    let env_path = state.data_dir.join(".tunnel.env");
+    tokio::fs::write(&env_path, format!("TUNNEL_TOKEN={token}\n"))
+        .await
+        .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = tokio::fs::set_permissions(&env_path, std::fs::Permissions::from_mode(0o600)).await;
+    }
+    tokio::fs::write(
+        state.data_dir.join("tunnel-compose.yml"),
+        render_tunnel_compose_yaml(),
+    )
+    .await
+    .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    run_tunnel_compose(&state.data_dir, &["up", "-d", "--force-recreate"])
+        .await
+        .map_err(|e| api_err(StatusCode::BAD_GATEWAY, e))?;
+
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "status": detect_tunnel_status().await,
+    })))
+}
+
+async fn tunnel_action(
+    State(state): State<AppState>,
+    Path(action): Path<String>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    let _guard = state.op_lock.lock().await;
+    if read_tunnel_token(&state.data_dir).await.is_none() {
+        return Err(api_err(
+            StatusCode::BAD_REQUEST,
+            "Save your Cloudflare Tunnel token first.",
+        ));
+    }
+    tokio::fs::write(
+        state.data_dir.join("tunnel-compose.yml"),
+        render_tunnel_compose_yaml(),
+    )
+    .await
+    .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    let output = match action.as_str() {
+        "start" => run_tunnel_compose(&state.data_dir, &["up", "-d", "--remove-orphans"]).await,
+        "stop" => run_tunnel_compose(&state.data_dir, &["stop"]).await,
+        "restart" => run_tunnel_compose(&state.data_dir, &["restart"]).await,
+        _ => return Err(api_err(StatusCode::BAD_REQUEST, "Unsupported action.")),
+    }
+    .map_err(|e| api_err(StatusCode::BAD_GATEWAY, e))?;
+
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "status": detect_tunnel_status().await,
+        "output": output,
+    })))
+}
+
+async fn tunnel_logs(
+    State(state): State<AppState>,
+    Query(q): Query<LogsQuery>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    if !state.data_dir.join("tunnel-compose.yml").exists() {
+        return Ok(Json(serde_json::json!({ "logs": "Cloudflare Tunnel has not been started yet." })));
+    }
+    let tail = q.tail.clamp(10, 500).to_string();
+    let since_clean = q.since.as_deref().map(str::trim).filter(|s| {
+        !s.is_empty()
+            && s.len() <= 40
+            && s.chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | ':' | '.' | '+'))
+    });
+    let mut args = vec!["logs", "--no-color", "--tail", &tail];
+    if let Some(since) = since_clean {
+        args.push("--since");
+        args.push(since);
+    }
+    let logs = run_tunnel_compose(&state.data_dir, &args)
+        .await
+        .map_err(|e| api_err(StatusCode::BAD_GATEWAY, e))?;
+    Ok(Json(serde_json::json!({ "logs": logs })))
+}
+
 #[tokio::main]
 async fn main() {
     let data_dir = resolve_data_dir();
@@ -675,6 +901,10 @@ async fn main() {
         .route("/caddy/{action}", post(caddy_action))
         .route("/caddyfile", get(get_caddyfile))
         .route("/logs", get(get_logs))
+        .route("/tunnel/status", get(tunnel_status))
+        .route("/tunnel/token", post(save_tunnel_token))
+        .route("/tunnel/{action}", post(tunnel_action))
+        .route("/tunnel/logs", get(tunnel_logs))
         .with_state(state);
 
     let port: u16 = std::env::var("PROXY_MANAGER_PORT")
@@ -755,5 +985,18 @@ mod tests {
 
         let (s4, _) = classify_dns("none.example.com", &[], Some("43.157.243.48"));
         assert_eq!(s4, "unresolvable");
+    }
+
+    #[test]
+    fn tunnel_token_normalizes_full_cli_and_rejects_short() {
+        assert_eq!(
+            normalize_tunnel_token("cloudflared.exe service install eyJhIjoiMTIzNDU2Nzg5MDEyMzQ1NjcifQ==").unwrap(),
+            "eyJhIjoiMTIzNDU2Nzg5MDEyMzQ1NjcifQ=="
+        );
+        assert_eq!(
+            normalize_tunnel_token("docker run cloudflare/cloudflared:latest tunnel --no-autoupdate run --token eyJhIjoiMTIzNDU2Nzg5MDEyMzQ1NjcifQ==").unwrap(),
+            "eyJhIjoiMTIzNDU2Nzg5MDEyMzQ1NjcifQ=="
+        );
+        assert!(normalize_tunnel_token("short").is_err());
     }
 }
