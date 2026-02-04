@@ -251,9 +251,10 @@ export function UpdateModal({
               rel="noreferrer"
               title="View release on GitHub"
               aria-label="View release on GitHub"
-              className="w-9 h-9 rounded-[2px] inline-flex items-center justify-center border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] active:scale-95 transition-all"
+              className="h-9 px-3 rounded-[2px] inline-flex items-center justify-center gap-1.5 border border-[var(--border-subtle)] text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] active:scale-95 transition-all"
             >
-              <GithubIcon size={17} />
+              <GithubIcon size={15} />
+              <span>Release</span>
             </a>
 
             <div className="flex items-center gap-2">
