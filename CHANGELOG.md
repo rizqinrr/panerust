@@ -2,6 +2,16 @@
 
 All notable changes to PaneRust are documented in this file.
 
+## [0.1.12] - 2026-12-30
+
+### Added
+- **Cloudflare Tunnel Tab & Setup Guide (`proxy-manager` v0.1.2)**: Run `cloudflare/cloudflared` directly inside Proxy Manager with `TUNNEL_TOKEN` (`0600`), Start/Restart/Stop controls, Clear Logs, copyable local service URLs (`http://127.0.0.1:1111`, etc.), and a step-by-step Cloudflare Zero Trust guide.
+- **Real-Time Public DNS Check (`proxy-manager` v0.1.2)**: Queries Cloudflare DoH (`1.1.1.1`) first so DNS verification bypasses stale VPS `systemd-resolved` caches.
+- **Domain Removal Confirmation (`proxy-manager` v0.1.2)**: Added a confirmation dialog before deleting a domain route and reloading Caddy.
+
+### Changed
+- **Consistent GitHub Icons & Release Button**: Plugin cards now display a compact GitHub logo icon, and the PaneRust Update Modal links to GitHub Releases with a GitHub logo + `Release` label.
+
 ## [0.1.11] - 2026-12-30
 
 ### Added
