@@ -1433,9 +1433,9 @@ button:disabled {
   background-color: var(--sage-soft);
   color: var(--sage-ink);
   border: 1px solid #B7CEBC;
-  padding: 0.12rem 0.5rem;
+  padding: 0.2rem 0.6rem;
   border-radius: 999px;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 600;
 }
 
@@ -1472,10 +1472,10 @@ button:disabled {
 }
 
 .hero-install-head {
-  padding: 0.45rem 0.9rem;
+  padding: 0.6rem 1rem;
   background-color: #121813;
   border-bottom: 1px solid #273429;
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   color: #9FB0A1;
 }
 
@@ -1484,7 +1484,7 @@ button:disabled {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.75rem 0.9rem;
+  padding: 0.85rem 1rem;
 }
 
 .hero-install-cmd code {
@@ -1846,14 +1846,14 @@ button:disabled {
 }
 
 .feature-tag {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   color: var(--ink-secondary);
 }
 
 .feature-badge {
-  font-size: 0.7rem;
+  font-size: 0.76rem;
   font-weight: 600;
-  padding: 0.14rem 0.5rem;
+  padding: 0.25rem 0.6rem;
   border-radius: 2px;
   background-color: var(--sage-soft);
   color: var(--sage-ink);
@@ -1872,6 +1872,7 @@ button:disabled {
 }
 
 .section-tinted {
+  padding: 4.5rem 0;
   background-color: var(--bg-subtle);
   border-top: 1px solid var(--border-subtle);
   border-bottom: 1px solid var(--border-subtle);
@@ -1880,14 +1881,14 @@ button:disabled {
 .pillars-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1rem;
+  gap: 1.15rem;
 }
 
 .pillar-card {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: 4px;
-  padding: 1.35rem;
+  padding: 1.5rem;
 }
 
 .pillar-num {
