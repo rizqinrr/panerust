@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="../styles.css" />
@@ -21,9 +21,8 @@
 
     <header class="site-header">
       <div class="wrap header-inner">
-        <a href="../" class="brand-mark">
-          <span class="brand-square" aria-hidden="true">PR</span>
-          <span class="brand-name">PaneRust</span>
+        <a href="../" class="brand-mark" aria-label="PaneRust Home">
+          <span class="brand-wordmark">PaneRust</span>
         </a>
 
         <nav id="primary-nav" class="primary-nav" aria-label="Primary navigation">
@@ -249,10 +248,10 @@ sudo ufw status</pre>
           <section id="core-features" class="docs-section">
             <h2>4. Core Modules</h2>
             <ul>
-              <li><strong>Dashboard &amp; Telemetry:</strong> Host specs, live CPU/RAM/Disk/Swap/Load/Network counters, deduplicated physical partitions, listening TCP/UDP ports, and an All Containers live table with sparklines.</li>
-              <li><strong>Docker Manager &amp; Disk Cleanup:</strong> Inspect running/stopped containers, start/stop/restart with <code>protected_containers</code> confirmation, stream capped SSE logs, and safely prune Build Cache, Dangling/Unused Images, and Stopped Containers (volumes are always preserved).</li>
+              <li><strong>Dashboard &amp; Telemetry:</strong> Host specs, live CPU/RAM/Disk/Swap/Load/Network counters, deduplicated physical partitions, listening TCP/UDP ports, and an All Containers live table with sparklines. Post-login Argon2id memory is trimmed immediately via <code>malloc_trim(0)</code> on Linux glibc so idle RAM stays around 8–15 MiB.</li>
+              <li><strong>Docker Manager &amp; Disk Cleanup:</strong> Inspect running/stopped containers, start/stop/restart with <code>protected_containers</code> confirmation (typing exact container name required), stream capped SSE logs, and safely prune Build Cache, Dangling/Unused Images, and Stopped Containers (volumes are always preserved).</li>
               <li><strong>Backup File Manager:</strong> Sandboxed directory browser with streaming uploads (<code>500 MiB</code> free-space safety floor) and HTTP <code>Range</code> downloads.</li>
-              <li><strong>Settings &amp; App Cards:</strong> Manage admin credentials, timezone clock, <code>Public URL</code>, Auto-Detect Docker cards, and 1-click binary updates.</li>
+              <li><strong>Settings &amp; Service Cards (<code>apps.json</code>):</strong> Manage admin credentials, timezone clock, <code>Public URL</code>, Dashboard shortcut cards via <em>Auto-Detect Docker</em> (never deletes real containers), <code>protected_containers</code>, and 1-click SHA-256 verified updates.</li>
             </ul>
           </section>
 
@@ -267,19 +266,39 @@ sudo ufw status</pre>
 
             <h3>App Store (<code>app-templates</code> · Port 9924)</h3>
             <p>
-              1-click Docker Compose catalog for runtimes (PHP 8.4, Node.js 26 LTS, Python 3.14,
-              Nginx, Caddy), databases (PostgreSQL 18, MySQL 8.4 LTS, MariaDB 11.8 LTS, Redis 8),
-              admin tools (phpMyAdmin, Adminer), and self-hosted apps (Uptime Kuma 2, n8n, WordPress,
-              Nextcloud + MariaDB, and Immich Photos). Features live deploy terminal output, automatic
-              host/Docker port-conflict detection, auto-generated secrets, and Clear Logs.
+              1-click Docker Compose catalog with official brand SVG icons and direct GitHub links
+              for 16 official images: runtimes (PHP 8.4, Node.js 26 LTS, Python 3.14, Nginx, Caddy),
+              databases (PostgreSQL 18, MySQL 8.4 LTS, MariaDB 11.8 LTS, Redis 8), admin tools
+              (phpMyAdmin, Adminer with <code>host.docker.internal</code>), and self-hosted apps
+              (Uptime Kuma 2, n8n, WordPress + MariaDB, Nextcloud + MariaDB + Redis, and Immich
+              Photos). Features a live deploy terminal streaming <code>docker compose pull</code>
+              and <code>up -d</code>, automatic port-conflict checks, auto-generated secrets,
+              10 MB x 3 log rotation, and Clear Logs (<code>--since</code>).
             </p>
 
-            <h3>Proxy Manager (<code>proxy-manager</code> · Port 9925)</h3>
+            <h3>Proxy Manager &amp; Cloudflare Tunnel (<code>proxy-manager</code> · Port 9925)</h3>
             <p>
-              Caddy reverse proxy and custom domain manager with automatic Let's Encrypt HTTPS
-              certificates, live DNS A/AAAA check, WebSocket support, and auto-discovery of
-              PaneRust (<code>127.0.0.1:1111</code>) and active Docker container ports.
+              Manage custom domains in two ways from one plugin:
             </p>
+            <ul>
+              <li>
+                <strong>Caddy Reverse Proxy (Ports 80 &amp; 443):</strong> Add any domain, select
+                discovered targets (<code>127.0.0.1:1111</code> for PaneRust or any running Docker
+                container), and let Caddy issue Let's Encrypt HTTPS certificates automatically.
+                <strong>Check DNS</strong> queries Cloudflare DoH (<code>1.1.1.1</code>) directly to
+                bypass stale VPS DNS caches, compares against your VPS public IP, and detects
+                Cloudflare Proxy (orange cloud) ranges (set Cloudflare SSL/TLS to <strong>Full</strong>
+                or temporarily use <strong>DNS Only</strong> for first-time certificate issuance).
+              </li>
+              <li>
+                <strong>Cloudflare Tunnel (<code>cloudflared</code>, No Open Ports Needed):</strong>
+                Switch to the <strong>Cloudflare Tunnel</strong> tab, paste your Tunnel Token from
+                <em>Cloudflare Zero Trust &rarr; Networks &rarr; Tunnels</em>, and click
+                <strong>Save &amp; Run</strong>. Copy any discovered local service URL (such as
+                <code>http://127.0.0.1:1111</code> or <code>http://127.0.0.1:8086</code>) into
+                <em>Public Hostname</em> in Cloudflare Zero Trust.
+              </li>
+            </ul>
 
             <h3>Git Auto-Deploy (<code>git-deploy</code> · Port 9922)</h3>
             <p>
