@@ -84,47 +84,77 @@
     });
   });
 
-  // 4. Live Telemetry Simulation with explicit Pause control (R-39)
-  let simPaused = prefersReducedMotion;
-  const simPauseBtn = document.getElementById("sim-pause-btn");
+  // 4. Naturally flowing dashboard telemetry preview
   const cpuVal = document.getElementById("sim-cpu-val");
   const cpuBar = document.getElementById("sim-cpu-bar");
+  const loadVal = document.getElementById("sim-load-val");
   const tempVal = document.getElementById("sim-temp-val");
   const ramVal = document.getElementById("sim-ram-val");
   const ramBar = document.getElementById("sim-ram-bar");
 
   const telemetrySamples = [
-    { cpu: 18.4, temp: 47.0, load: 0.34, ram: 1.9, ramRatio: 0.59 },
-    { cpu: 24.1, temp: 48.5, load: 0.41, ram: 1.95, ramRatio: 0.61 },
-    { cpu: 14.8, temp: 46.2, load: 0.29, ram: 1.88, ramRatio: 0.58 },
-    { cpu: 31.6, temp: 50.1, load: 0.52, ram: 2.02, ramRatio: 0.63 },
+    { cpu: 14.2, temp: 46.5, load: 0.28, ram: 1.18, ramRatio: 0.295 },
+    { cpu: 19.6, temp: 47.4, load: 0.35, ram: 1.22, ramRatio: 0.305 },
+    { cpu: 11.8, temp: 45.9, load: 0.24, ram: 1.16, ramRatio: 0.29 },
+    { cpu: 23.4, temp: 48.2, load: 0.42, ram: 1.25, ramRatio: 0.312 },
   ];
   let sampleIdx = 0;
 
-  const updatePauseUi = () => {
-    if (!simPauseBtn) return;
-    simPauseBtn.setAttribute("aria-pressed", String(simPaused));
-    simPauseBtn.textContent = simPaused ? "Resume Live Sim" : "Pause Live Sim";
-  };
-  updatePauseUi();
-
-  if (simPauseBtn) {
-    simPauseBtn.addEventListener("click", () => {
-      simPaused = !simPaused;
-      updatePauseUi();
-    });
+  if (!prefersReducedMotion && (cpuVal || ramVal)) {
+    window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      sampleIdx = (sampleIdx + 1) % telemetrySamples.length;
+      const s = telemetrySamples[sampleIdx];
+      if (cpuVal) cpuVal.textContent = `${s.cpu.toFixed(1)}%`;
+      if (cpuBar) cpuBar.style.transform = `scaleX(${s.cpu / 100})`;
+      if (loadVal) loadVal.textContent = `Load ${s.load.toFixed(2)} · 2 vCPU`;
+      if (tempVal) tempVal.textContent = `${s.temp.toFixed(1)} °C`;
+      if (ramVal) ramVal.textContent = `${s.ram.toFixed(2)} / 4.0 GB`;
+      if (ramBar) ramBar.style.transform = `scaleX(${s.ramRatio})`;
+    }, 3200);
   }
 
-  window.setInterval(() => {
-    if (simPaused || document.visibilityState !== "visible") return;
-    sampleIdx = (sampleIdx + 1) % telemetrySamples.length;
-    const s = telemetrySamples[sampleIdx];
-    if (cpuVal) cpuVal.textContent = `${s.cpu.toFixed(1)}%`;
-    if (cpuBar) cpuBar.style.transform = `scaleX(${s.cpu / 100})`;
-    if (tempVal) tempVal.textContent = `Temp: ${s.temp.toFixed(1)}°C · Load ${s.load.toFixed(2)}`;
-    if (ramVal) ramVal.textContent = `${s.ram.toFixed(2)} / 3.2 GiB`;
-    if (ramBar) ramBar.style.transform = `scaleX(${s.ramRatio})`;
-  }, 2400);
+  // Hero 1-click copy target helper
+  document.querySelectorAll("[data-copy-target]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const targetId = btn.getAttribute("data-copy-target");
+      const targetEl = targetId ? document.getElementById(targetId) : null;
+      const text = targetEl ? (targetEl.textContent || "").trim() : "";
+      if (!text) return;
+      let copied = false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          copied = true;
+        }
+      } catch {
+        copied = false;
+      }
+      if (!copied) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.top = "-9999px";
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          copied = document.execCommand("copy");
+        } catch {
+          copied = false;
+        }
+        document.body.removeChild(ta);
+      }
+      const label = btn.querySelector("span");
+      if (copied && label) {
+        const prev = label.textContent;
+        label.textContent = "Copied";
+        window.setTimeout(() => {
+          label.textContent = prev || "Copy";
+        }, 1800);
+      }
+    });
+  });
 
   // 5. Interactive Battery Guard Toggle
   const conservationBtn = document.getElementById("sim-conservation-btn");
