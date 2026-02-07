@@ -397,10 +397,9 @@ sudo systemctl restart panerust</pre>
 
             <div class="code-card">
               <div class="code-card-head">
-                <span class="mono">bash · generate a new admin password hash via CLI</span>
+                <span class="mono">bash · reset forgotten admin username or password via CLI</span>
               </div>
-              <pre class="code-block mono">/opt/panerust/panerust hash-password
-# Paste the resulting Argon2 hash into /opt/panerust/settings.json ("password_hash"), then:
+              <pre class="code-block mono">sudo /opt/panerust/panerust reset-admin
 sudo systemctl restart panerust</pre>
             </div>
           </section>
