@@ -225,6 +225,29 @@ impl SettingsStore {
         })
     }
 
+    pub fn reset_admin_credentials(
+        &self,
+        new_username: Option<&str>,
+        new_password: &str,
+    ) -> Result<String, AppError> {
+        if new_password.len() < 6 {
+            return Err(AppError::BadRequest(
+                "Password must be at least 6 characters.".into(),
+            ));
+        }
+        let updated_hash = hash_password(new_password).map_err(AppError::Internal)?;
+        let mut guard = self.inner.write().unwrap_or_else(|e| e.into_inner());
+        let mut candidate = guard.clone();
+        if let Some(u) = new_username.map(str::trim).filter(|u| !u.is_empty()) {
+            candidate.admin_username = u.to_string();
+        }
+        candidate.admin_password_hash = updated_hash;
+        candidate.default_password_active = false;
+        write_secure_json(&self.path, &candidate)?;
+        *guard = candidate.clone();
+        Ok(candidate.admin_username)
+    }
+
     pub fn disabled_plugins(&self) -> Vec<String> {
         self.inner
             .read()
