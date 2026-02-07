@@ -30,6 +30,8 @@ struct ProxyRoute {
     https: bool,
     websocket: bool,
     enabled: bool,
+    #[serde(default)]
+    redirect_www: bool,
     created_at: u64,
 }
 
@@ -45,6 +47,8 @@ struct RouteInput {
     websocket: bool,
     #[serde(default = "default_true")]
     enabled: bool,
+    #[serde(default)]
+    redirect_www: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -165,7 +169,7 @@ fn render_caddyfile(routes: &[ProxyRoute]) -> String {
         out.push_str(":80 {\n  respond \"PaneRust Proxy Manager is running. Add a domain route in the panel.\" 200\n}\n");
         return out;
     }
-    for r in enabled {
+    for r in &enabled {
         let site = if r.https {
             r.domain.clone()
         } else {
@@ -184,6 +188,22 @@ fn render_caddyfile(routes: &[ProxyRoute]) -> String {
             ));
         }
         out.push_str("}\n\n");
+        if r.redirect_www && !r.domain.starts_with("www.") {
+            let www_domain = format!("www.{}", r.domain);
+            let has_explicit_www = enabled.iter().any(|other| other.domain == www_domain);
+            if !has_explicit_www {
+                let www_site = if r.https {
+                    www_domain
+                } else {
+                    format!("http://{www_domain}")
+                };
+                let scheme = if r.https { "https" } else { "http" };
+                out.push_str(&format!(
+                    "{www_site} {{\n  redir {scheme}://{}{{uri}} permanent\n}}\n\n",
+                    r.domain
+                ));
+            }
+        }
     }
     out
 }
@@ -321,6 +341,7 @@ async fn create_route(
             format!("Domain '{domain}' already exists."),
         ));
     }
+    let redirect_www = input.redirect_www && !domain.starts_with("www.");
     let route = ProxyRoute {
         id: slug_from_domain(&domain),
         domain,
@@ -329,6 +350,7 @@ async fn create_route(
         https: input.https,
         websocket: input.websocket,
         enabled: input.enabled,
+        redirect_www,
         created_at: now_unix(),
     };
     routes.push(route.clone());
@@ -357,12 +379,14 @@ async fn update_route(
     let Some(pos) = routes.iter().position(|r| r.id == id) else {
         return Err(api_err(StatusCode::NOT_FOUND, "Route not found."));
     };
+    let redirect_www = input.redirect_www && !domain.starts_with("www.");
     routes[pos].domain = domain;
     routes[pos].target = target;
     routes[pos].label = input.label.trim().to_string();
     routes[pos].https = input.https;
     routes[pos].websocket = input.websocket;
     routes[pos].enabled = input.enabled;
+    routes[pos].redirect_www = redirect_www;
     let updated = routes[pos].clone();
 
     persist_and_sync(&state.data_dir, &routes)
@@ -949,6 +973,7 @@ mod tests {
                 https: true,
                 websocket: true,
                 enabled: true,
+                redirect_www: true,
                 created_at: 0,
             },
             ProxyRoute {
@@ -959,12 +984,14 @@ mod tests {
                 https: true,
                 websocket: true,
                 enabled: false,
+                redirect_www: false,
                 created_at: 0,
             },
         ];
         let cfg = render_caddyfile(&routes);
         assert!(cfg.contains("wp.example.com {"));
         assert!(cfg.contains("reverse_proxy 127.0.0.1:8086"));
+        assert!(cfg.contains("www.wp.example.com {\n  redir https://wp.example.com{uri} permanent"));
         assert!(!cfg.contains("off.example.com"));
     }
 
