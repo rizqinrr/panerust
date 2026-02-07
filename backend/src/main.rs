@@ -32,6 +32,10 @@ async fn main() {
         run_hash_password_cli();
         return;
     }
+    if args.get(1).map(String::as_str) == Some("reset-admin") {
+        run_reset_admin_cli();
+        return;
+    }
 
     let cfg = match config::AppConfig::from_env() {
         Ok(c) => c,
@@ -94,6 +98,61 @@ fn run_hash_password_cli() {
         }
         Err(err) => {
             eprintln!("Gagal membuat hash: {err}");
+            std::process::exit(1);
+        }
+    }
+}
+
+fn run_reset_admin_cli() {
+    use std::io::{self, Write};
+    let cfg = match config::AppConfig::from_env() {
+        Ok(c) => c,
+        Err(err) => {
+            eprintln!("Failed to load configuration: {err}");
+            std::process::exit(1);
+        }
+    };
+    let store = settings::SettingsStore::load_or_init(&cfg);
+    let current_user = store.admin_username();
+    println!("Current admin username: {current_user}");
+    print!("New username [press Enter to keep '{current_user}']: ");
+    let _ = io::stdout().flush();
+
+    let mut username_input = String::new();
+    if io::stdin().read_line(&mut username_input).is_err() {
+        eprintln!("Failed to read username input.");
+        std::process::exit(1);
+    }
+    let next_username = {
+        let trimmed = username_input.trim();
+        if trimmed.is_empty() {
+            None
+        } else {
+            Some(trimmed.to_string())
+        }
+    };
+
+    let password = rpassword::prompt_password("New admin password (min 6 chars): ")
+        .expect("failed to read password from terminal");
+    if password.len() < 6 {
+        eprintln!("Password must be at least 6 characters.");
+        std::process::exit(1);
+    }
+    let confirm = rpassword::prompt_password("Confirm new password: ")
+        .expect("failed to read password confirmation");
+    if password != confirm {
+        eprintln!("Password confirmation does not match.");
+        std::process::exit(1);
+    }
+
+    match store.reset_admin_credentials(next_username.as_deref(), &password) {
+        Ok(final_user) => {
+            println!("\nUpdated admin credentials for '{final_user}'.");
+            println!("Restart the service to apply immediately:");
+            println!("  sudo systemctl restart panerust");
+        }
+        Err(err) => {
+            eprintln!("Failed to update credentials: {err:?}");
             std::process::exit(1);
         }
     }
