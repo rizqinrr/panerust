@@ -30,6 +30,7 @@ interface ProxyRoute {
   https: boolean;
   websocket: boolean;
   enabled: boolean;
+  redirect_www?: boolean;
   created_at: number;
 }
 
@@ -82,6 +83,7 @@ export function App() {
   const [httpsEnabled, setHttpsEnabled] = useState(true);
   const [wsEnabled, setWsEnabled] = useState(true);
   const [routeEnabled, setRouteEnabled] = useState(true);
+  const [redirectWww, setRedirectWww] = useState(false);
   const [dnsCheck, setDnsCheck] = useState<DnsResult | null>(null);
   const [checkingDns, setCheckingDns] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -154,6 +156,7 @@ export function App() {
     setHttpsEnabled(true);
     setWsEnabled(true);
     setRouteEnabled(true);
+    setRedirectWww(false);
     setDnsCheck(null);
     setFormErr(null);
     setModalOpen(true);
@@ -167,6 +170,7 @@ export function App() {
     setHttpsEnabled(r.https);
     setWsEnabled(r.websocket);
     setRouteEnabled(r.enabled);
+    setRedirectWww(Boolean(r.redirect_www));
     setDnsCheck(null);
     setFormErr(null);
     setModalOpen(true);
@@ -197,6 +201,7 @@ export function App() {
       https: httpsEnabled,
       websocket: wsEnabled,
       enabled: routeEnabled,
+      redirect_www: redirectWww,
     };
     try {
       if (editingId) {
@@ -920,6 +925,18 @@ export function App() {
                   />
                   <span>Enabled</span>
                 </label>
+                {!domain.trim().toLowerCase().startsWith("www.") && (
+                  <label className="inline-flex items-center gap-1.5 text-xs cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={redirectWww}
+                      onChange={(e) => setRedirectWww(e.target.checked)}
+                    />
+                    <span>
+                      Redirect <code className="font-mono-num">www.</code> &rarr; root
+                    </span>
+                  </label>
+                )}
               </div>
 
               <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
