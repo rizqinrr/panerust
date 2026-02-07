@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Lock } from "lucide-react";
 import { apiRequest, ApiError } from "../../lib/api";
 import type { AuthUser } from "../../lib/types";
-import { AlertBanner, Button, TextInput } from "../../components/ui";
+import { AlertBanner, Button, CopyButton, Modal, TextInput } from "../../components/ui";
 
 interface LoginViewProps {
   onSuccess: (user: AuthUser) => void;
@@ -13,6 +13,7 @@ export function LoginView({ onSuccess }: LoginViewProps) {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [forgotOpen, setForgotOpen] = useState(false);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -47,7 +48,7 @@ export function LoginView({ onSuccess }: LoginViewProps) {
             <Lock size={16} strokeWidth={1.75} aria-hidden="true" />
           </div>
           <div>
-            <h1 className="text-base font-semibold text-[var(--ink-primary)] leading-tight">
+            <h1 className="font-display text-lg font-extrabold tracking-[-0.04em] text-[var(--ink-primary)] leading-tight">
               PaneRust
             </h1>
             <p className="text-xs text-[var(--ink-secondary)]">Sign in to server control panel</p>
@@ -80,8 +81,55 @@ export function LoginView({ onSuccess }: LoginViewProps) {
           <Button type="submit" variant="primary" loading={busy} className="w-full">
             {busy ? "Verifying credentials..." : "Sign In"}
           </Button>
+
+          <div className="text-center pt-1">
+            <button
+              type="button"
+              onClick={() => setForgotOpen(true)}
+              className="text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] underline bg-transparent border-0 cursor-pointer"
+            >
+              Forgot username or password?
+            </button>
+          </div>
         </form>
       </div>
+
+      <Modal
+        open={forgotOpen}
+        title="Reset Admin Account via SSH"
+        titleId="forgot-account-modal-title"
+        onClose={() => setForgotOpen(false)}
+      >
+        <div className="space-y-3 text-xs text-[var(--ink-secondary)] leading-relaxed">
+          <p className="m-0">
+            For server security, admin credentials can only be recovered by someone with SSH
+            access to your VPS. Run these commands on the server:
+          </p>
+          <div className="space-y-1.5">
+            <p className="font-medium text-[var(--ink-primary)] m-0">
+              1. Show current username &amp; set a new username / password:
+            </p>
+            <div className="flex items-center justify-between gap-2 px-3 py-2 bg-[#182019] text-[#EEF1EB] rounded-[4px] font-mono-num">
+              <code>sudo /opt/panerust/panerust reset-admin</code>
+              <CopyButton value="sudo /opt/panerust/panerust reset-admin" label="Copy reset command" />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <p className="font-medium text-[var(--ink-primary)] m-0">
+              2. Restart PaneRust to apply immediately:
+            </p>
+            <div className="flex items-center justify-between gap-2 px-3 py-2 bg-[#182019] text-[#EEF1EB] rounded-[4px] font-mono-num">
+              <code>sudo systemctl restart panerust</code>
+              <CopyButton value="sudo systemctl restart panerust" label="Copy restart command" />
+            </div>
+          </div>
+          <div className="flex justify-end pt-2 border-t border-[var(--border-subtle)]">
+            <Button variant="secondary" onClick={() => setForgotOpen(false)}>
+              Close
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </main>
   );
 }
