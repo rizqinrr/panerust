@@ -35,21 +35,13 @@ export function Sidebar({
 }: SidebarProps) {
   return (
     <aside className="hidden md:flex md:flex-col md:w-56 md:shrink-0 sticky top-0 h-dvh bg-[var(--bg-surface)] border-r border-[var(--border-subtle)]">
-      <div className="h-14 px-4 flex items-center gap-2.5 border-b border-[var(--border-subtle)]">
-        <span
-          aria-hidden="true"
-          className="w-7 h-7 rounded-[2px] bg-[var(--sage-primary)] border border-[#243F2C] text-white font-mono-num text-xs font-semibold flex items-center justify-center shrink-0"
-        >
-          PR
+      <div className="h-14 px-4 flex items-center justify-between gap-2 border-b border-[var(--border-subtle)]">
+        <span className="font-display text-[1.25rem] font-extrabold tracking-[-0.045em] text-[var(--ink-primary)] leading-none">
+          PaneRust
         </span>
-        <div className="min-w-0">
-          <span className="block text-sm font-semibold text-[var(--ink-primary)] leading-tight">
-            PaneRust
-          </span>
-          <span className="block text-xs font-mono-num text-[var(--ink-secondary)]">
-            v{version}
-          </span>
-        </div>
+        <span className="text-[11px] font-mono-num text-[var(--ink-secondary)]">
+          v{version}
+        </span>
       </div>
 
       <nav aria-label="Main navigation" className="flex-1 overflow-y-auto p-3 space-y-1">
