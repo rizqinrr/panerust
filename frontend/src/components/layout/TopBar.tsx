@@ -28,19 +28,15 @@ export function TopBar({
   return (
     <header className="sticky top-0 z-30 min-h-14 py-2 bg-[var(--bg-surface)] border-b border-[var(--border-subtle)] px-4 sm:px-6 flex flex-wrap items-center justify-between gap-2">
       <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
-        <span
-          aria-hidden="true"
-          className="md:hidden w-7 h-7 rounded-[2px] bg-[var(--sage-primary)] border border-[#243F2C] text-white font-mono-num text-xs font-semibold flex items-center justify-center shrink-0"
-        >
-          PR
-        </span>
         {pluginMeta && (
           <Button variant="secondary" size="sm" onClick={pluginMeta.onBack}>
             <ArrowLeft size={14} strokeWidth={1.75} aria-hidden="true" />
             <span>All Plugins</span>
           </Button>
         )}
-        <h1 className="text-base font-semibold text-[var(--ink-primary)] truncate">{title}</h1>
+        <h1 className="font-display text-base font-bold tracking-[-0.025em] text-[var(--ink-primary)] truncate">
+          {title}
+        </h1>
         {pluginMeta && (
           <div className="flex items-center gap-1.5">
             <StatusBadge tone="neutral">v{pluginMeta.version}</StatusBadge>
