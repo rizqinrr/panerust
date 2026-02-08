@@ -94,7 +94,7 @@
     {
       "id": "proxy-manager",
       "name": "Proxy Manager",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "category": "Networking",
       "description": "Caddy reverse proxy and custom domain manager with automatic Let's Encrypt HTTPS certificates, target auto-discovery, and live DNS check.",
       "author": "PaneRust",
