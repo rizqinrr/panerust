@@ -12,7 +12,7 @@ describe("isPrivateHost", () => {
   });
 
   it("does not flag public IPs or domains", () => {
-    expect(isPrivateHost("43.157.243.48")).toBe(false);
+    expect(isPrivateHost("203.0.113.10")).toBe(false);
     expect(isPrivateHost("172.32.0.1")).toBe(false);
     expect(isPrivateHost("panel.example.com")).toBe(false);
   });
@@ -20,8 +20,8 @@ describe("isPrivateHost", () => {
 
 describe("resolveReachableUrl", () => {
   it("rewrites private VPC IP to current public host", () => {
-    expect(resolveReachableUrl("http://10.11.36.28:3456", "43.157.243.48")).toBe(
-      "http://43.157.243.48:3456",
+    expect(resolveReachableUrl("http://10.11.36.28:3456", "203.0.113.10")).toBe(
+      "http://203.0.113.10:3456",
     );
     expect(resolveReachableUrl("http://192.168.1.50:2283/", "panel.example.com")).toBe(
       "http://panel.example.com:2283",
@@ -29,7 +29,7 @@ describe("resolveReachableUrl", () => {
   });
 
   it("leaves public URLs and LAN-to-LAN URLs untouched", () => {
-    expect(resolveReachableUrl("https://app.example.com", "43.157.243.48")).toBe(
+    expect(resolveReachableUrl("https://app.example.com", "203.0.113.10")).toBe(
       "https://app.example.com",
     );
     expect(resolveReachableUrl("http://192.168.1.50:2283", "192.168.1.10")).toBe(
