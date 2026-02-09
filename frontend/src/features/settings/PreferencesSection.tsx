@@ -100,7 +100,7 @@ export function PreferencesSection({
                   type="url"
                   mono
                   label="Public URL (optional)"
-                  placeholder="https://panel.example.com or http://43.157.243.48:1111"
+                  placeholder="https://panel.example.com or http://203.0.113.10:1111"
                   value={publicUrl}
                   disabled={busy}
                   onChange={(e) => setPublicUrl(e.target.value)}
