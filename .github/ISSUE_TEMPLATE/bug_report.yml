@@ -1,0 +1,45 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in PaneRust or an official plugin
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear and concise description of the bug.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Go to '...'
+        2. Click '...'
+        3. See error '...'
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: PaneRust Version
+      placeholder: "e.g. v0.1.13"
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Host OS & Docker Version
+      placeholder: "e.g. Ubuntu 24.04 LTS x86_64, Docker 29.x"
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs
+      description: Output from `sudo journalctl -u panerust -n 50 --no-pager` (redact any secrets or IPs).
+      render: shell
