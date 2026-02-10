@@ -46,4 +46,4 @@ bash -n deploy/*.sh
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under the [MIT License](LICENSE).
+By contributing (including Pull Requests and Issues), you agree that your contributions will be licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE) (personal & non-commercial use; commercial use and resale prohibited without written permission from the copyright holder).
