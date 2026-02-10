@@ -1,0 +1,30 @@
+name: Feature or Plugin Request
+description: Suggest an improvement to PaneRust Core or propose a new opt-in plugin
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Where does this belong?
+      options:
+        - Opt-in Plugin (preferred for extra services/integrations)
+        - PaneRust Core (Dashboard, Docker, Files, Settings)
+        - Installer / Documentation
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Use Case
+      description: What problem does this solve on a small VPS or home server?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe how you envision it working while keeping PaneRust lightweight (~8 MiB idle RAM).
+    validations:
+      required: true
