@@ -18,7 +18,8 @@ examples/plugins/*/ui-src/node_modules/
 npm-debug.log*
 *.tsbuildinfo
 
-# Editor / OS
+# Editor / OS / Local tooling
 .DS_Store
 *.swp
 *.swo
+.impeccable/
