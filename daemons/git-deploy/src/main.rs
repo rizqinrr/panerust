@@ -235,6 +235,20 @@ async fn github_callback(
     State(state): State<AppState>,
     Query(q): Query<GithubCallbackQuery>,
 ) -> Result<Redirect, ApiErr> {
+    if let Some(inst_id) = q.installation_id {
+        let mut list = state.providers.lock().await;
+        let idx = q
+            .state
+            .as_deref()
+            .and_then(|sid| list.iter().position(|p| p.id == sid))
+            .or_else(|| list.iter().rposition(|p| p.kind == "github-app" && p.installation_id == 0));
+        if let Some(i) = idx {
+            list[i].installation_id = inst_id;
+        }
+        state.save_providers(&list).await;
+        return Ok(Redirect::temporary("/plugins/git-deploy"));
+    }
+
     if let Some(code) = q.code.as_deref().filter(|s| !s.is_empty()) {
         let conv = exchange_manifest_code(code)
             .await
@@ -260,20 +274,6 @@ async fn github_callback(
             "https://github.com/apps/{slug}/installations/new?state={provider_id}"
         );
         return Ok(Redirect::temporary(&install_url));
-    }
-
-    if let Some(inst_id) = q.installation_id {
-        let mut list = state.providers.lock().await;
-        let idx = q
-            .state
-            .as_deref()
-            .and_then(|sid| list.iter().position(|p| p.id == sid))
-            .or_else(|| list.iter().rposition(|p| p.kind == "github-app" && p.installation_id == 0));
-        if let Some(i) = idx {
-            list[i].installation_id = inst_id;
-        }
-        state.save_providers(&list).await;
-        return Ok(Redirect::temporary("/plugins/git-deploy"));
     }
 
     Ok(Redirect::temporary("/plugins/git-deploy"))
