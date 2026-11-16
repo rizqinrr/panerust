@@ -331,6 +331,10 @@
         const manifestJson = JSON.stringify({
           name: `PaneRust-${today}-${rand}`,
           url: origin,
+          hook_attributes: {
+            url: `${origin}/api/plugins/git-deploy/proxy/github/webhook`,
+            active: false,
+          },
           redirect_url: callbackUrl,
           callback_urls: [callbackUrl],
           public: false,
