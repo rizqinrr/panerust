@@ -1,5 +1,6 @@
 use std::{
-    fs,
+    fs::File,
+    io::Read,
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -29,17 +30,16 @@ pub fn slugify(raw: &str) -> String {
 
 pub fn generate_secret_hex() -> String {
     let mut buf = [0u8; 16];
-    if let Ok(bytes) = fs::read("/dev/urandom") {
-        for (i, b) in bytes.into_iter().take(16).enumerate() {
-            buf[i] = b;
+    if let Ok(mut f) = File::open("/dev/urandom") {
+        if f.read_exact(&mut buf).is_ok() {
+            return buf.iter().map(|b| format!("{b:02x}")).collect();
         }
-    } else {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0);
-        buf.copy_from_slice(&nanos.to_le_bytes());
     }
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    buf.copy_from_slice(&nanos.to_le_bytes());
     buf.iter().map(|b| format!("{b:02x}")).collect()
 }
 
@@ -182,5 +182,12 @@ mod tests {
             mac,
             "f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8"
         );
+    }
+
+    #[test]
+    fn generate_secret_hex_returns_32_hex_chars_immediately() {
+        let s = generate_secret_hex();
+        assert_eq!(s.len(), 32);
+        assert!(s.chars().all(|c| c.is_ascii_hexdigit()));
     }
 }
