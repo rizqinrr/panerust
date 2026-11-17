@@ -50,6 +50,9 @@ pub async fn forward_to_plugin(
     }
 
     builder = builder.header(header::HOST, "localhost");
+    if !bytes.is_empty() {
+        builder = builder.header(header::CONTENT_LENGTH, bytes.len().to_string());
+    }
     if let Ok(user_val) = HeaderValue::from_str(admin_user) {
         builder = builder.header(HeaderName::from_static("x-panerust-user"), user_val);
     }
