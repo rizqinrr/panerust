@@ -64,7 +64,7 @@ export function PluginFrameView({ plugin, onBack }: PluginFrameViewProps) {
         <iframe
           title={`Antarmuka plugin ${plugin.name}`}
           src={`/api/plugins/${encodeURIComponent(plugin.id)}/ui`}
-          sandbox="allow-scripts allow-forms allow-same-origin"
+          sandbox="allow-scripts allow-forms allow-same-origin allow-top-navigation-by-user-activation allow-popups"
           width="100%"
           height="680"
           className="w-full min-h-[68dvh] border-0 block"
