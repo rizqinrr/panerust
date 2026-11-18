@@ -10,7 +10,7 @@ use tokio::{process::Command, sync::Mutex};
 
 use crate::{
     crypto::{generate_secret_hex, now_epoch},
-    github::run_git,
+    github::{resolve_provider_token, run_git},
     models::{DeploymentRecord, GitProvider, Project, Service},
 };
 
@@ -114,7 +114,7 @@ pub async fn execute_service_action(
     let lock = state.service_lock(service_id).await;
     let _guard = lock.lock().await;
 
-    let (svc, pat) = {
+    let (svc, provider_opt) = {
         let mut projects = state.projects.lock().await;
         let Some(proj) = projects.iter_mut().find(|p| p.id == project_id) else {
             return;
@@ -127,11 +127,16 @@ pub async fn execute_service_action(
         state.save_projects(&projects).await;
 
         let providers = state.providers.lock().await;
-        let pat = providers
+        let provider_opt = providers
             .iter()
             .find(|p| p.id == snapshot.provider_id)
-            .map(|p| p.token.clone());
-        (snapshot, pat)
+            .cloned();
+        (snapshot, provider_opt)
+    };
+
+    let pat = match provider_opt {
+        Some(ref prov) => resolve_provider_token(prov).await.ok(),
+        None => None,
     };
 
     let started = now_epoch();
@@ -305,30 +310,35 @@ pub async fn run_git_poller(state: AppState) {
         interval.tick().await;
         let now = now_epoch();
 
-        let items: Vec<(String, Service, Option<String>)> = {
+        let items: Vec<(String, Service, Option<GitProvider>)> = {
             let projects = state.projects.lock().await;
             let providers = state.providers.lock().await;
             let mut out = Vec::new();
             for p in projects.iter() {
                 for s in &p.services {
                     if s.autodeploy && s.trigger_type == "poll" && !s.repo_url.is_empty() {
-                        let pat = providers
+                        let prov = providers
                             .iter()
                             .find(|pr| pr.id == s.provider_id)
-                            .map(|pr| pr.token.clone());
-                        out.push((p.id.clone(), s.clone(), pat));
+                            .cloned();
+                        out.push((p.id.clone(), s.clone(), prov));
                     }
                 }
             }
             out
         };
 
-        for (proj_id, svc, pat) in items {
+        for (proj_id, svc, prov) in items {
             let prev = last_checked.get(&svc.id).copied().unwrap_or(0);
             if now.saturating_sub(prev) < svc.poll_interval_secs.max(30) {
                 continue;
             }
             last_checked.insert(svc.id.clone(), now);
+
+            let pat = match prov {
+                Some(ref pr) => resolve_provider_token(pr).await.ok(),
+                None => None,
+            };
 
             let ref_spec = format!("refs/heads/{}", svc.branch);
             let Ok(out) = run_git(&["ls-remote", &svc.repo_url, &ref_spec], None, pat.as_deref()).await else {
