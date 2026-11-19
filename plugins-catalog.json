@@ -46,7 +46,7 @@
     {
       "id": "git-deploy",
       "name": "Git Auto-Deploy",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "category": "CI/CD",
       "description": "Dokploy-style Projects, Services, GitHub Providers (Public & Private repos), Compose Deploy/Rebuild/Stop, .env editor, Deployment Logs, and Hybrid Self-Hosted Runner Webhook.",
       "author": "PaneRust",
