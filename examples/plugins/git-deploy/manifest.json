@@ -1,7 +1,7 @@
 {
   "id": "git-deploy",
   "name": "Git Auto-Deploy",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Dokploy-style Projects, Services, GitHub Providers, Compose Deployer, and Hybrid Self-Hosted Runner Webhook.",
   "author": "PaneRust",
   "sidebar_label": "Git Deploy",
