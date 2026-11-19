@@ -10,12 +10,16 @@ use axum::{
     body::Bytes,
     extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
+    response::Redirect,
     routing::{delete, get, patch, post},
 };
 use serde::Deserialize;
 
 use crypto::{ct_eq, generate_secret_hex, hmac_sha256_hex, now_epoch, slugify};
-use github::{RepoSummary, fetch_user_login, list_branches, list_repos};
+use github::{
+    RepoSummary, exchange_manifest_code, fetch_user_login, list_branches_for_provider,
+    list_repos_for_provider,
+};
 use models::{GitProvider, Project, PublicGitProvider, Service};
 use runner::{AppState, execute_service_action, resolve_compose_file, run_git_poller};
 
@@ -34,6 +38,13 @@ struct CreateProviderReq {
 #[derive(Deserialize)]
 struct BranchesQuery {
     repo: String,
+}
+
+#[derive(Deserialize)]
+struct GithubCallbackQuery {
+    code: Option<String>,
+    installation_id: Option<u64>,
+    state: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -110,6 +121,7 @@ async fn main() {
         .route("/providers/{id}", delete(delete_provider))
         .route("/providers/{id}/repos", get(get_provider_repos))
         .route("/providers/{id}/branches", get(get_provider_branches))
+        .route("/github/callback", get(github_callback))
         .route("/projects", get(get_projects).post(create_project))
         .route("/projects/{id}", delete(delete_project))
         .route("/projects/{pid}/services", post(create_service))
@@ -161,6 +173,10 @@ async fn create_provider(
         label,
         account_login: login,
         token,
+        app_id: 0,
+        app_slug: String::new(),
+        pem: String::new(),
+        installation_id: 0,
         created_at: now_epoch(),
     };
     let pub_view = PublicGitProvider::from(&provider);
@@ -184,14 +200,14 @@ async fn get_provider_repos(
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<Json<Vec<RepoSummary>>, ApiErr> {
-    let token = {
+    let provider = {
         let list = state.providers.lock().await;
         list.iter()
             .find(|p| p.id == id)
-            .map(|p| p.token.clone())
+            .cloned()
             .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, "Provider tidak ditemukan."))?
     };
-    let repos = list_repos(&token)
+    let repos = list_repos_for_provider(&provider)
         .await
         .map_err(|e| err_resp(StatusCode::BAD_GATEWAY, e))?;
     Ok(Json(repos))
@@ -202,17 +218,65 @@ async fn get_provider_branches(
     Path(id): Path<String>,
     Query(q): Query<BranchesQuery>,
 ) -> Result<Json<Vec<String>>, ApiErr> {
-    let token = {
+    let provider = {
         let list = state.providers.lock().await;
         list.iter()
             .find(|p| p.id == id)
-            .map(|p| p.token.clone())
+            .cloned()
             .ok_or_else(|| err_resp(StatusCode::NOT_FOUND, "Provider tidak ditemukan."))?
     };
-    let branches = list_branches(&token, &q.repo)
+    let branches = list_branches_for_provider(&provider, &q.repo)
         .await
         .map_err(|e| err_resp(StatusCode::BAD_GATEWAY, e))?;
     Ok(Json(branches))
+}
+
+async fn github_callback(
+    State(state): State<AppState>,
+    Query(q): Query<GithubCallbackQuery>,
+) -> Result<Redirect, ApiErr> {
+    if let Some(code) = q.code.as_deref().filter(|s| !s.is_empty()) {
+        let conv = exchange_manifest_code(code)
+            .await
+            .map_err(|e| err_resp(StatusCode::BAD_GATEWAY, e))?;
+        let provider_id = format!("ghapp-{}", &generate_secret_hex()[..6]);
+        let slug = conv.slug.clone();
+        let provider = GitProvider {
+            id: provider_id.clone(),
+            kind: "github-app".to_string(),
+            label: conv.name,
+            account_login: conv.owner_login,
+            token: String::new(),
+            app_id: conv.app_id,
+            app_slug: slug.clone(),
+            pem: conv.pem,
+            installation_id: 0,
+            created_at: now_epoch(),
+        };
+        let mut list = state.providers.lock().await;
+        list.push(provider);
+        state.save_providers(&list).await;
+        let install_url = format!(
+            "https://github.com/apps/{slug}/installations/new?state={provider_id}"
+        );
+        return Ok(Redirect::temporary(&install_url));
+    }
+
+    if let Some(inst_id) = q.installation_id {
+        let mut list = state.providers.lock().await;
+        let idx = q
+            .state
+            .as_deref()
+            .and_then(|sid| list.iter().position(|p| p.id == sid))
+            .or_else(|| list.iter().rposition(|p| p.kind == "github-app" && p.installation_id == 0));
+        if let Some(i) = idx {
+            list[i].installation_id = inst_id;
+        }
+        state.save_providers(&list).await;
+        return Ok(Redirect::temporary("/plugins/git-deploy"));
+    }
+
+    Ok(Redirect::temporary("/plugins/git-deploy"))
 }
 
 async fn get_projects(State(state): State<AppState>) -> Json<Vec<Project>> {
