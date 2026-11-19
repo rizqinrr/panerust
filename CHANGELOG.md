@@ -2,6 +2,14 @@
 
 All notable changes to PaneRust are documented in this file.
 
+## [0.1.7] - 2026-12-28
+
+### Added
+- **1-Click GitHub App Manifest Connect (`git-deploy` v0.2.1)**: Connect GitHub accounts or organizations in 1 click using your existing browser GitHub session (Dokploy-style `GitHub App Manifest` + installation token JWT via `openssl`), while keeping Fine-Grained PAT as an optional fallback.
+
+### Fixed
+- **Create Project / Create Service Error Feedback**: Added `try/catch`, inline modal error messages, and loading button states to `git-deploy` creation modals.
+
 ## [0.1.6] - 2026-12-28
 
 ### Added
