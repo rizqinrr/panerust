@@ -324,37 +324,80 @@
       }
 
       function renderProviders(root) {
+        const origin = window.location.origin;
+        const callbackUrl = `${origin}/api/plugins/git-deploy/proxy/github/callback`;
+        const today = new Date().toISOString().slice(0, 10);
+        const rand = Math.random().toString(36).slice(2, 7);
+        const manifestJson = JSON.stringify({
+          name: `PaneRust-${today}-${rand}`,
+          url: origin,
+          redirect_url: callbackUrl,
+          callback_urls: [callbackUrl],
+          public: false,
+          request_oauth_on_install: true,
+          default_permissions: {
+            contents: "read",
+            metadata: "read",
+          },
+          default_events: ["push"],
+        });
+
         root.innerHTML = `
           <div class="card">
             <h1>Git Providers</h1>
-            <p style="margin-top:4px;">Hubungkan akun GitHub (Fine-Grained Personal Access Token, izin minimal: Contents Read &amp; Metadata Read) untuk memilih repo Private/Public langsung dari dropdown.</p>
-            <form id="provForm" class="form-grid" style="margin-top:14px;">
-              <div>
-                <label>Nama Label Akun</label>
-                <input id="pLabel" required placeholder="GitHub Personal / Kantor" />
-              </div>
-              <div>
-                <label>GitHub Personal Access Token (PAT)</label>
-                <input id="pToken" type="password" required placeholder="github_pat_..." class="mono" />
-              </div>
-              <div style="display:flex;align-items:flex-end;">
-                <button class="btn btn-primary" type="submit">Hubungkan GitHub</button>
-              </div>
-            </form>
+            <p style="margin-top:4px;">Hubungkan akun GitHub kamu 1-klik memakai sesi browser GitHub yang sudah login (gaya Dokploy), atau pakai token PAT manual.</p>
+
+            <div style="margin-top:14px;padding:14px;border:1px solid #b7cebc;background:var(--sage-soft);border-radius:8px;">
+              <h2 style="color:var(--sage-ink);">Connect GitHub (1-Click)</h2>
+              <p style="margin-bottom:10px;">Otomatis membuat GitHub App pribadi di akun/organisasi kamu dan memilih repository yang diizinkan.</p>
+              <form id="ghAppForm" target="_top" method="POST" action="https://github.com/settings/apps/new" class="row">
+                <input type="hidden" name="manifest" value="${esc(manifestJson)}" />
+                <input id="ghOrgInput" placeholder="Opsional: nama organization (kosongkan jika akun pribadi)" style="max-width:340px;" />
+                <button class="btn btn-primary" type="submit">Connect GitHub ↗</button>
+              </form>
+            </div>
+
+            <details style="margin-top:12px;">
+              <summary style="cursor:pointer;font-weight:600;color:var(--muted);">Atau hubungkan via Personal Access Token (PAT)</summary>
+              <form id="provForm" class="form-grid" style="margin-top:10px;">
+                <div>
+                  <label>Nama Label Akun</label>
+                  <input id="pLabel" required placeholder="GitHub Personal / Kantor" />
+                </div>
+                <div>
+                  <label>GitHub Personal Access Token (PAT)</label>
+                  <input id="pToken" type="password" required placeholder="github_pat_..." class="mono" />
+                </div>
+                <div style="display:flex;align-items:flex-end;">
+                  <button class="btn" type="submit">Simpan PAT</button>
+                </div>
+              </form>
+            </details>
           </div>
           <div class="card">
             <h2>Akun Terhubung (${state.providers.length})</h2>
             ${state.providers.length === 0 ? '<p>Belum ada akun GitHub terhubung.</p>' : state.providers.map((p) => `
               <div class="between" style="padding:10px 12px;border:1px solid var(--border);border-radius:6px;margin-top:8px;">
-                <div>
+                <div class="row">
                   <strong>${esc(p.label)}</strong>
                   <span class="badge active">@${esc(p.account_login)}</span>
                   <span class="badge">${esc(p.token_preview)}</span>
                 </div>
-                <button class="btn btn-danger" onclick="delProvider('${esc(p.id)}','${esc(p.label)}')">Hapus</button>
+                <div class="row">
+                  ${p.kind === "github-app" && p.installation_id === 0 ? `<a class="btn btn-primary" target="_top" href="https://github.com/apps/${esc(p.app_slug)}/installations/new?state=${esc(p.id)}">Install Repos ↗</a>` : ""}
+                  <button class="btn btn-danger" onclick="delProvider('${esc(p.id)}','${esc(p.label)}')">Hapus</button>
+                </div>
               </div>
             `).join("")}
           </div>`;
+
+        document.getElementById("ghAppForm").onsubmit = () => {
+          const org = document.getElementById("ghOrgInput").value.trim();
+          const form = document.getElementById("ghAppForm");
+          form.action = org
+            ? `https://github.com/organizations/${encodeURIComponent(org)}/settings/apps/new`
+            : "https://github.com/settings/apps/new";
+        };
 
         document.getElementById("provForm").onsubmit = async (e) => {
           e.preventDefault();
@@ -421,21 +464,35 @@
           <form id="newProjForm">
             <label>Nama Project</label>
             <input id="npName" required placeholder="IT Production / Homelab" />
+            <p id="npErr" class="hidden" style="margin-top:8px;color:var(--rust);font-size:12px;"></p>
             <div class="row" style="justify-content:flex-end;margin-top:14px;">
-              <button class="btn btn-primary" type="submit">Create</button>
+              <button id="npSubmit" class="btn btn-primary" type="submit">Create</button>
             </div>
           </form>
         `);
         document.getElementById("newProjForm").onsubmit = async (e) => {
           e.preventDefault();
-          const proj = await api("/projects", {
-            method: "POST",
-            body: JSON.stringify({ name: document.getElementById("npName").value }),
-          });
-          closeModal();
-          state.projectId = proj.id;
-          state.view = "project";
-          await refreshAll();
+          const btn = document.getElementById("npSubmit");
+          const errEl = document.getElementById("npErr");
+          errEl.classList.add("hidden");
+          btn.disabled = true;
+          btn.textContent = "Creating...";
+          try {
+            const proj = await api("/projects", {
+              method: "POST",
+              body: JSON.stringify({ name: document.getElementById("npName").value }),
+            });
+            closeModal();
+            state.projectId = proj.id;
+            state.view = "project";
+            await refreshAll();
+          } catch (err) {
+            errEl.textContent = err.message || "Gagal membuat project.";
+            errEl.classList.remove("hidden");
+          } finally {
+            btn.disabled = false;
+            btn.textContent = "Create";
+          }
         };
       };
 
@@ -498,27 +555,41 @@
                 <option value="raw">Raw Compose</option>
               </select>
             </div>
+            <p id="nsErr" class="hidden" style="margin-top:8px;color:var(--rust);font-size:12px;"></p>
             <div class="row" style="justify-content:flex-end;margin-top:14px;">
-              <button class="btn btn-primary" type="submit">Create Service</button>
+              <button id="nsSubmit" class="btn btn-primary" type="submit">Create Service</button>
             </div>
           </form>
         `);
         document.getElementById("newSvcForm").onsubmit = async (e) => {
           e.preventDefault();
-          const svc = await api(`/projects/${encodeURIComponent(pid)}/services`, {
-            method: "POST",
-            body: JSON.stringify({
-              name: document.getElementById("nsName").value,
-              source_type: document.getElementById("nsSrc").value,
-              provider_id: state.providers[0]?.id || "",
-            }),
-          });
-          closeModal();
-          state.projectId = pid;
-          state.serviceId = svc.id;
-          state.view = "service";
-          state.serviceTab = "general";
-          await refreshAll();
+          const btn = document.getElementById("nsSubmit");
+          const errEl = document.getElementById("nsErr");
+          errEl.classList.add("hidden");
+          btn.disabled = true;
+          btn.textContent = "Creating...";
+          try {
+            const svc = await api(`/projects/${encodeURIComponent(pid)}/services`, {
+              method: "POST",
+              body: JSON.stringify({
+                name: document.getElementById("nsName").value,
+                source_type: document.getElementById("nsSrc").value,
+                provider_id: state.providers[0]?.id || "",
+              }),
+            });
+            closeModal();
+            state.projectId = pid;
+            state.serviceId = svc.id;
+            state.view = "service";
+            state.serviceTab = "general";
+            await refreshAll();
+          } catch (err) {
+            errEl.textContent = err.message || "Gagal membuat service.";
+            errEl.classList.remove("hidden");
+          } finally {
+            btn.disabled = false;
+            btn.textContent = "Create Service";
+          }
         };
       };
 
