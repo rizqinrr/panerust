@@ -1,8 +1,10 @@
 pub mod manifest;
 pub mod proxy;
+pub mod supervisor;
 
 use std::{
     fs,
+    os::unix::fs::PermissionsExt,
     path::{Component, Path, PathBuf},
     process::Stdio,
     time::Duration,
@@ -16,6 +18,7 @@ use tokio::{
 use crate::error::AppError;
 
 pub use manifest::{PluginInfo, PluginManifest, PluginTransport, PluginsListResponse, validate_plugin_id};
+pub use supervisor::PluginSupervisor;
 
 const PROBE_TIMEOUT: Duration = Duration::from_millis(250);
 
@@ -167,7 +170,28 @@ impl PluginRegistry {
             ));
         }
 
-        let sha = expected_sha256.trim().to_lowercase();
+        let mut sha = expected_sha256.trim().to_lowercase();
+        if sha == "from-release"
+            && download_url.starts_with("https://github.com/rizqinrr/panerust/releases/")
+        {
+            let sha_url = format!("{download_url}.sha256");
+            let sha_dl = Command::new("curl")
+                .args(["-fsSL", "--max-time", "15", &sha_url])
+                .stdin(Stdio::null())
+                .output()
+                .await
+                .map_err(|e| AppError::ServiceUnavailable(format!("Gagal mengambil SHA256 rilis: {e}")))?;
+            if !sha_dl.status.success() {
+                return Err(AppError::ServiceUnavailable(
+                    "File .sha256 rilis plugin belum tersedia di GitHub Releases.".to_string(),
+                ));
+            }
+            sha = String::from_utf8_lossy(&sha_dl.stdout)
+                .split_whitespace()
+                .next()
+                .unwrap_or("")
+                .to_lowercase();
+        }
         if sha.len() != 64 || !sha.chars().all(|c| c.is_ascii_hexdigit()) {
             return Err(AppError::BadRequest("Format checksum SHA256 tidak valid.".to_string()));
         }
@@ -289,6 +313,10 @@ impl PluginRegistry {
         Ok(())
     }
 
+    pub fn plugin_dir_path(&self, id: &str) -> Result<PathBuf, AppError> {
+        self.plugin_dir(id)
+    }
+
     fn plugin_dir(&self, id: &str) -> Result<PathBuf, AppError> {
         let canonical_root = fs::canonicalize(&self.root)
             .map_err(|_| AppError::NotFound("Direktori plugins belum tersedia.".to_string()))?;
@@ -314,7 +342,11 @@ fn copy_dir_recursive(src: &Path, dst: &Path) -> std::io::Result<()> {
         if file_type.is_dir() {
             copy_dir_recursive(&entry.path(), &target)?;
         } else if file_type.is_file() {
-            fs::copy(entry.path(), target)?;
+            fs::copy(entry.path(), &target)?;
+            if let Ok(meta) = fs::metadata(entry.path()) {
+                let mode = meta.permissions().mode();
+                let _ = fs::set_permissions(&target, fs::Permissions::from_mode(mode));
+            }
         }
     }
     Ok(())
