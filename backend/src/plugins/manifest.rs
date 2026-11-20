@@ -31,6 +31,10 @@ pub struct PluginManifest {
     pub transport: PluginTransport,
     #[serde(default)]
     pub ui_entry: Option<String>,
+    #[serde(default)]
+    pub daemon_bin: Option<String>,
+    #[serde(default)]
+    pub daemon_args: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
