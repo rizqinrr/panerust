@@ -9,7 +9,7 @@ use crate::{
     config::AppConfig,
     docker::DockerService,
     files::FileVault,
-    plugins::PluginRegistry,
+    plugins::{PluginRegistry, PluginSupervisor},
     power::PowerController,
     settings::SettingsStore,
     system::SystemMonitor,
@@ -25,6 +25,7 @@ pub struct InnerState {
     pub docker: DockerService,
     pub files: FileVault,
     pub plugins: PluginRegistry,
+    pub supervisor: Arc<PluginSupervisor>,
     pub power: PowerController,
 }
 
@@ -37,6 +38,7 @@ impl AppState {
         let settings = SettingsStore::load_or_init(&config);
         let files = FileVault::new(config.data_dir.clone());
         let plugins = PluginRegistry::new(config.plugins_dir.clone());
+        let supervisor = Arc::new(PluginSupervisor::new());
         let power = PowerController::new(config.power_dry_run);
         let inner = InnerState {
             config,
@@ -48,6 +50,7 @@ impl AppState {
             docker: DockerService::new(),
             files,
             plugins,
+            supervisor,
             power,
         };
         Self(Arc::new(inner))
