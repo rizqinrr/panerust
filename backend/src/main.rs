@@ -44,6 +44,15 @@ async fn main() {
     let addr = format!("{}:{}", cfg.host, cfg.port);
     let app_state = state::AppState::new(cfg);
 
+    let startup_state = app_state.clone();
+    tokio::spawn(async move {
+        let disabled = startup_state.settings.disabled_plugins();
+        startup_state
+            .supervisor
+            .sync_all(&startup_state.plugins, &disabled)
+            .await;
+    });
+
     let app = Router::new()
         .nest("/api", routes::api_router())
         .fallback(static_assets::serve_spa)
