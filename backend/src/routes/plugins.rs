@@ -54,6 +54,9 @@ async fn install_plugin(
     State(state): State<AppState>,
     Json(payload): Json<InstallPluginRequest>,
 ) -> Result<Json<serde_json::Value>, AppError> {
+    if payload.upgrade {
+        state.supervisor.stop(&payload.id).await;
+    }
     state
         .plugins
         .install_from_catalog(
@@ -64,6 +67,15 @@ async fn install_plugin(
         )
         .await?;
     let _ = state.settings.set_plugin_enabled(&payload.id, true);
+    if let (Ok(manifest), Ok(dir)) = (
+        state.plugins.load_manifest(&payload.id),
+        state.plugins.plugin_dir_path(&payload.id),
+    ) {
+        state
+            .supervisor
+            .ensure_started(&payload.id, &dir, &manifest)
+            .await;
+    }
     Ok(Json(serde_json::json!({
         "ok": true,
         "id": payload.id
@@ -77,8 +89,15 @@ async fn toggle_plugin(
     Json(payload): Json<TogglePluginRequest>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     validate_plugin_id(&id)?;
-    let _ = state.plugins.load_manifest(&id)?;
+    let manifest = state.plugins.load_manifest(&id)?;
     state.settings.set_plugin_enabled(&id, payload.enabled)?;
+    if payload.enabled {
+        if let Ok(dir) = state.plugins.plugin_dir_path(&id) {
+            state.supervisor.ensure_started(&id, &dir, &manifest).await;
+        }
+    } else {
+        state.supervisor.stop(&id).await;
+    }
     Ok(Json(serde_json::json!({
         "ok": true,
         "id": id,
@@ -91,6 +110,7 @@ async fn uninstall_plugin(
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<Json<serde_json::Value>, AppError> {
+    state.supervisor.stop(&id).await;
     state.plugins.uninstall(&id)?;
     let _ = state.settings.set_plugin_enabled(&id, true);
     Ok(Json(serde_json::json!({ "ok": true, "id": id })))
