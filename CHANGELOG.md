@@ -2,6 +2,16 @@
 
 All notable changes to PaneRust are documented in this file.
 
+## [0.1.6] - 2026-12-28
+
+### Added
+- **Managed Plugin Daemon Supervisor**: Plugins declaring `daemon_bin` in `manifest.json` now auto-start on install/enable/startup and stop cleanly on disable/uninstall (zero SSH commands required).
+- **Dokploy-Style `git-deploy` Workspace (`v0.2.0`)**:
+  - **Git Providers**: Connect multiple GitHub accounts via Fine-Grained PAT (`providers.json` `0600`), auto-fetch repositories (Public & Private) & branches, and clone securely with ephemeral `GIT_ASKPASS`.
+  - **Projects -> Services**: Multi-service project hierarchy with live status indicators and auto-managed `/stacks/<id>/code` directories.
+  - **4-Tab Service Workspace**: `General` (Deploy, Rebuild, Stop, Autodeploy toggle, GitHub/Git URL/Raw Compose, Compose Preview, Trigger Type), `Environment` (`.env` editor), `Deployments` (last 10 builds + logs), and `Webhooks & Runner` (local webhook + `.github/workflows/deploy.yml` generator).
+- **All-in-One Release Plugin Package**: `git-deploy-linux-x86_64.tar.gz` bundles UI + `panerust-git-deploy` binary with `.sha256` verification.
+
 ## [0.1.5] - 2026-12-28
 
 ### Added
