@@ -1,11 +1,12 @@
 {
   "id": "git-deploy",
   "name": "Git Auto-Deploy",
-  "version": "0.1.0",
-  "description": "Hybrid GitHub Self-Hosted Runner local webhook, direct GitHub webhook, and lightweight Git polling auto-deployer.",
+  "version": "0.2.0",
+  "description": "Dokploy-style Projects, Services, GitHub Providers, Compose Deployer, and Hybrid Self-Hosted Runner Webhook.",
   "author": "PaneRust",
   "sidebar_label": "Git Deploy",
   "ui_entry": "ui/index.html",
+  "daemon_bin": "panerust-git-deploy",
   "transport": {
     "kind": "tcp",
     "port": 9922
