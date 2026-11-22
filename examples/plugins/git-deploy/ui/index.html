@@ -3,185 +3,901 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Git Auto-Deploy</title>
+    <title>PaneRust Git Auto-Deploy</title>
     <style>
       :root {
         --bg: #f6f7f4;
         --surface: #ffffff;
+        --subtle: #eef1eb;
         --border: #d8ddd3;
         --ink: #1a211b;
         --muted: #505b52;
         --sage: #3d6348;
         --sage-soft: #eaf1ec;
+        --sage-ink: #243f2c;
         --rust: #a8431e;
         --rust-soft: #fbeee9;
       }
       * { box-sizing: border-box; }
-      body { margin: 0; padding: 16px; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--ink); font-size: 13px; }
-      .card { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 16px; margin-bottom: 14px; }
-      h1 { margin: 0 0 4px; font-size: 16px; }
-      h2 { margin: 0 0 10px; font-size: 14px; }
-      p { margin: 0 0 10px; color: var(--muted); line-height: 1.5; }
-      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 10px; }
+      body {
+        margin: 0;
+        padding: 14px;
+        font-family: system-ui, -apple-system, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        font-size: 13px;
+      }
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-bottom: 14px;
+        padding: 10px 14px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+      }
+      .nav-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+      .tab-btn {
+        min-height: 34px;
+        padding: 0 12px;
+        border-radius: 6px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--muted);
+        font-weight: 600;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .tab-btn.active {
+        background: var(--sage-soft);
+        border-color: #b7cebc;
+        color: var(--sage-ink);
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 16px;
+        margin-bottom: 12px;
+      }
+      .grid-cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        gap: 12px;
+      }
+      .item-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 14px;
+        cursor: pointer;
+        transition: border-color 0.15s ease, transform 0.1s ease;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .item-card:hover { border-color: var(--sage); }
+      .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .between { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+      .form-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+      h1 { margin: 0; font-size: 16px; }
+      h2 { margin: 0 0 6px; font-size: 14px; }
+      p { margin: 0; color: var(--muted); line-height: 1.5; }
       label { display: block; font-size: 11px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
-      input, select { width: 100%; min-height: 36px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 4px; font-size: 13px; font-family: inherit; }
+      input, select, textarea {
+        width: 100%;
+        padding: 8px 10px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        font-size: 13px;
+        font-family: inherit;
+        background: var(--surface);
+        color: var(--ink);
+      }
+      textarea { font-family: ui-monospace, monospace; font-size: 12px; resize: vertical; }
       .mono { font-family: ui-monospace, monospace; }
-      .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-      button { min-height: 34px; padding: 0 12px; border-radius: 4px; font-size: 12px; font-weight: 600; cursor: pointer; border: 1px solid var(--border); background: var(--surface); color: var(--ink); }
-      button.primary { background: var(--sage); border-color: #243f2c; color: #fff; }
-      button.danger { background: var(--rust-soft); border-color: #e6b8a8; color: var(--rust); }
-      pre { margin: 8px 0 0; padding: 12px; background: #182019; color: #eef1eb; border-radius: 4px; font-family: ui-monospace, monospace; font-size: 12px; overflow-x: auto; white-space: pre-wrap; }
-      .badge { padding: 2px 8px; border-radius: 3px; font-size: 11px; font-family: ui-monospace, monospace; font-weight: 600; background: #eef1eb; color: var(--muted); }
-      .badge.success { background: var(--sage-soft); color: #243f2c; }
+      button.btn {
+        min-height: 34px;
+        padding: 0 12px;
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--ink);
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      button.btn:hover { background: var(--subtle); }
+      button.btn:active { transform: translateY(1px); }
+      button.btn-primary { background: var(--sage); border-color: var(--sage-ink); color: #fff; }
+      button.btn-primary:hover { background: #31513b; }
+      button.btn-danger { background: var(--rust-soft); border-color: #e6b8a8; color: var(--rust); }
+      button.btn-danger:hover { background: #f7dfd7; }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-size: 11px;
+        font-family: ui-monospace, monospace;
+        font-weight: 600;
+        background: var(--subtle);
+        color: var(--muted);
+      }
+      .badge.active, .badge.success { background: var(--sage-soft); color: var(--sage-ink); }
       .badge.failed { background: var(--rust-soft); color: var(--rust); }
-      .hidden { display: none; }
+      .dot { width: 8px; height: 8px; border-radius: 50%; background: #9aa59c; display: inline-block; }
+      .dot.active { background: #22a055; }
+      .dot.failed { background: var(--rust); }
+      pre {
+        margin: 8px 0 0;
+        padding: 12px;
+        background: #182019;
+        color: #eef1eb;
+        border-radius: 6px;
+        font-family: ui-monospace, monospace;
+        font-size: 12px;
+        overflow-x: auto;
+        white-space: pre-wrap;
+        max-height: 360px;
+      }
+      .modal-bg {
+        position: fixed;
+        inset: 0;
+        background: rgba(24, 32, 25, 0.5);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        z-index: 50;
+      }
+      .modal-box {
+        width: 100%;
+        max-width: 680px;
+        max-height: 86vh;
+        overflow-y: auto;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 18px;
+      }
+      .hidden { display: none !important; }
     </style>
   </head>
   <body>
-    <div id="offlineBox" class="card hidden">
-      <h1>Daemon panerust-git-deploy belum berjalan (127.0.0.1:9922)</h1>
-      <p>Jalankan binary ringan <code>panerust-git-deploy</code> di server agar Hybrid Runner Webhook &amp; Git Polling aktif:</p>
-      <pre>curl -fsSL https://github.com/rizqinrr/panerust/releases/latest/download/panerust-git-deploy-linux-x86_64 -o /opt/panerust/plugins/git-deploy/panerust-git-deploy
-chmod +x /opt/panerust/plugins/git-deploy/panerust-git-deploy
-GIT_DEPLOY_DATA_DIR=/opt/panerust/plugins/git-deploy /opt/panerust/plugins/git-deploy/panerust-git-deploy &amp;</pre>
-      <div class="row" style="margin-top: 12px;">
-        <button class="primary" type="button" onclick="loadProjects()">Cek Koneksi Lagi</button>
+    <header class="topbar">
+      <div class="row">
+        <strong>Git Auto-Deploy</strong>
+        <nav class="nav-tabs">
+          <button id="navProjects" class="tab-btn active" type="button">Projects</button>
+          <button id="navProviders" class="tab-btn" type="button">Git Providers</button>
+        </nav>
       </div>
-    </div>
-
-    <div id="mainApp" class="hidden">
-      <div class="card">
-        <h1>Tambah Project Auto-Deploy</h1>
-        <p>Mendukung <strong>Hybrid Self-Hosted Runner -&gt; Local Webhook</strong> (tanpa IP publik), Webhook GitHub langsung, maupun Git Polling berkala.</p>
-        <form id="addForm">
-          <div class="grid">
-            <div>
-              <label for="fName">Nama Project</label>
-              <input id="fName" required placeholder="infralens-app" />
-            </div>
-            <div>
-              <label for="fRepo">URL Repo Git (opsional untuk webhook)</label>
-              <input id="fRepo" placeholder="https://github.com/user/repo.git" class="mono" />
-            </div>
-            <div>
-              <label for="fBranch">Branch</label>
-              <input id="fBranch" value="main" class="mono" />
-            </div>
-            <div>
-              <label for="fDir">Direktori Kerja di Server</label>
-              <input id="fDir" required placeholder="/opt/stacks/my-app" class="mono" />
-            </div>
-            <div>
-              <label for="fCmd">Perintah Deploy</label>
-              <input id="fCmd" value="git pull &amp;&amp; docker compose up -d --build" class="mono" />
-            </div>
-            <div>
-              <label for="fPoll">Git Polling Outbound</label>
-              <select id="fPoll">
-                <option value="0">Nonaktif (pakai Runner / Webhook)</option>
-                <option value="60">Tiap 1 menit</option>
-                <option value="300">Tiap 5 menit</option>
-              </select>
-            </div>
-          </div>
-          <button class="primary" type="submit">Simpan Project</button>
-        </form>
+      <div class="row">
+        <span id="daemonBadge" class="badge">Connecting...</span>
       </div>
+    </header>
 
-      <div id="projectsList"></div>
+    <main id="appRoot"></main>
+
+    <div id="modalBg" class="modal-bg hidden">
+      <div class="modal-box">
+        <div class="between" style="margin-bottom: 12px;">
+          <h2 id="modalTitle">Preview</h2>
+          <button class="btn" type="button" onclick="closeModal()">Tutup</button>
+        </div>
+        <div id="modalBody"></div>
+      </div>
     </div>
 
     <script>
       const API = "/api/plugins/git-deploy/proxy";
+      const state = {
+        view: "projects", // projects | providers | project | service
+        providers: [],
+        projects: [],
+        projectId: null,
+        serviceId: null,
+        serviceTab: "general", // general | env | deployments | webhooks
+        projectFilter: "",
+        reposCache: {},
+        branchesCache: {},
+        selectedDeployId: null,
+        showEnvPlain: false,
+      };
 
-      function buildRunnerYaml(p) {
-        return `name: Auto-Deploy via PaneRust\n\non:\n  push:\n    branches: ["${p.branch}"]\n\njobs:\n  trigger-local:\n    runs-on: self-hosted\n    steps:\n      - name: Trigger PaneRust Git Auto-Deploy\n        run: |\n          curl -fsS -X POST "http://127.0.0.1:9922/hook/${p.id}" \\\n            -H "X-Deploy-Token: ${p.secret_token}"`;
+      async function api(path, opts = {}) {
+        const res = await fetch(API + path, {
+          ...opts,
+          headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
+          cache: "no-store",
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        return data;
       }
 
-      async function loadProjects() {
+      function copyText(text, btn) {
+        const done = () => {
+          if (!btn) return;
+          const orig = btn.textContent;
+          btn.textContent = "Disalin!";
+          setTimeout(() => (btn.textContent = orig), 1400);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+        } else {
+          fallbackCopy(text, done);
+        }
+      }
+
+      function fallbackCopy(text, done) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.top = "-9999px";
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); done(); } catch {}
+        document.body.removeChild(ta);
+      }
+
+      function esc(s) {
+        return String(s ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function fmtDate(epoch) {
+        if (!epoch) return "-";
+        return new Date(epoch * 1000).toLocaleString("id-ID", {
+          day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit",
+        });
+      }
+
+      function openModal(title, html) {
+        document.getElementById("modalTitle").textContent = title;
+        document.getElementById("modalBody").innerHTML = html;
+        document.getElementById("modalBg").classList.remove("hidden");
+      }
+      window.closeModal = () => document.getElementById("modalBg").classList.add("hidden");
+
+      async function refreshAll(silent = false) {
+        const badge = document.getElementById("daemonBadge");
         try {
-          const res = await fetch(API + "/projects", { cache: "no-store" });
-          if (!res.ok) throw new Error("offline");
-          const list = await res.json();
-          document.getElementById("offlineBox").classList.add("hidden");
-          document.getElementById("mainApp").classList.remove("hidden");
-          renderList(list);
-        } catch {
-          document.getElementById("mainApp").classList.add("hidden");
-          document.getElementById("offlineBox").classList.remove("hidden");
+          const [providers, projects] = await Promise.all([
+            api("/providers"),
+            api("/projects"),
+          ]);
+          state.providers = providers;
+          state.projects = projects;
+          badge.textContent = "Daemon Aktif · :9922";
+          badge.className = "badge active";
+          render();
+        } catch (err) {
+          badge.textContent = "Daemon Menunggu...";
+          badge.className = "badge failed";
+          if (!silent) {
+            document.getElementById("appRoot").innerHTML = `
+              <div class="card">
+                <h2>Menghubungkan ke daemon panerust-git-deploy...</h2>
+                <p style="margin-top:6px;">${esc(err.message)}. Klik Muat Ulang beberapa detik lagi.</p>
+                <div style="margin-top:10px;"><button class="btn btn-primary" onclick="refreshAll()">Muat Ulang</button></div>
+              </div>`;
+          }
         }
       }
 
-      function renderList(list) {
-        const container = document.getElementById("projectsList");
-        if (!list.length) {
-          container.innerHTML = '<div class="card"><p style="margin:0">Belum ada project auto-deploy. Tambahkan lewat form di atas.</p></div>';
-          return;
-        }
-        container.innerHTML = list.map((p) => `
+      document.getElementById("navProjects").onclick = () => {
+        state.view = "projects";
+        render();
+      };
+      document.getElementById("navProviders").onclick = () => {
+        state.view = "providers";
+        render();
+      };
+
+      function render() {
+        document.getElementById("navProjects").classList.toggle("active", state.view !== "providers");
+        document.getElementById("navProviders").classList.toggle("active", state.view === "providers");
+        const root = document.getElementById("appRoot");
+
+        if (state.view === "providers") return renderProviders(root);
+        if (state.view === "project") return renderProjectDetail(root);
+        if (state.view === "service") return renderServiceWorkspace(root);
+        return renderProjects(root);
+      }
+
+      function renderProviders(root) {
+        root.innerHTML = `
           <div class="card">
-            <div class="row" style="justify-content:space-between;">
+            <h1>Git Providers</h1>
+            <p style="margin-top:4px;">Hubungkan akun GitHub (Fine-Grained Personal Access Token, izin minimal: Contents Read &amp; Metadata Read) untuk memilih repo Private/Public langsung dari dropdown.</p>
+            <form id="provForm" class="form-grid" style="margin-top:14px;">
               <div>
-                <strong>${p.name}</strong>
-                <span class="badge ${p.last_status}">${p.last_status}</span>
-                <span class="badge">${p.branch}</span>
-                ${p.poll_interval_secs > 0 ? `<span class="badge">poll ${p.poll_interval_secs}s</span>` : ""}
+                <label>Nama Label Akun</label>
+                <input id="pLabel" required placeholder="GitHub Personal / Kantor" />
               </div>
-              <div class="row">
-                <button class="primary" onclick="triggerDeploy('${p.id}', '${p.name}')">Deploy Sekarang</button>
-                <button onclick="toggleEl('wf-${p.id}')">Workflow Runner</button>
-                <button onclick="toggleEl('log-${p.id}')">Log Terakhir</button>
-                <button class="danger" onclick="removeProject('${p.id}', '${p.name}')">Hapus</button>
+              <div>
+                <label>GitHub Personal Access Token (PAT)</label>
+                <input id="pToken" type="password" required placeholder="github_pat_..." class="mono" />
               </div>
+              <div style="display:flex;align-items:flex-end;">
+                <button class="btn btn-primary" type="submit">Hubungkan GitHub</button>
+              </div>
+            </form>
+          </div>
+          <div class="card">
+            <h2>Akun Terhubung (${state.providers.length})</h2>
+            ${state.providers.length === 0 ? '<p>Belum ada akun GitHub terhubung.</p>' : state.providers.map((p) => `
+              <div class="between" style="padding:10px 12px;border:1px solid var(--border);border-radius:6px;margin-top:8px;">
+                <div>
+                  <strong>${esc(p.label)}</strong>
+                  <span class="badge active">@${esc(p.account_login)}</span>
+                  <span class="badge">${esc(p.token_preview)}</span>
+                </div>
+                <button class="btn btn-danger" onclick="delProvider('${esc(p.id)}','${esc(p.label)}')">Hapus</button>
+              </div>
+            `).join("")}
+          </div>`;
+
+        document.getElementById("provForm").onsubmit = async (e) => {
+          e.preventDefault();
+          try {
+            await api("/providers", {
+              method: "POST",
+              body: JSON.stringify({
+                label: document.getElementById("pLabel").value,
+                token: document.getElementById("pToken").value,
+              }),
+            });
+            await refreshAll();
+          } catch (err) {
+            alert(err.message);
+          }
+        };
+      }
+
+      window.delProvider = async (id, label) => {
+        if (!confirm(`Putuskan akun "${label}"?`)) return;
+        await api("/providers/" + encodeURIComponent(id), { method: "DELETE" });
+        await refreshAll();
+      };
+
+      function renderProjects(root) {
+        const list = state.projects.filter((p) =>
+          p.name.toLowerCase().includes(state.projectFilter.toLowerCase()),
+        );
+        root.innerHTML = `
+          <div class="card between">
+            <div>
+              <h1>Projects</h1>
+              <p>Kelompokkan aplikasi &amp; compose stack server kamu per project.</p>
             </div>
-            <p class="mono" style="margin-top:8px;font-size:12px;">dir: ${p.work_dir} · cmd: ${p.deploy_cmd}</p>
-            <div id="wf-${p.id}" class="hidden">
-              <p style="margin-top:8px;"><strong>Local Webhook URL:</strong> <code>http://127.0.0.1:9922/hook/${p.id}</code> · <strong>Token:</strong> <code>${p.secret_token}</code></p>
-              <pre>${buildRunnerYaml(p)}</pre>
-            </div>
-            <div id="log-${p.id}" class="hidden">
-              <pre>${p.last_log || "Belum ada log deploy."}</pre>
+            <div class="row">
+              <input id="projSearch" placeholder="Filter projects..." value="${esc(state.projectFilter)}" style="width:200px;" />
+              <button class="btn btn-primary" onclick="openNewProjectModal()">+ Create Project</button>
             </div>
           </div>
-        `).join("");
+          ${list.length === 0 ? '<div class="card"><p>Belum ada project. Klik <strong>+ Create Project</strong> untuk mulai.</p></div>' : `
+            <div class="grid-cards">
+              ${list.map((p) => `
+                <article class="item-card" onclick="openProject('${esc(p.id)}')">
+                  <div class="between">
+                    <strong>${esc(p.name)}</strong>
+                    <button class="btn btn-danger" onclick="event.stopPropagation(); delProject('${esc(p.id)}','${esc(p.name)}')">Hapus</button>
+                  </div>
+                  <div class="between" style="font-size:12px;color:var(--muted);">
+                    <span>${fmtDate(p.created_at)}</span>
+                    <span class="badge">${(p.services || []).length} service(s)</span>
+                  </div>
+                </article>
+              `).join("")}
+            </div>
+          `}`;
+        document.getElementById("projSearch").oninput = (e) => {
+          state.projectFilter = e.target.value;
+          renderProjects(root);
+        };
       }
 
-      window.toggleEl = (id) => {
-        const el = document.getElementById(id);
-        if (el) el.classList.toggle("hidden");
+      window.openNewProjectModal = () => {
+        openModal("Create Project", `
+          <form id="newProjForm">
+            <label>Nama Project</label>
+            <input id="npName" required placeholder="IT Production / Homelab" />
+            <div class="row" style="justify-content:flex-end;margin-top:14px;">
+              <button class="btn btn-primary" type="submit">Create</button>
+            </div>
+          </form>
+        `);
+        document.getElementById("newProjForm").onsubmit = async (e) => {
+          e.preventDefault();
+          const proj = await api("/projects", {
+            method: "POST",
+            body: JSON.stringify({ name: document.getElementById("npName").value }),
+          });
+          closeModal();
+          state.projectId = proj.id;
+          state.view = "project";
+          await refreshAll();
+        };
       };
 
-      window.triggerDeploy = async (id, name) => {
-        if (!confirm(`Jalankan deploy sekarang untuk "${name}"?`)) return;
-        await fetch(API + "/projects/" + encodeURIComponent(id) + "/deploy", { method: "POST" });
-        setTimeout(loadProjects, 800);
+      window.openProject = (id) => {
+        state.projectId = id;
+        state.view = "project";
+        render();
       };
 
-      window.removeProject = async (id, name) => {
-        if (!confirm(`Hapus project "${name}" dari daftar auto-deploy? (Folder aplikasi di server tidak dihapus)`)) return;
-        await fetch(API + "/projects/" + encodeURIComponent(id), { method: "DELETE" });
-        loadProjects();
+      window.delProject = async (id, name) => {
+        if (!confirm(`Hapus project "${name}"? (Container yang sudah jalan tidak otomatis terhapus)`)) return;
+        await api("/projects/" + encodeURIComponent(id), { method: "DELETE" });
+        await refreshAll();
       };
 
-      document.getElementById("addForm").addEventListener("submit", async (e) => {
-        e.preventDefault();
-        await fetch(API + "/projects", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: document.getElementById("fName").value,
-            repo_url: document.getElementById("fRepo").value,
-            branch: document.getElementById("fBranch").value,
-            work_dir: document.getElementById("fDir").value,
-            deploy_cmd: document.getElementById("fCmd").value,
-            poll_interval_secs: Number(document.getElementById("fPoll").value) || 0,
-          }),
+      function renderProjectDetail(root) {
+        const proj = state.projects.find((p) => p.id === state.projectId);
+        if (!proj) { state.view = "projects"; return render(); }
+
+        root.innerHTML = `
+          <div class="card between">
+            <div class="row">
+              <button class="btn" onclick="state.view='projects'; render();">← Projects</button>
+              <div>
+                <h1>${esc(proj.name)}</h1>
+                <p>Production environment · ${(proj.services || []).length} service(s)</p>
+              </div>
+            </div>
+            <button class="btn btn-primary" onclick="openNewServiceModal('${esc(proj.id)}')">+ Add Service</button>
+          </div>
+          ${(proj.services || []).length === 0 ? '<div class="card"><p>Belum ada service di project ini. Klik <strong>+ Add Service</strong>.</p></div>' : `
+            <div class="grid-cards">
+              ${proj.services.map((s) => `
+                <article class="item-card" onclick="openService('${esc(proj.id)}','${esc(s.id)}')">
+                  <div class="between">
+                    <span class="row"><span class="dot ${esc(s.status)}"></span><strong>${esc(s.name)}</strong></span>
+                    <span class="badge ${esc(s.status)}">${esc(s.status)}</span>
+                  </div>
+                  <p class="mono" style="font-size:11px;">${esc(s.repo_full_name || s.repo_url || s.source_type)} (${esc(s.branch)})</p>
+                  <div class="between" style="font-size:11px;color:var(--muted);">
+                    <span>${esc(s.trigger_type)}</span>
+                    <span>${fmtDate(s.created_at)}</span>
+                  </div>
+                </article>
+              `).join("")}
+            </div>
+          `}`;
+      }
+
+      window.openNewServiceModal = (pid) => {
+        openModal("Add Compose Service", `
+          <form id="newSvcForm">
+            <label>Nama Service</label>
+            <input id="nsName" required placeholder="itdesk" />
+            <div style="margin-top:10px;">
+              <label>Source Type</label>
+              <select id="nsSrc">
+                <option value="github">GitHub (Connected Account)</option>
+                <option value="git">Git URL (Public)</option>
+                <option value="raw">Raw Compose</option>
+              </select>
+            </div>
+            <div class="row" style="justify-content:flex-end;margin-top:14px;">
+              <button class="btn btn-primary" type="submit">Create Service</button>
+            </div>
+          </form>
+        `);
+        document.getElementById("newSvcForm").onsubmit = async (e) => {
+          e.preventDefault();
+          const svc = await api(`/projects/${encodeURIComponent(pid)}/services`, {
+            method: "POST",
+            body: JSON.stringify({
+              name: document.getElementById("nsName").value,
+              source_type: document.getElementById("nsSrc").value,
+              provider_id: state.providers[0]?.id || "",
+            }),
+          });
+          closeModal();
+          state.projectId = pid;
+          state.serviceId = svc.id;
+          state.view = "service";
+          state.serviceTab = "general";
+          await refreshAll();
+        };
+      };
+
+      window.openService = (pid, sid) => {
+        state.projectId = pid;
+        state.serviceId = sid;
+        state.view = "service";
+        state.serviceTab = "general";
+        render();
+      };
+
+      async function loadReposIfNeeded(providerId) {
+        if (!providerId || state.reposCache[providerId]) return;
+        try {
+          state.reposCache[providerId] = await api(`/providers/${encodeURIComponent(providerId)}/repos`);
+          render();
+        } catch {}
+      }
+
+      async function loadBranchesIfNeeded(providerId, repoFullName) {
+        const key = `${providerId}:${repoFullName}`;
+        if (!providerId || !repoFullName || state.branchesCache[key]) return;
+        try {
+          state.branchesCache[key] = await api(
+            `/providers/${encodeURIComponent(providerId)}/branches?repo=${encodeURIComponent(repoFullName)}`,
+          );
+          render();
+        } catch {}
+      }
+
+      function renderServiceWorkspace(root) {
+        const proj = state.projects.find((p) => p.id === state.projectId);
+        const svc = proj?.services?.find((s) => s.id === state.serviceId);
+        if (!proj || !svc) { state.view = "project"; return render(); }
+
+        if (svc.source_type === "github" && svc.provider_id) {
+          void loadReposIfNeeded(svc.provider_id);
+          if (svc.repo_full_name) void loadBranchesIfNeeded(svc.provider_id, svc.repo_full_name);
+        }
+
+        const repos = state.reposCache[svc.provider_id] || [];
+        const branches = state.branchesCache[`${svc.provider_id}:${svc.repo_full_name}`] || [svc.branch || "main"];
+
+        root.innerHTML = `
+          <div class="card">
+            <div class="between">
+              <div class="row">
+                <button class="btn" onclick="state.view='project'; render();">← ${esc(proj.name)}</button>
+                <div>
+                  <div class="row">
+                    <span class="dot ${esc(svc.status)}"></span>
+                    <h1>${esc(svc.name)}</h1>
+                    <span class="badge ${esc(svc.status)}">${esc(svc.status)}</span>
+                  </div>
+                  <p class="mono" style="font-size:11px;">id: ${esc(svc.id)}</p>
+                </div>
+              </div>
+              <button class="btn btn-danger" onclick="delService('${esc(proj.id)}','${esc(svc.id)}','${esc(svc.name)}')">Hapus Service</button>
+            </div>
+
+            <div class="nav-tabs" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">
+              <button class="tab-btn ${state.serviceTab === "general" ? "active" : ""}" onclick="state.serviceTab='general'; render()">General</button>
+              <button class="tab-btn ${state.serviceTab === "env" ? "active" : ""}" onclick="state.serviceTab='env'; render()">Environment</button>
+              <button class="tab-btn ${state.serviceTab === "deployments" ? "active" : ""}" onclick="state.serviceTab='deployments'; render()">Deployments (${(svc.deployments || []).length})</button>
+              <button class="tab-btn ${state.serviceTab === "webhooks" ? "active" : ""}" onclick="state.serviceTab='webhooks'; render()">Webhooks &amp; Runner</button>
+            </div>
+          </div>
+
+          ${state.serviceTab === "general" ? renderGeneralTab(proj, svc, repos, branches) : ""}
+          ${state.serviceTab === "env" ? renderEnvTab(proj, svc) : ""}
+          ${state.serviceTab === "deployments" ? renderDeploymentsTab(svc) : ""}
+          ${state.serviceTab === "webhooks" ? renderWebhooksTab(proj, svc) : ""}
+        `;
+
+        bindWorkspaceEvents(proj, svc, repos);
+      }
+
+      function renderGeneralTab(proj, svc, repos, branches) {
+        return `
+          <div class="card">
+            <div class="between" style="margin-bottom:12px;">
+              <div>
+                <h2>Deploy Settings</h2>
+                <p>Jalankan atau hentikan compose stack untuk service ini.</p>
+              </div>
+              <span class="badge">Compose</span>
+            </div>
+            <div class="row">
+              <button class="btn btn-primary" onclick="svcAction('${esc(proj.id)}','${esc(svc.id)}','deploy')">Deploy</button>
+              <button class="btn" onclick="svcAction('${esc(proj.id)}','${esc(svc.id)}','rebuild')">Rebuild</button>
+              <button class="btn btn-danger" onclick="svcAction('${esc(proj.id)}','${esc(svc.id)}','stop')">Stop</button>
+              <label style="display:inline-flex;align-items:center;gap:6px;margin:0 0 0 8px;cursor:pointer;">
+                <input id="autoToggle" type="checkbox" style="width:auto;" ${svc.autodeploy ? "checked" : ""} />
+                <span>Autodeploy</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="between" style="margin-bottom:12px;">
+              <div>
+                <h2>Provider</h2>
+                <p>Pilih sumber kode atau Docker Compose file.</p>
+              </div>
+              <button class="btn" type="button" onclick="previewCompose('${esc(proj.id)}','${esc(svc.id)}')">Preview Compose</button>
+            </div>
+
+            <div class="nav-tabs" style="margin-bottom:12px;">
+              <button class="tab-btn ${svc.source_type === "github" ? "active" : ""}" type="button" onclick="setSourceType('${esc(proj.id)}','${esc(svc.id)}','github')">GitHub</button>
+              <button class="tab-btn ${svc.source_type === "git" ? "active" : ""}" type="button" onclick="setSourceType('${esc(proj.id)}','${esc(svc.id)}','git')">Git URL</button>
+              <button class="tab-btn ${svc.source_type === "raw" ? "active" : ""}" type="button" onclick="setSourceType('${esc(proj.id)}','${esc(svc.id)}','raw')">Raw Compose</button>
+            </div>
+
+            <form id="generalForm" class="space-y">
+              ${svc.source_type === "github" ? `
+                <div class="form-grid">
+                  <div>
+                    <label>GitHub Account</label>
+                    <select id="gProvider">
+                      <option value="">-- Pilih Akun GitHub --</option>
+                      ${state.providers.map((p) => `<option value="${esc(p.id)}" ${p.id === svc.provider_id ? "selected" : ""}>${esc(p.label)} (@${esc(p.account_login)})</option>`).join("")}
+                    </select>
+                  </div>
+                  <div>
+                    <div class="between"><label>Repository</label>${svc.repo_full_name ? `<a href="https://github.com/${esc(svc.repo_full_name)}" target="_blank" rel="noreferrer" style="font-size:11px;color:var(--sage-ink);">View Repository ↗</a>` : ""}</div>
+                    <select id="gRepo">
+                      <option value="">-- Pilih Repository --</option>
+                      ${repos.map((r) => `<option value="${esc(r.full_name)}" data-url="${esc(r.clone_url)}" ${r.full_name === svc.repo_full_name ? "selected" : ""}>${esc(r.full_name)}${r.private ? " (Private)" : ""}</option>`).join("")}
+                    </select>
+                  </div>
+                  <div>
+                    <label>Branch</label>
+                    <select id="gBranch">
+                      ${branches.map((b) => `<option value="${esc(b)}" ${b === svc.branch ? "selected" : ""}>${esc(b)}</option>`).join("")}
+                    </select>
+                  </div>
+                  <div>
+                    <label>Compose Path</label>
+                    <input id="gComposePath" value="${esc(svc.compose_path)}" class="mono" placeholder="./docker-compose.yml" />
+                  </div>
+                </div>
+              ` : svc.source_type === "git" ? `
+                <div class="form-grid">
+                  <div>
+                    <label>Git Clone URL</label>
+                    <input id="gRepoUrl" value="${esc(svc.repo_url)}" class="mono" placeholder="https://github.com/user/repo.git" />
+                  </div>
+                  <div>
+                    <label>Branch</label>
+                    <input id="gBranchText" value="${esc(svc.branch)}" class="mono" />
+                  </div>
+                  <div>
+                    <label>Compose Path</label>
+                    <input id="gComposePath" value="${esc(svc.compose_path)}" class="mono" />
+                  </div>
+                </div>
+              ` : `
+                <div style="margin-bottom:12px;">
+                  <label>docker-compose.yml Content</label>
+                  <textarea id="gRawCompose" rows="10" placeholder="services:\n  app:\n    image: nginx:alpine">${esc(svc.raw_compose)}</textarea>
+                </div>
+              `}
+
+              <div class="form-grid">
+                <div>
+                  <label>Trigger Type</label>
+                  <select id="gTrigger">
+                    <option value="on-push" ${svc.trigger_type === "on-push" ? "selected" : ""}>On Push (Self-Hosted Runner / Webhook)</option>
+                    <option value="poll" ${svc.trigger_type === "poll" ? "selected" : ""}>Git Polling Outbound (No Runner Needed)</option>
+                    <option value="manual" ${svc.trigger_type === "manual" ? "selected" : ""}>Manual Only</option>
+                  </select>
+                </div>
+                <div>
+                  <label>Polling Interval (detik, jika Git Polling)</label>
+                  <input id="gPollSecs" type="number" min="30" value="${svc.poll_interval_secs || 120}" class="mono" />
+                </div>
+              </div>
+
+              <div class="row" style="justify-content:flex-end;">
+                <button class="btn btn-primary" type="submit">Save</button>
+              </div>
+            </form>
+          </div>
+        `;
+      }
+
+      function renderEnvTab(proj, svc) {
+        return `
+          <div class="card">
+            <h2>Environment Variables (.env)</h2>
+            <p style="margin-bottom:10px;">Otomatis ditulis ke file <code>.env</code> di folder compose sebelum <code>docker compose up</code> dijalankan.</p>
+            <div class="row" style="margin-bottom:8px;">
+              <button class="btn" type="button" onclick="state.showEnvPlain = !state.showEnvPlain; render();">${state.showEnvPlain ? "Sembunyikan" : "Tampilkan Teks"}</button>
+            </div>
+            <textarea id="envBox" rows="10" style="${state.showEnvPlain ? "" : "-webkit-text-security:disc;"}" placeholder="PORT=3000\nNODE_ENV=production">${esc(svc.env_content)}</textarea>
+            <div class="row" style="justify-content:flex-end;margin-top:10px;">
+              <button class="btn btn-primary" type="button" onclick="saveEnv('${esc(proj.id)}','${esc(svc.id)}')">Save Environment</button>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderDeploymentsTab(svc) {
+        const list = svc.deployments || [];
+        const activeRec = list.find((d) => d.id === state.selectedDeployId) || list[0] || null;
+        return `
+          <div class="card">
+            <h2>Riwayat Deployments (10 Terakhir)</h2>
+            ${list.length === 0 ? '<p>Belum ada riwayat deploy.</p>' : list.map((d) => `
+              <div class="between" onclick="state.selectedDeployId='${esc(d.id)}'; render();" style="padding:10px 12px;border:1px solid ${activeRec && activeRec.id === d.id ? "var(--sage)" : "var(--border)"};border-radius:6px;margin-top:8px;cursor:pointer;">
+                <div class="row">
+                  <span class="badge ${esc(d.status)}">${esc(d.status)}</span>
+                  <strong>${esc(d.action)}</strong>
+                  <span class="badge">${esc(d.trigger)}</span>
+                </div>
+                <span class="mono" style="font-size:11px;color:var(--muted);">${fmtDate(d.started_at)} · ${d.duration_secs}s</span>
+              </div>
+            `).join("")}
+            ${activeRec ? `<pre>${esc(activeRec.log)}</pre>` : ""}
+          </div>
+        `;
+      }
+
+      function renderWebhooksTab(proj, svc) {
+        const localHook = `http://127.0.0.1:9922/hook/${svc.id}`;
+        const yaml = `name: Auto-Deploy ${svc.name}\n\non:\n  push:\n    branches: ["${svc.branch}"]\n\njobs:\n  deploy:\n    runs-on: self-hosted\n    steps:\n      - name: Trigger PaneRust Git Auto-Deploy\n        run: |\n          curl -fsS -X POST "${localHook}" \\\n            -H "X-Deploy-Token: ${svc.secret_token}"`;
+
+        return `
+          <div class="card">
+            <h2>Hybrid Self-Hosted Runner &amp; Local Webhook</h2>
+            <p style="margin-bottom:12px;">Gunakan URL lokal ini dari GitHub Actions Self-Hosted Runner di server kamu (outbound ke GitHub, tanpa perlu IP publik) atau lewat Reverse Proxy untuk webhook publik.</p>
+            <div style="margin-bottom:10px;">
+              <label>Local Webhook URL</label>
+              <div class="row">
+                <input readonly value="${esc(localHook)}" class="mono" style="flex:1;" />
+                <button class="btn" type="button" onclick="copyText('${esc(localHook)}', this)">Salin URL</button>
+              </div>
+            </div>
+            <div style="margin-bottom:12px;">
+              <label>Secret Token (X-Deploy-Token / GitHub Webhook Secret)</label>
+              <div class="row">
+                <input readonly value="${esc(svc.secret_token)}" class="mono" style="flex:1;" />
+                <button class="btn" type="button" onclick="copyText('${esc(svc.secret_token)}', this)">Salin Token</button>
+                <button class="btn btn-danger" type="button" onclick="regenToken('${esc(proj.id)}','${esc(svc.id)}')">Regenerate</button>
+              </div>
+            </div>
+            <div class="between">
+              <label>.github/workflows/deploy.yml (untuk Self-Hosted Runner)</label>
+              <button class="btn btn-primary" type="button" onclick="copyText(document.getElementById('yamlPre').textContent, this)">Salin Workflow YAML</button>
+            </div>
+            <pre id="yamlPre">${esc(yaml)}</pre>
+          </div>
+        `;
+      }
+
+      function bindWorkspaceEvents(proj, svc, repos) {
+        const autoToggle = document.getElementById("autoToggle");
+        if (autoToggle) {
+          autoToggle.onchange = async () => {
+            await api(`/projects/${encodeURIComponent(proj.id)}/services/${encodeURIComponent(svc.id)}`, {
+              method: "PATCH",
+              body: JSON.stringify({ autodeploy: autoToggle.checked }),
+            });
+            await refreshAll(true);
+          };
+        }
+
+        const gProv = document.getElementById("gProvider");
+        if (gProv) {
+          gProv.onchange = async () => {
+            await api(`/projects/${encodeURIComponent(proj.id)}/services/${encodeURIComponent(svc.id)}`, {
+              method: "PATCH",
+              body: JSON.stringify({ provider_id: gProv.value }),
+            });
+            await refreshAll(true);
+          };
+        }
+
+        const gRepo = document.getElementById("gRepo");
+        if (gRepo) {
+          gRepo.onchange = async () => {
+            const chosen = repos.find((r) => r.full_name === gRepo.value);
+            await api(`/projects/${encodeURIComponent(proj.id)}/services/${encodeURIComponent(svc.id)}`, {
+              method: "PATCH",
+              body: JSON.stringify({
+                repo_full_name: gRepo.value,
+                repo_url: chosen ? chosen.clone_url : "",
+                branch: chosen ? chosen.default_branch : svc.branch,
+              }),
+            });
+            await refreshAll(true);
+          };
+        }
+
+        const generalForm = document.getElementById("generalForm");
+        if (generalForm) {
+          generalForm.onsubmit = async (e) => {
+            e.preventDefault();
+            const payload = {
+              trigger_type: document.getElementById("gTrigger").value,
+              poll_interval_secs: Number(document.getElementById("gPollSecs").value) || 120,
+            };
+            if (svc.source_type === "github") {
+              payload.provider_id = document.getElementById("gProvider").value;
+              const rFull = document.getElementById("gRepo").value;
+              const chosen = repos.find((r) => r.full_name === rFull);
+              payload.repo_full_name = rFull;
+              if (chosen) payload.repo_url = chosen.clone_url;
+              payload.branch = document.getElementById("gBranch").value;
+              payload.compose_path = document.getElementById("gComposePath").value;
+            } else if (svc.source_type === "git") {
+              payload.repo_url = document.getElementById("gRepoUrl").value;
+              payload.branch = document.getElementById("gBranchText").value;
+              payload.compose_path = document.getElementById("gComposePath").value;
+            } else {
+              payload.raw_compose = document.getElementById("gRawCompose").value;
+            }
+            await api(`/projects/${encodeURIComponent(proj.id)}/services/${encodeURIComponent(svc.id)}`, {
+              method: "PATCH",
+              body: JSON.stringify(payload),
+            });
+            await refreshAll(true);
+            alert("Pengaturan service disimpan.");
+          };
+        }
+      }
+
+      window.setSourceType = async (pid, sid, st) => {
+        await api(`/projects/${encodeURIComponent(pid)}/services/${encodeURIComponent(sid)}`, {
+          method: "PATCH",
+          body: JSON.stringify({ source_type: st }),
         });
-        e.target.reset();
-        loadProjects();
-      });
+        await refreshAll(true);
+      };
 
-      loadProjects();
+      window.svcAction = async (pid, sid, action) => {
+        if (!confirm(`Jalankan "${action}" untuk service ini?`)) return;
+        await api(`/projects/${encodeURIComponent(pid)}/services/${encodeURIComponent(sid)}/action`, {
+          method: "POST",
+          body: JSON.stringify({ action }),
+        });
+        state.serviceTab = "deployments";
+        await refreshAll(true);
+        setTimeout(() => refreshAll(true), 2500);
+      };
+
+      window.previewCompose = async (pid, sid) => {
+        const res = await api(`/projects/${encodeURIComponent(pid)}/services/${encodeURIComponent(sid)}/compose-preview`);
+        openModal("Preview Compose", `<pre>${esc(res.content)}</pre>`);
+      };
+
+      window.saveEnv = async (pid, sid) => {
+        await api(`/projects/${encodeURIComponent(pid)}/services/${encodeURIComponent(sid)}`, {
+          method: "PATCH",
+          body: JSON.stringify({ env_content: document.getElementById("envBox").value }),
+        });
+        await refreshAll(true);
+        alert(".env disimpan.");
+      };
+
+      window.regenToken = async (pid, sid) => {
+        if (!confirm("Regenerate Secret Token? Workflow/webhook lama harus diperbarui.")) return;
+        await api(`/projects/${encodeURIComponent(pid)}/services/${encodeURIComponent(sid)}/regenerate-token`, { method: "POST" });
+        await refreshAll(true);
+      };
+
+      window.delService = async (pid, sid, name) => {
+        if (!confirm(`Hapus service "${name}"?`)) return;
+        await api(`/projects/${encodeURIComponent(pid)}/services/${encodeURIComponent(sid)}`, { method: "DELETE" });
+        state.view = "project";
+        await refreshAll(true);
+      };
+
+      refreshAll();
+      setInterval(() => {
+        if (document.visibilityState === "visible" && state.view === "service" && state.serviceTab === "deployments") {
+          refreshAll(true);
+        }
+      }, 4000);
     </script>
   </body>
 </html>
