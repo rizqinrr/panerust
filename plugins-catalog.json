@@ -46,15 +46,15 @@
     {
       "id": "git-deploy",
       "name": "Git Auto-Deploy",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "category": "CI/CD",
-      "description": "Hybrid GitHub Self-Hosted Runner local webhook (no public IP needed), direct GitHub HMAC webhook, and lightweight Git polling auto-deployer.",
+      "description": "Dokploy-style Projects, Services, GitHub Providers (Public & Private repos), Compose Deploy/Rebuild/Stop, .env editor, Deployment Logs, and Hybrid Self-Hosted Runner Webhook.",
       "author": "PaneRust",
-      "permissions": ["ui-iframe", "local-http-proxy:9922", "git-deploy-daemon"],
-      "risk_note": "Menjalankan perintah deploy (misal docker compose up -d --build) di direktori project yang kamu daftarkan melalui daemon panerust-git-deploy lokal.",
-      "download_url": "https://raw.githubusercontent.com/rizqinrr/panerust/main/examples/plugins/git-deploy.tar.gz",
-      "sha256": "ee2bf8a9c6535b78e08466746b2e0b760e395a2b3d464ac3021c00a30361aa45",
-      "manual_install_cmd": "curl -fsSL https://raw.githubusercontent.com/rizqinrr/panerust/main/examples/plugins/git-deploy.tar.gz | tar -xz -C /opt/panerust/plugins",
+      "permissions": ["ui-iframe", "managed-daemon:panerust-git-deploy", "local-http-proxy:9922", "docker-compose"],
+      "risk_note": "Menjalankan daemon panerust-git-deploy secara otomatis di background dan mengeksekusi docker compose di folder stack plugin. Token GitHub disimpan di providers.json (0600).",
+      "download_url": "https://github.com/rizqinrr/panerust/releases/latest/download/git-deploy-linux-x86_64.tar.gz",
+      "sha256": "from-release",
+      "manual_install_cmd": "mkdir -p /opt/panerust/plugins/git-deploy && curl -fsSL https://github.com/rizqinrr/panerust/releases/latest/download/git-deploy-linux-x86_64.tar.gz | tar -xz -C /opt/panerust/plugins/git-deploy",
       "manual_uninstall_cmd": "rm -rf /opt/panerust/plugins/git-deploy"
     }
   ]
