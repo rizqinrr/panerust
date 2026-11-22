@@ -46,12 +46,16 @@ jobs:
 
       - name: Package binary & SHA256SUMS
         run: |
-          mkdir -p release-artifacts
+          mkdir -p release-artifacts pkg-git-deploy
           cp backend/target/release/panerust release-artifacts/panerust-linux-x86_64
           cp daemons/git-deploy/target/release/panerust-git-deploy release-artifacts/panerust-git-deploy-linux-x86_64
+          cp -r examples/plugins/git-deploy/* pkg-git-deploy/
+          cp daemons/git-deploy/target/release/panerust-git-deploy pkg-git-deploy/panerust-git-deploy
+          chmod 0755 pkg-git-deploy/panerust-git-deploy
+          tar -czf release-artifacts/git-deploy-linux-x86_64.tar.gz -C pkg-git-deploy .
           cp deploy/update.sh release-artifacts/update.sh
           cp deploy/uninstall.sh release-artifacts/uninstall.sh
-          (cd release-artifacts && sha256sum panerust-linux-x86_64 > SHA256SUMS)
+          (cd release-artifacts && sha256sum panerust-linux-x86_64 > SHA256SUMS && sha256sum git-deploy-linux-x86_64.tar.gz > git-deploy-linux-x86_64.tar.gz.sha256)
           ls -lh release-artifacts/
 
       - name: Extract release notes from CHANGELOG.md
@@ -86,6 +90,8 @@ jobs:
           files: |
             release-artifacts/panerust-linux-x86_64
             release-artifacts/panerust-git-deploy-linux-x86_64
+            release-artifacts/git-deploy-linux-x86_64.tar.gz
+            release-artifacts/git-deploy-linux-x86_64.tar.gz.sha256
             release-artifacts/SHA256SUMS
             release-artifacts/update.sh
             release-artifacts/uninstall.sh
