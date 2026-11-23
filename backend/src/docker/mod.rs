@@ -36,6 +36,7 @@ pub struct ContainerInfo {
     pub state: String,
     pub status: String,
     pub health: String,
+    pub size_bytes: u64,
     pub ports: Vec<String>,
     pub public_ports: Vec<u16>,
     pub compose_project: Option<String>,
@@ -70,9 +71,15 @@ struct StatsCache {
     items: HashMap<String, ContainerStat>,
 }
 
+struct SizeCache {
+    fetched_at: Instant,
+    sizes: HashMap<String, u64>,
+}
+
 /// Deep module wrapping `bollard` (`pipe`-only) with stats caching and log stream capping.
 pub struct DockerService {
     stats_cache: Mutex<Option<StatsCache>>,
+    size_cache: Mutex<Option<SizeCache>>,
     history: Mutex<HashMap<String, VecDeque<ContainerHistoryPoint>>>,
     log_semaphore: Arc<Semaphore>,
 }
@@ -81,6 +88,7 @@ impl DockerService {
     pub fn new() -> Self {
         Self {
             stats_cache: Mutex::new(None),
+            size_cache: Mutex::new(None),
             history: Mutex::new(HashMap::new()),
             log_semaphore: Arc::new(Semaphore::new(MAX_CONCURRENT_LOG_STREAMS)),
         }
@@ -183,6 +191,11 @@ impl DockerService {
                     state,
                     status,
                     health,
+                    size_bytes: c
+                        .size_root_fs
+                        .or(c.size_rw)
+                        .and_then(|v| u64::try_from(v).ok())
+                        .unwrap_or(0),
                     ports,
                     public_ports,
                     compose_project,
@@ -368,17 +381,61 @@ impl DockerService {
         Ok((permit, stream))
     }
 
+    pub async fn get_container_sizes_cached(&self) -> HashMap<String, u64> {
+        {
+            let guard = self.size_cache.lock().await;
+            if let Some(ref cache) = *guard {
+                if cache.fetched_at.elapsed() < Duration::from_secs(60) {
+                    return cache.sizes.clone();
+                }
+            }
+        }
+        let Ok(docker) = self.client() else {
+            return HashMap::new();
+        };
+        let opts = ListContainersOptionsBuilder::default()
+            .all(true)
+            .size(true)
+            .build();
+        let Ok(summaries) = docker.list_containers(Some(opts)).await else {
+            return HashMap::new();
+        };
+        let mut sizes = HashMap::new();
+        for c in summaries {
+            if let Some(id) = c.id {
+                let sz = c
+                    .size_root_fs
+                    .or(c.size_rw)
+                    .and_then(|v| u64::try_from(v).ok())
+                    .unwrap_or(0);
+                sizes.insert(id, sz);
+            }
+        }
+        let mut guard = self.size_cache.lock().await;
+        *guard = Some(SizeCache {
+            fetched_at: Instant::now(),
+            sizes: sizes.clone(),
+        });
+        sizes
+    }
+
     pub async fn apps_usage(
         &self,
         apps: &[crate::config::AppLink],
         host_total_memory_bytes: u64,
     ) -> AppsUsageResponse {
-        let Ok(containers) = self.list_containers(&[]).await else {
+        let Ok(mut containers) = self.list_containers(&[]).await else {
             return AppsUsageResponse {
                 docker_available: false,
                 usage: HashMap::new(),
             };
         };
+        let sizes = self.get_container_sizes_cached().await;
+        for c in &mut containers {
+            if let Some(&sz) = sizes.get(&c.id) {
+                c.size_bytes = sz;
+            }
+        }
         let stats_map = self.get_stats_cached().await.unwrap_or_default();
         discovery::aggregate_apps_usage(apps, &containers, &stats_map, host_total_memory_bytes)
     }
