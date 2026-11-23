@@ -29,6 +29,7 @@ pub struct AppResourceUsage {
     pub cpu_percent: f64,
     pub memory_used_bytes: u64,
     pub memory_percent_of_host: f64,
+    pub disk_used_bytes: u64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -65,6 +66,7 @@ pub fn aggregate_apps_usage(
         let mut running = 0usize;
         let mut total_cpu = 0.0f64;
         let mut total_mem = 0u64;
+        let mut total_disk = 0u64;
 
         for c in containers {
             let cname = c.name.to_lowercase();
@@ -75,6 +77,7 @@ pub fn aggregate_apps_usage(
                 continue;
             }
             matched += 1;
+            total_disk = total_disk.saturating_add(c.size_bytes);
             if c.state == "running" {
                 running += 1;
                 if let Some(st) = stats_map.get(&c.id) {
@@ -98,6 +101,7 @@ pub fn aggregate_apps_usage(
                 cpu_percent: (total_cpu * 10.0).round() / 10.0,
                 memory_used_bytes: total_mem,
                 memory_percent_of_host: mem_pct,
+                disk_used_bytes: total_disk,
             },
         );
     }
@@ -231,6 +235,7 @@ mod tests {
                 state: "running".into(),
                 status: "Up 2 hours".into(),
                 health: "None".into(),
+                size_bytes: 0,
                 ports: vec!["2283->2283".into()],
                 public_ports: vec![2283],
                 compose_project: Some("immich".into()),
@@ -245,6 +250,7 @@ mod tests {
                 state: "running".into(),
                 status: "Up 2 hours".into(),
                 health: "None".into(),
+                size_bytes: 0,
                 ports: vec![],
                 public_ports: vec![5432],
                 compose_project: Some("immich".into()),
