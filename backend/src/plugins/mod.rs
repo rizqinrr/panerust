@@ -149,11 +149,13 @@ impl PluginRegistry {
     }
 
     /// Download, SHA256-verify, and extract an official catalog plugin into `plugins_dir/<id>`.
+    /// When `upgrade` is true, updates existing plugin files in place while preserving user data files.
     pub async fn install_from_catalog(
         &self,
         id: &str,
         download_url: &str,
         expected_sha256: &str,
+        upgrade: bool,
     ) -> Result<(), AppError> {
         validate_plugin_id(id)?;
         let allowed_prefix = download_url.starts_with("https://raw.githubusercontent.com/rizqinrr/panerust/")
@@ -175,9 +177,9 @@ impl PluginRegistry {
         let canonical_root = fs::canonicalize(&self.root)
             .map_err(|e| AppError::Internal(format!("Gagal membaca direktori plugins: {e}")))?;
         let final_dir = canonical_root.join(id);
-        if final_dir.exists() {
+        if final_dir.exists() && !upgrade {
             return Err(AppError::Conflict(format!(
-                "Plugin '{id}' sudah terpasang. Uninstall terlebih dahulu jika ingin memasang ulang."
+                "Plugin '{id}' sudah terpasang. Gunakan tombol Perbarui atau Uninstall terlebih dahulu."
             )));
         }
 
