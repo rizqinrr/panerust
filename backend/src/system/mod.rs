@@ -1,5 +1,4 @@
 use std::{
-    collections::HashSet,
     net::UdpSocket,
     sync::Mutex,
     time::{Duration, Instant},
@@ -77,6 +76,8 @@ pub struct ListeningPort {
     pub address: String,
     pub port: u16,
     pub process: String,
+    pub is_public: bool,
+    pub is_internal: bool,
 }
 
 struct MonitorInner {
@@ -326,6 +327,7 @@ fn collect_physical_disks(disks: &Disks) -> Vec<DiskStat> {
 }
 
 /// Read-only list of listening TCP/UDP ports using `ss -H -tulpn` (zero root required).
+/// Deduplicates IPv4/IPv6 and merges TCP+UDP per port number for a clean overview.
 pub async fn list_listening_ports() -> Vec<ListeningPort> {
     let output = tokio::process::Command::new("ss")
         .args(["-H", "-tulpn"])
@@ -338,8 +340,15 @@ pub async fn list_listening_ports() -> Vec<ListeningPort> {
         return Vec::new();
     }
 
-    let mut seen = HashSet::new();
-    let mut ports = Vec::new();
+    struct PortAcc {
+        has_tcp: bool,
+        has_udp: bool,
+        is_public: bool,
+        address: String,
+        process: String,
+    }
+
+    let mut by_port: std::collections::BTreeMap<u16, PortAcc> = std::collections::BTreeMap::new();
 
     for line in String::from_utf8_lossy(&out.stdout).lines() {
         let cols: Vec<&str> = line.split_whitespace().collect();
@@ -357,25 +366,82 @@ pub async fn list_listening_ports() -> Vec<ListeningPort> {
         let address = addr_part
             .trim_start_matches('[')
             .trim_end_matches(']')
+            .split('%')
+            .next()
+            .unwrap_or(addr_part)
             .to_string();
+        let is_public = matches!(address.as_str(), "0.0.0.0" | "*" | "::");
         let process = cols
             .get(6..)
             .map(|rest| extract_ss_process(&rest.join(" ")))
             .unwrap_or_default();
 
-        let key = (proto.clone(), port, address.clone());
-        if seen.insert(key) {
-            ports.push(ListeningPort {
-                proto,
-                address,
-                port,
-                process,
-            });
+        let entry = by_port.entry(port).or_insert_with(|| PortAcc {
+            has_tcp: false,
+            has_udp: false,
+            is_public: false,
+            address: address.clone(),
+            process: String::new(),
+        });
+        if proto.starts_with("TCP") {
+            entry.has_tcp = true;
+        } else if proto.starts_with("UDP") {
+            entry.has_udp = true;
+        }
+        if is_public {
+            entry.is_public = true;
+            entry.address = "0.0.0.0".to_string();
+        }
+        if entry.process.is_empty() && !process.is_empty() {
+            entry.process = process;
         }
     }
 
-    ports.sort_by(|a, b| a.port.cmp(&b.port).then_with(|| a.proto.cmp(&b.proto)));
-    ports
+    by_port
+        .into_iter()
+        .map(|(port, acc)| {
+            let proto = match (acc.has_tcp, acc.has_udp) {
+                (true, true) => "TCP/UDP".to_string(),
+                (true, false) => "TCP".to_string(),
+                (false, true) => "UDP".to_string(),
+                _ => "TCP".to_string(),
+            };
+            let process = if !acc.process.is_empty() {
+                acc.process
+            } else {
+                well_known_port_label(port).to_string()
+            };
+            let is_internal = !acc.is_public || matches!(port, 53 | 68 | 323);
+            ListeningPort {
+                proto,
+                address: if acc.is_public {
+                    "Public".to_string()
+                } else {
+                    acc.address
+                },
+                port,
+                process,
+                is_public: acc.is_public,
+                is_internal,
+            }
+        })
+        .collect()
+}
+
+fn well_known_port_label(port: u16) -> &'static str {
+    match port {
+        22 => "ssh",
+        53 => "dns",
+        68 => "dhcp",
+        80 => "http",
+        323 => "chrony",
+        443 => "https",
+        1111 => "panerust",
+        3306 => "mysql",
+        5432 => "postgres",
+        6379 => "redis",
+        _ => "",
+    }
 }
 
 fn extract_ss_process(raw: &str) -> String {
