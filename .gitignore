@@ -8,6 +8,7 @@ settings.json
 
 # Rust
 /backend/target/
+/daemons/*/target/
 **/*.rs.bk
 
 # Node / Frontend
