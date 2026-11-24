@@ -1,34 +1,80 @@
-import { ExternalLink } from "lucide-react";
-import type { AppLink, AppsUsageResponse } from "../../lib/types";
+import { useState } from "react";
+import { ExternalLink, Sparkles } from "lucide-react";
+import { apiRequest, ApiError } from "../../lib/api";
+import type {
+  AppLink,
+  AppsConfig,
+  AppsUsageResponse,
+  DiscoveredDockerConfig,
+} from "../../lib/types";
 import { formatBytes } from "../../lib/format";
-import { Panel } from "../../components/ui/Panel";
-import { StatusBadge } from "../../components/ui/StatusBadge";
-import { StateView } from "../../components/ui/StateView";
+import { Button, Panel, pushToast, StateView, StatusBadge } from "../../components/ui";
 
 interface QuickAppsPanelProps {
   apps: AppLink[];
   appsUsage: AppsUsageResponse | null;
+  onDetected: () => void;
 }
 
-export function QuickAppsPanel({ apps, appsUsage }: QuickAppsPanelProps) {
+export function QuickAppsPanel({ apps, appsUsage, onDetected }: QuickAppsPanelProps) {
+  const [detecting, setDetecting] = useState(false);
+
+  const handleQuickDetect = async () => {
+    setDetecting(true);
+    try {
+      const disc = await apiRequest<DiscoveredDockerConfig>("/api/docker/discover");
+      if (disc.suggested_apps.length === 0) {
+        pushToast("info", "Tidak ada container Docker yang terdeteksi untuk ditambahkan.");
+        return;
+      }
+      const nextCfg: AppsConfig = {
+        apps: disc.suggested_apps,
+        protected_containers: disc.suggested_protected,
+      };
+      await apiRequest("/api/system/apps", {
+        method: "PUT",
+        body: JSON.stringify(nextCfg),
+      });
+      pushToast("success", `${disc.suggested_apps.length} layanan otomatis terdeteksi & disimpan.`);
+      onDetected();
+    } catch (err) {
+      pushToast(
+        "error",
+        err instanceof ApiError ? err.message : "Gagal mendeteksi layanan Docker.",
+      );
+    } finally {
+      setDetecting(false);
+    }
+  };
+
   return (
     <Panel
-      title="Layanan & Resource per App"
-      subtitle="Pintasan dari apps.json beserta pemakaian CPU & RAM container terkait"
+      title="Aplikasi & Layanan"
+      subtitle="Pintasan cepat beserta pemakaian CPU, RAM, & Storage container"
       actions={
         appsUsage && !appsUsage.docker_available ? (
           <StatusBadge tone="neutral">Docker nonaktif</StatusBadge>
+        ) : apps.length === 0 ? (
+          <Button
+            variant="primary"
+            size="sm"
+            disabled={detecting}
+            onClick={() => void handleQuickDetect()}
+          >
+            <Sparkles size={14} strokeWidth={1.75} aria-hidden="true" />
+            <span>{detecting ? "Mendeteksi..." : "Auto-Detect Docker"}</span>
+          </Button>
         ) : undefined
       }
     >
       {apps.length === 0 ? (
         <StateView
           kind="empty"
-          title="Belum ada pintasan aplikasi"
-          description="Tambahkan daftar layanan di file apps.json untuk menampilkannya di sini."
+          title="Belum ada kartu layanan"
+          description="Klik Auto-Detect Docker di atas untuk otomatis menampilkan aplikasi yang sedang berjalan, atau atur manual di Settings."
         />
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
           {apps.map((app) => {
             const metric = appsUsage?.usage[app.name];
             const dockerReady = appsUsage?.docker_available ?? false;
@@ -56,7 +102,9 @@ export function QuickAppsPanel({ apps, appsUsage }: QuickAppsPanelProps) {
                       )}
                     </div>
                     {app.description && (
-                      <p className="text-xs text-[var(--ink-secondary)] mt-1">{app.description}</p>
+                      <p className="text-xs text-[var(--ink-secondary)] mt-1 truncate">
+                        {app.description}
+                      </p>
                     )}
                     <p className="text-xs font-mono-num text-[var(--sage-ink)] mt-1 truncate">
                       {app.url}
@@ -70,14 +118,14 @@ export function QuickAppsPanel({ apps, appsUsage }: QuickAppsPanelProps) {
                   />
                 </div>
 
-                {/* Per-app live CPU / RAM / MEM strip */}
-                <div className="pt-2.5 border-t border-[var(--border-subtle)] grid grid-cols-3 gap-2 font-mono-num text-xs">
+                {/* Per-app live CPU / RAM / MEM / Disk strip */}
+                <div className="pt-2.5 border-t border-[var(--border-subtle)] grid grid-cols-4 gap-2 font-mono-num text-xs">
                   {!dockerReady ? (
-                    <span className="col-span-3 text-[var(--ink-secondary)]">
+                    <span className="col-span-4 text-[var(--ink-secondary)]">
                       Stats container tersedia saat Docker aktif
                     </span>
                   ) : !metric || metric.matched_containers === 0 ? (
-                    <span className="col-span-3 text-[var(--ink-secondary)]">
+                    <span className="col-span-4 text-[var(--ink-secondary)]">
                       Belum ada container cocok di apps.json
                     </span>
                   ) : (
@@ -99,6 +147,12 @@ export function QuickAppsPanel({ apps, appsUsage }: QuickAppsPanelProps) {
                           {metric.memory_percent_of_host.toFixed(1)}%
                         </span>
                         <span className="text-[var(--ink-secondary)]">MEM</span>
+                      </div>
+                      <div>
+                        <span className="block text-[var(--ink-primary)] font-semibold">
+                          {metric.disk_used_bytes > 0 ? formatBytes(metric.disk_used_bytes) : "-"}
+                        </span>
+                        <span className="text-[var(--ink-secondary)]">Disk</span>
                       </div>
                     </>
                   )}
