@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  ArrowUpCircle,
   Blocks,
   Download,
   ExternalLink,
@@ -10,6 +11,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { apiRequest, ApiError } from "../../lib/api";
+import { isNewerVersion } from "../../lib/updates";
 import type {
   PluginCatalogItem,
   PluginCatalogResponse,
@@ -52,7 +54,10 @@ export function PluginsView({
 
   const [toggleTarget, setToggleTarget] = useState<PluginInfo | null>(null);
   const [uninstallTarget, setUninstallTarget] = useState<PluginInfo | null>(null);
-  const [installTarget, setInstallTarget] = useState<PluginCatalogItem | null>(null);
+  const [installTarget, setInstallTarget] = useState<{
+    item: PluginCatalogItem;
+    upgrade: boolean;
+  } | null>(null);
   const [manualModalItem, setManualModalItem] = useState<{
     title: string;
     installCmd: string;
@@ -116,16 +121,20 @@ export function PluginsView({
     if (!installTarget || busy) return;
     setBusy(true);
     setActionMsg(null);
+    const { item, upgrade } = installTarget;
     try {
       await apiRequest("/api/plugins/install", {
         method: "POST",
         body: JSON.stringify({
-          id: installTarget.id,
-          download_url: installTarget.download_url,
-          sha256: installTarget.sha256,
+          id: item.id,
+          download_url: item.download_url,
+          sha256: item.sha256,
+          upgrade,
         }),
       });
-      const okText = `Plugin "${installTarget.name}" v${installTarget.version} berhasil dipasang dan siap dipakai.`;
+      const okText = upgrade
+        ? `Plugin "${item.name}" berhasil diperbarui ke v${item.version}. Data konfigurasi tetap aman.`
+        : `Plugin "${item.name}" v${item.version} berhasil dipasang dan siap dipakai.`;
       setActionMsg({ kind: "success", text: okText });
       pushToast("success", okText);
       setInstallTarget(null);
@@ -190,6 +199,7 @@ export function PluginsView({
 
   const plugins = data?.plugins ?? [];
   const installedIds = new Set(plugins.map((p) => p.id));
+  const catalogById = new Map(catalog.map((c) => [c.id, c]));
 
   return (
     <div className="space-y-4">
@@ -258,7 +268,10 @@ export function PluginsView({
           </Panel>
         ) : (
           <div className="space-y-3">
-            {plugins.map((plugin) => (
+            {plugins.map((plugin) => {
+              const catItem = catalogById.get(plugin.id);
+              const hasUpdate = Boolean(catItem && isNewerVersion(catItem.version, plugin.version));
+              return (
               <article
                 key={plugin.id}
                 className="p-4 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] flex flex-col gap-3"
@@ -276,6 +289,9 @@ export function PluginsView({
                         {plugin.name}
                       </h3>
                       <StatusBadge tone="neutral">v{plugin.version}</StatusBadge>
+                      {hasUpdate && catItem && (
+                        <StatusBadge tone="amber">Update v{catItem.version}</StatusBadge>
+                      )}
                       {!plugin.enabled ? (
                         <StatusBadge tone="neutral">Nonaktif</StatusBadge>
                       ) : plugin.reachable ? (
@@ -294,6 +310,16 @@ export function PluginsView({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {hasUpdate && catItem && (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => setInstallTarget({ item: catItem, upgrade: true })}
+                      >
+                        <ArrowUpCircle size={14} strokeWidth={1.75} aria-hidden="true" />
+                        <span>Perbarui v{catItem.version}</span>
+                      </Button>
+                    )}
                     {plugin.enabled && plugin.has_ui && (
                       <Button variant="primary" size="sm" onClick={() => onOpenPlugin(plugin.id)}>
                         <ExternalLink size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -333,7 +359,8 @@ export function PluginsView({
                   </div>
                 </div>
               </article>
-            ))}
+            );
+            })}
           </div>
         )
       ) : (
@@ -394,7 +421,7 @@ export function PluginsView({
                         <Button
                           variant="primary"
                           size="sm"
-                          onClick={() => setInstallTarget(item)}
+                          onClick={() => setInstallTarget({ item, upgrade: false })}
                         >
                           <Download size={14} strokeWidth={1.75} aria-hidden="true" />
                           <span>Instal 1-Klik</span>
@@ -430,13 +457,19 @@ export function PluginsView({
 
       <ConfirmModal
         open={installTarget !== null}
-        title={`Instal plugin "${installTarget?.name ?? ""}" v${installTarget?.version ?? ""}?`}
+        title={
+          installTarget?.upgrade
+            ? `Perbarui plugin "${installTarget.item.name}" ke v${installTarget.item.version}?`
+            : `Instal plugin "${installTarget?.item.name ?? ""}" v${installTarget?.item.version ?? ""}?`
+        }
         description={
           installTarget
-            ? `Paket akan diunduh dari GitHub resmi dan diverifikasi SHA256. Risiko & izin: ${installTarget.risk_note}`
+            ? installTarget.upgrade
+              ? "Paket baru akan diunduh dari GitHub resmi, diverifikasi SHA256, dan menimpa file plugin tanpa menghapus data konfigurasi kamu."
+              : `Paket akan diunduh dari GitHub resmi dan diverifikasi SHA256. Risiko & izin: ${installTarget.item.risk_note}`
             : ""
         }
-        confirmLabel="Ya, Instal Plugin"
+        confirmLabel={installTarget?.upgrade ? "Ya, Perbarui Plugin" : "Ya, Instal Plugin"}
         busy={busy}
         onConfirm={() => void executeInstall()}
         onClose={() => setInstallTarget(null)}
