@@ -25,6 +25,8 @@ struct InstallPluginRequest {
     id: String,
     download_url: String,
     sha256: String,
+    #[serde(default)]
+    upgrade: bool,
 }
 
 pub fn router() -> Router<AppState> {
@@ -54,7 +56,12 @@ async fn install_plugin(
 ) -> Result<Json<serde_json::Value>, AppError> {
     state
         .plugins
-        .install_from_catalog(&payload.id, &payload.download_url, &payload.sha256)
+        .install_from_catalog(
+            &payload.id,
+            &payload.download_url,
+            &payload.sha256,
+            payload.upgrade,
+        )
         .await?;
     let _ = state.settings.set_plugin_enabled(&payload.id, true);
     Ok(Json(serde_json::json!({
