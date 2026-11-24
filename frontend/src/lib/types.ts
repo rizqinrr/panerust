@@ -70,6 +70,7 @@ export interface AppResourceUsage {
   cpu_percent: number;
   memory_used_bytes: number;
   memory_percent_of_host: number;
+  disk_used_bytes: number;
 }
 
 export interface AppsUsageResponse {
@@ -100,6 +101,7 @@ export interface ContainerInfo {
   state: string;
   status: string;
   health: string;
+  size_bytes: number;
   ports: string[];
   public_ports?: number[];
   compose_project?: string | null;
@@ -189,6 +191,8 @@ export interface ListeningPort {
   address: string;
   port: number;
   process: string;
+  is_public: boolean;
+  is_internal: boolean;
 }
 
 export interface UpdateStatusResponse {
