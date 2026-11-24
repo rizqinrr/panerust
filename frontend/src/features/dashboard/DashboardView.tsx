@@ -139,28 +139,32 @@ export function DashboardView({
 
       {stats && <ResourcePanel stats={stats} onRefresh={() => void fetchAll(false)} />}
 
-      {apps && apps.apps.length > 0 && <QuickAppsPanel apps={apps.apps} appsUsage={appsUsage} />}
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
-        {stats && <DiskPanel disks={stats.disks} />}
-        <PortsPanel ports={ports} />
-      </div>
-
-      {battery?.present && (
-        <BatteryPanel
-          battery={battery}
-          onUpdated={(next) => {
-            setBattery(next);
-            if (stats) {
-              onHeaderMeta({
-                batteryPercent: next.present ? next.percent : null,
-                selfRssBytes: stats.self_rss_bytes,
-                selfCpuPercent: stats.self_cpu_percent,
-              });
-            }
-          }}
+      {apps && (
+        <QuickAppsPanel
+          apps={apps.apps}
+          appsUsage={appsUsage}
+          onDetected={() => void fetchAll(false)}
         />
       )}
+
+      <div className={`grid grid-cols-1 ${battery?.present ? "lg:grid-cols-2" : ""} gap-3 items-start`}>
+        {stats && <DiskPanel disks={stats.disks} />}
+        {battery?.present && (
+          <BatteryPanel
+            battery={battery}
+            onUpdated={(next) => {
+              setBattery(next);
+              if (stats) {
+                onHeaderMeta({
+                  batteryPercent: next.present ? next.percent : null,
+                  selfRssBytes: stats.self_rss_bytes,
+                  selfCpuPercent: stats.self_cpu_percent,
+                });
+              }
+            }}
+          />
+        )}
+      </div>
 
       <AllContainersPanel
         containers={containers}
@@ -169,6 +173,8 @@ export function DashboardView({
         timezone={timezone}
         onOpenDocker={() => onNavigate("docker")}
       />
+
+      <PortsPanel ports={ports} />
     </div>
   );
 }
