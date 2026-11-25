@@ -1,0 +1,13 @@
+{
+  "id": "git-deploy",
+  "name": "Git Auto-Deploy",
+  "version": "0.1.0",
+  "description": "Hybrid GitHub Self-Hosted Runner local webhook, direct GitHub webhook, and lightweight Git polling auto-deployer.",
+  "author": "PaneRust",
+  "sidebar_label": "Git Deploy",
+  "ui_entry": "ui/index.html",
+  "transport": {
+    "kind": "tcp",
+    "port": 9922
+  }
+}
