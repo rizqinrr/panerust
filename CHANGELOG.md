@@ -2,6 +2,16 @@
 
 All notable changes to PaneRust are documented in this file.
 
+## [0.1.5] - 2026-12-28
+
+### Added
+- **Opt-In `git-deploy` Plugin (`Git Auto-Deploy`)**: Standalone pure-Rust daemon (`panerust-git-deploy`) + UI supporting Hybrid GitHub Self-Hosted Runner -> Local Webhook (no public IP needed), direct GitHub HMAC-SHA256 webhooks, lightweight Git polling (`git ls-remote`), manual 1-click deploy, build logs, and automatic `.github/workflows/deploy.yml` generator.
+- **Independent Plugin Updates**: `/plugins` now detects newer plugin versions directly from `plugins-catalog.json` and lets you upgrade individual plugins (SHA256-verified, preserving user data files) without updating the PaneRust core binary.
+- **Per-App Disk Storage & Quick Auto-Detect**: Dashboard App cards now show container Disk/Storage usage alongside CPU/RAM/MEM, plus a 1-click **Auto-Detect Docker** button when `apps.json` is empty.
+
+### Changed
+- **Deduplicated Listening Ports (Moved to Bottom)**: Merged IPv4/IPv6 and TCP/UDP duplicates per port number, hid internal OS ports (`:53`, `:68`, `:323`) behind a toggle, and moved the Listening Ports panel to the bottom of the Dashboard.
+
 ## [0.1.4] - 2026-12-28
 
 ### Added
