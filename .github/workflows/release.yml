@@ -40,10 +40,15 @@ jobs:
         working-directory: backend
         run: cargo build --release
 
+      - name: Build optional git-deploy plugin daemon
+        working-directory: daemons/git-deploy
+        run: cargo build --release
+
       - name: Package binary & SHA256SUMS
         run: |
           mkdir -p release-artifacts
           cp backend/target/release/panerust release-artifacts/panerust-linux-x86_64
+          cp daemons/git-deploy/target/release/panerust-git-deploy release-artifacts/panerust-git-deploy-linux-x86_64
           cp deploy/update.sh release-artifacts/update.sh
           cp deploy/uninstall.sh release-artifacts/uninstall.sh
           (cd release-artifacts && sha256sum panerust-linux-x86_64 > SHA256SUMS)
@@ -80,6 +85,7 @@ jobs:
           generate_release_notes: true
           files: |
             release-artifacts/panerust-linux-x86_64
+            release-artifacts/panerust-git-deploy-linux-x86_64
             release-artifacts/SHA256SUMS
             release-artifacts/update.sh
             release-artifacts/uninstall.sh
