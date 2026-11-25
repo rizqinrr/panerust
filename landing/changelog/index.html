@@ -56,6 +56,16 @@
         </p>
 
         <article class="doc-card" style="margin-top: 28px; padding: 24px; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 4px;">
+          <h2 style="margin-top: 0;">v0.1.5 (2026-12-28)</h2>
+          <ul>
+            <li><strong>Git Auto-Deploy Plugin (<code>git-deploy</code>):</strong> Standalone pure-Rust daemon + UI supporting Hybrid Self-Hosted Runner -&gt; Local Webhook, direct HMAC-SHA256 webhooks, and outbound Git polling.</li>
+            <li><strong>Independent Plugin Upgrades:</strong> Update individual plugins directly from <code>plugins-catalog.json</code> without upgrading PaneRust core.</li>
+            <li><strong>Per-App Disk Storage &amp; Quick Auto-Detect:</strong> App cards display CPU, RAM, MEM, and Disk/Storage with 1-click Docker auto-detection on empty setups.</li>
+            <li><strong>Clean Listening Ports:</strong> Deduplicated per port, internal OS ports hidden behind a toggle, and placed at the bottom of the Dashboard.</li>
+          </ul>
+        </article>
+
+        <article class="doc-card" style="margin-top: 20px; padding: 24px; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 4px;">
           <h2 style="margin-top: 0;">v0.1.4 (2026-12-28)</h2>
           <ul>
             <li><strong>Unified 1-Card Server Overview:</strong> Combines host identity icons and 6 inline metrics (CPU, Memory, Disk, Swap, Load average, Network) in a single clean card with tighter margins.</li>
