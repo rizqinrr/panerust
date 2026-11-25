@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Git Auto-Deploy</title>
+    <style>
+      :root {
+        --bg: #f6f7f4;
+        --surface: #ffffff;
+        --border: #d8ddd3;
+        --ink: #1a211b;
+        --muted: #505b52;
+        --sage: #3d6348;
+        --sage-soft: #eaf1ec;
+        --rust: #a8431e;
+        --rust-soft: #fbeee9;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 16px; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--ink); font-size: 13px; }
+      .card { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 16px; margin-bottom: 14px; }
+      h1 { margin: 0 0 4px; font-size: 16px; }
+      h2 { margin: 0 0 10px; font-size: 14px; }
+      p { margin: 0 0 10px; color: var(--muted); line-height: 1.5; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 10px; }
+      label { display: block; font-size: 11px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+      input, select { width: 100%; min-height: 36px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 4px; font-size: 13px; font-family: inherit; }
+      .mono { font-family: ui-monospace, monospace; }
+      .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+      button { min-height: 34px; padding: 0 12px; border-radius: 4px; font-size: 12px; font-weight: 600; cursor: pointer; border: 1px solid var(--border); background: var(--surface); color: var(--ink); }
+      button.primary { background: var(--sage); border-color: #243f2c; color: #fff; }
+      button.danger { background: var(--rust-soft); border-color: #e6b8a8; color: var(--rust); }
+      pre { margin: 8px 0 0; padding: 12px; background: #182019; color: #eef1eb; border-radius: 4px; font-family: ui-monospace, monospace; font-size: 12px; overflow-x: auto; white-space: pre-wrap; }
+      .badge { padding: 2px 8px; border-radius: 3px; font-size: 11px; font-family: ui-monospace, monospace; font-weight: 600; background: #eef1eb; color: var(--muted); }
+      .badge.success { background: var(--sage-soft); color: #243f2c; }
+      .badge.failed { background: var(--rust-soft); color: var(--rust); }
+      .hidden { display: none; }
+    </style>
+  </head>
+  <body>
+    <div id="offlineBox" class="card hidden">
+      <h1>Daemon panerust-git-deploy belum berjalan (127.0.0.1:9922)</h1>
+      <p>Jalankan binary ringan <code>panerust-git-deploy</code> di server agar Hybrid Runner Webhook &amp; Git Polling aktif:</p>
+      <pre>curl -fsSL https://github.com/rizqinrr/panerust/releases/latest/download/panerust-git-deploy-linux-x86_64 -o /opt/panerust/plugins/git-deploy/panerust-git-deploy
+chmod +x /opt/panerust/plugins/git-deploy/panerust-git-deploy
+GIT_DEPLOY_DATA_DIR=/opt/panerust/plugins/git-deploy /opt/panerust/plugins/git-deploy/panerust-git-deploy &amp;</pre>
+      <div class="row" style="margin-top: 12px;">
+        <button class="primary" type="button" onclick="loadProjects()">Cek Koneksi Lagi</button>
+      </div>
+    </div>
+
+    <div id="mainApp" class="hidden">
+      <div class="card">
+        <h1>Tambah Project Auto-Deploy</h1>
+        <p>Mendukung <strong>Hybrid Self-Hosted Runner -&gt; Local Webhook</strong> (tanpa IP publik), Webhook GitHub langsung, maupun Git Polling berkala.</p>
+        <form id="addForm">
+          <div class="grid">
+            <div>
+              <label for="fName">Nama Project</label>
+              <input id="fName" required placeholder="infralens-app" />
+            </div>
+            <div>
+              <label for="fRepo">URL Repo Git (opsional untuk webhook)</label>
+              <input id="fRepo" placeholder="https://github.com/user/repo.git" class="mono" />
+            </div>
+            <div>
+              <label for="fBranch">Branch</label>
+              <input id="fBranch" value="main" class="mono" />
+            </div>
+            <div>
+              <label for="fDir">Direktori Kerja di Server</label>
+              <input id="fDir" required placeholder="/opt/stacks/my-app" class="mono" />
+            </div>
+            <div>
+              <label for="fCmd">Perintah Deploy</label>
+              <input id="fCmd" value="git pull &amp;&amp; docker compose up -d --build" class="mono" />
+            </div>
+            <div>
+              <label for="fPoll">Git Polling Outbound</label>
+              <select id="fPoll">
+                <option value="0">Nonaktif (pakai Runner / Webhook)</option>
+                <option value="60">Tiap 1 menit</option>
+                <option value="300">Tiap 5 menit</option>
+              </select>
+            </div>
+          </div>
+          <button class="primary" type="submit">Simpan Project</button>
+        </form>
+      </div>
+
+      <div id="projectsList"></div>
+    </div>
+
+    <script>
+      const API = "/api/plugins/git-deploy/proxy";
+
+      function buildRunnerYaml(p) {
+        return `name: Auto-Deploy via PaneRust\n\non:\n  push:\n    branches: ["${p.branch}"]\n\njobs:\n  trigger-local:\n    runs-on: self-hosted\n    steps:\n      - name: Trigger PaneRust Git Auto-Deploy\n        run: |\n          curl -fsS -X POST "http://127.0.0.1:9922/hook/${p.id}" \\\n            -H "X-Deploy-Token: ${p.secret_token}"`;
+      }
+
+      async function loadProjects() {
+        try {
+          const res = await fetch(API + "/projects", { cache: "no-store" });
+          if (!res.ok) throw new Error("offline");
+          const list = await res.json();
+          document.getElementById("offlineBox").classList.add("hidden");
+          document.getElementById("mainApp").classList.remove("hidden");
+          renderList(list);
+        } catch {
+          document.getElementById("mainApp").classList.add("hidden");
+          document.getElementById("offlineBox").classList.remove("hidden");
+        }
+      }
+
+      function renderList(list) {
+        const container = document.getElementById("projectsList");
+        if (!list.length) {
+          container.innerHTML = '<div class="card"><p style="margin:0">Belum ada project auto-deploy. Tambahkan lewat form di atas.</p></div>';
+          return;
+        }
+        container.innerHTML = list.map((p) => `
+          <div class="card">
+            <div class="row" style="justify-content:space-between;">
+              <div>
+                <strong>${p.name}</strong>
+                <span class="badge ${p.last_status}">${p.last_status}</span>
+                <span class="badge">${p.branch}</span>
+                ${p.poll_interval_secs > 0 ? `<span class="badge">poll ${p.poll_interval_secs}s</span>` : ""}
+              </div>
+              <div class="row">
+                <button class="primary" onclick="triggerDeploy('${p.id}', '${p.name}')">Deploy Sekarang</button>
+                <button onclick="toggleEl('wf-${p.id}')">Workflow Runner</button>
+                <button onclick="toggleEl('log-${p.id}')">Log Terakhir</button>
+                <button class="danger" onclick="removeProject('${p.id}', '${p.name}')">Hapus</button>
+              </div>
+            </div>
+            <p class="mono" style="margin-top:8px;font-size:12px;">dir: ${p.work_dir} · cmd: ${p.deploy_cmd}</p>
+            <div id="wf-${p.id}" class="hidden">
+              <p style="margin-top:8px;"><strong>Local Webhook URL:</strong> <code>http://127.0.0.1:9922/hook/${p.id}</code> · <strong>Token:</strong> <code>${p.secret_token}</code></p>
+              <pre>${buildRunnerYaml(p)}</pre>
+            </div>
+            <div id="log-${p.id}" class="hidden">
+              <pre>${p.last_log || "Belum ada log deploy."}</pre>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      window.toggleEl = (id) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle("hidden");
+      };
+
+      window.triggerDeploy = async (id, name) => {
+        if (!confirm(`Jalankan deploy sekarang untuk "${name}"?`)) return;
+        await fetch(API + "/projects/" + encodeURIComponent(id) + "/deploy", { method: "POST" });
+        setTimeout(loadProjects, 800);
+      };
+
+      window.removeProject = async (id, name) => {
+        if (!confirm(`Hapus project "${name}" dari daftar auto-deploy? (Folder aplikasi di server tidak dihapus)`)) return;
+        await fetch(API + "/projects/" + encodeURIComponent(id), { method: "DELETE" });
+        loadProjects();
+      };
+
+      document.getElementById("addForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        await fetch(API + "/projects", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: document.getElementById("fName").value,
+            repo_url: document.getElementById("fRepo").value,
+            branch: document.getElementById("fBranch").value,
+            work_dir: document.getElementById("fDir").value,
+            deploy_cmd: document.getElementById("fCmd").value,
+            poll_interval_secs: Number(document.getElementById("fPoll").value) || 0,
+          }),
+        });
+        e.target.reset();
+        loadProjects();
+      });
+
+      loadProjects();
+    </script>
+  </body>
+</html>
