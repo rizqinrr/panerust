@@ -42,6 +42,20 @@
       "sha256": "1bc40f3d4f4ad39473736f04a914b2634c3cad7801814ff63375360581be8897",
       "manual_install_cmd": "curl -fsSL https://raw.githubusercontent.com/rizqinrr/panerust/main/examples/plugins/web-terminal.tar.gz | tar -xz -C /opt/panerust/plugins",
       "manual_uninstall_cmd": "rm -rf /opt/panerust/plugins/web-terminal"
+    },
+    {
+      "id": "git-deploy",
+      "name": "Git Auto-Deploy",
+      "version": "0.1.0",
+      "category": "CI/CD",
+      "description": "Hybrid GitHub Self-Hosted Runner local webhook (no public IP needed), direct GitHub HMAC webhook, and lightweight Git polling auto-deployer.",
+      "author": "PaneRust",
+      "permissions": ["ui-iframe", "local-http-proxy:9922", "git-deploy-daemon"],
+      "risk_note": "Menjalankan perintah deploy (misal docker compose up -d --build) di direktori project yang kamu daftarkan melalui daemon panerust-git-deploy lokal.",
+      "download_url": "https://raw.githubusercontent.com/rizqinrr/panerust/main/examples/plugins/git-deploy.tar.gz",
+      "sha256": "ee2bf8a9c6535b78e08466746b2e0b760e395a2b3d464ac3021c00a30361aa45",
+      "manual_install_cmd": "curl -fsSL https://raw.githubusercontent.com/rizqinrr/panerust/main/examples/plugins/git-deploy.tar.gz | tar -xz -C /opt/panerust/plugins",
+      "manual_uninstall_cmd": "rm -rf /opt/panerust/plugins/git-deploy"
     }
   ]
 }
