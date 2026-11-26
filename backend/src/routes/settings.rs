@@ -122,13 +122,22 @@ async fn trigger_self_update(
 }
 
 async fn get_update_status(_auth: RequireAuth) -> Json<serde_json::Value> {
-    const STATUS_PATH: &str = "/tmp/panerust-update-status.json";
-    if let Ok(raw) = std::fs::read_to_string(STATUS_PATH) {
-        if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&raw) {
-            return Json(parsed);
+    let version = env!("CARGO_PKG_VERSION");
+    for status_path in [
+        "/opt/panerust/.update-status.json",
+        "/tmp/panerust-update-status.json",
+    ] {
+        if let Ok(raw) = std::fs::read_to_string(status_path) {
+            if let Ok(mut parsed) = serde_json::from_str::<serde_json::Value>(&raw) {
+                if let Some(obj) = parsed.as_object_mut() {
+                    obj.insert("version".to_string(), serde_json::json!(version));
+                }
+                return Json(parsed);
+            }
         }
     }
     Json(serde_json::json!({
+        "version": version,
         "stage": "idle",
         "downloaded_bytes": 0,
         "total_bytes": 0,
