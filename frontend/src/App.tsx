@@ -232,7 +232,7 @@ export default function App() {
           onRequestLogout={() => setLogoutModalOpen(true)}
         />
 
-        <main className="flex-1 w-full px-4 sm:px-6 py-5 pb-24 md:pb-8 space-y-4">
+        <main className="flex-1 w-full px-3 sm:px-5 py-3.5 pb-24 md:pb-6 space-y-3">
           {user.default_password_active && (
             <div
               role="alert"
