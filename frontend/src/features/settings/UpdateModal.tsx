@@ -76,6 +76,11 @@ export function UpdateModal({
         attempts += 1;
         try {
           const st = await apiRequest<UpdateStatusResponse>("/api/settings/update/status");
+          if (st.version && st.version !== currentVersion) {
+            stopPolling();
+            window.location.reload();
+            return;
+          }
           if (st.stage !== "idle") {
             setProgress(st);
             if (st.stage === "restarting") {
