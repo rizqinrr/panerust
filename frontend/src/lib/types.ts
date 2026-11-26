@@ -192,6 +192,7 @@ export interface ListeningPort {
 }
 
 export interface UpdateStatusResponse {
+  version?: string;
   stage: "idle" | "downloading" | "verifying" | "installing" | "restarting" | "error";
   downloaded_bytes: number;
   total_bytes: number;
