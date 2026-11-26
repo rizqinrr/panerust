@@ -13,7 +13,7 @@ APP_DIR="${PANERUST_APP_DIR:-/opt/panerust}"
 ASSET_NAME="panerust-linux-x86_64"
 BASE_URL="https://github.com/${REPO}/releases/latest/download"
 TMP_DIR="$(mktemp -d)"
-STATUS_FILE="/tmp/panerust-update-status.json"
+STATUS_FILE="${APP_DIR}/.update-status.json"
 
 write_status() {
   local stage="$1" dl="${2:-0}" total="${3:-0}" msg="${4:-}"
@@ -78,6 +78,9 @@ install -m 0755 -o "${APP_USER}" -g "${APP_USER}" "${TMP_DIR}/${ASSET_NAME}" "${
 mv "${APP_DIR}/panerust.new" "${APP_DIR}/panerust"
 
 # Refresh helper scripts if available
+if curl -fsSL "${BASE_URL}/update.sh" -o "${TMP_DIR}/update.sh" 2>/dev/null; then
+  install -m 0755 -o "${APP_USER}" -g "${APP_USER}" "${TMP_DIR}/update.sh" "${APP_DIR}/update.sh"
+fi
 if curl -fsSL "${BASE_URL}/uninstall.sh" -o "${TMP_DIR}/uninstall.sh" 2>/dev/null; then
   install -m 0755 -o "${APP_USER}" -g "${APP_USER}" "${TMP_DIR}/uninstall.sh" "${APP_DIR}/uninstall.sh"
 fi
