@@ -1,0 +1,13 @@
+{
+  "id": "web-terminal",
+  "name": "Web Terminal (ttyd)",
+  "version": "0.1.0",
+  "description": "Opt-in browser terminal proxied to local ttyd (127.0.0.1:7681) behind PaneRust authentication.",
+  "author": "PaneRust",
+  "sidebar_label": "Terminal",
+  "ui_entry": "ui/index.html",
+  "transport": {
+    "kind": "tcp",
+    "port": 7681
+  }
+}
