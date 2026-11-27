@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Web Terminal</title>
+    <style>
+      :root {
+        --bg: #f6f7f4;
+        --surface: #ffffff;
+        --border: #d8ddd3;
+        --ink: #1a211b;
+        --muted: #505b52;
+        --sage: #3d6348;
+      }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--ink); }
+      .wrap { padding: 20px; max-width: 720px; }
+      .card { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 20px; }
+      h1 { margin: 0 0 6px; font-size: 16px; }
+      p { margin: 0 0 12px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+      pre { margin: 0 0 14px; padding: 12px; background: #182019; color: #eef1eb; border-radius: 4px; font-family: ui-monospace, monospace; font-size: 12px; overflow-x: auto; }
+      button { min-height: 36px; padding: 0 14px; border: 1px solid #243f2c; background: var(--sage); color: #fff; border-radius: 4px; font-weight: 600; font-size: 13px; cursor: pointer; }
+      iframe { width: 100%; height: 100vh; border: 0; display: block; background: #182019; }
+      .hidden { display: none; }
+    </style>
+  </head>
+  <body>
+    <iframe id="termFrame" class="hidden" title="PaneRust Web Terminal"></iframe>
+
+    <div id="setupBox" class="wrap hidden">
+      <div class="card">
+        <h1>Web Terminal belum terhubung ke ttyd lokal (127.0.0.1:7681)</h1>
+        <p>
+          Plugin ini mem-proxy sesi terminal lokal secara aman di balik login PaneRust.
+          Jalankan <code>ttyd</code> hanya di localhost (<code>127.0.0.1:7681</code>) agar tidak terekspos langsung ke publik:
+        </p>
+        <pre>sudo apt update &amp;&amp; sudo apt install -y ttyd
+ttyd -i 127.0.0.1 -p 7681 -W bash</pre>
+        <p>Untuk menjalankan permanen di background, gunakan systemd service atau tmux/screen.</p>
+        <button id="retryBtn" type="button">Cek Koneksi Lagi</button>
+      </div>
+    </div>
+
+    <script>
+      const frame = document.getElementById("termFrame");
+      const setup = document.getElementById("setupBox");
+      const proxyUrl = "/api/plugins/web-terminal/proxy/";
+
+      async function probe() {
+        try {
+          const res = await fetch(proxyUrl, { cache: "no-store" });
+          if (res.ok) {
+            setup.classList.add("hidden");
+            frame.src = proxyUrl;
+            frame.classList.remove("hidden");
+            return;
+          }
+        } catch {}
+        frame.classList.add("hidden");
+        setup.classList.remove("hidden");
+      }
+
+      document.getElementById("retryBtn").addEventListener("click", probe);
+      probe();
+    </script>
+  </body>
+</html>
