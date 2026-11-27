@@ -28,6 +28,20 @@
       "sha256": "b5b2339964fc71a26a6d5908baab70b7c5b06d070aa87252e4e74676191b6ec6",
       "manual_install_cmd": "curl -fsSL https://raw.githubusercontent.com/rizqinrr/panerust/main/examples/plugins/http-monitor.tar.gz | tar -xz -C /opt/panerust/plugins",
       "manual_uninstall_cmd": "rm -rf /opt/panerust/plugins/http-monitor"
+    },
+    {
+      "id": "web-terminal",
+      "name": "Web Terminal (ttyd)",
+      "version": "0.1.0",
+      "category": "System",
+      "description": "Opt-in browser terminal proxied to local ttyd (127.0.0.1:7681) behind PaneRust session authentication.",
+      "author": "PaneRust",
+      "permissions": ["ui-iframe", "local-http-proxy:7681", "shell-via-ttyd"],
+      "risk_note": "Memberikan akses shell melalui daemon ttyd lokal di 127.0.0.1:7681. Pastikan akun admin menggunakan password kuat.",
+      "download_url": "https://raw.githubusercontent.com/rizqinrr/panerust/main/examples/plugins/web-terminal.tar.gz",
+      "sha256": "1bc40f3d4f4ad39473736f04a914b2634c3cad7801814ff63375360581be8897",
+      "manual_install_cmd": "curl -fsSL https://raw.githubusercontent.com/rizqinrr/panerust/main/examples/plugins/web-terminal.tar.gz | tar -xz -C /opt/panerust/plugins",
+      "manual_uninstall_cmd": "rm -rf /opt/panerust/plugins/web-terminal"
     }
   ]
 }
