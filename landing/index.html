@@ -68,7 +68,7 @@
               One 4.1 MB Rust binary to run your home server.
             </h1>
             <p class="hero-lead">
-              Built for a 2-core Celeron with 3.2 GiB RAM. PaneRust replaces a read-only dashboard,
+              Built for resource-constrained Linux servers, VPS nodes, and home labs. PaneRust replaces a read-only dashboard,
               a Python battery daemon, and a standalone file manager with one non-root native
               systemd binary.
             </p>
@@ -108,7 +108,7 @@
             <div class="preview-topbar">
               <div class="preview-host">
                 <span class="status-led" aria-hidden="true"></span>
-                <span class="mono">lenovo-g40 · 192.168.10.10:1111</span>
+                <span class="mono">ubuntu-vps-01 · 203.0.113.10:1111</span>
               </div>
               <div class="preview-controls">
                 <button
@@ -194,11 +194,11 @@
                 <div class="conservation-card">
                   <div>
                     <div class="conservation-title">
-                      Lenovo Battery Conservation
+                      Battery Charge Guard (Optional)
                       <span id="sim-limit-badge" class="badge badge-sage">Limit 60% ON</span>
                     </div>
                     <p id="sim-bat-status" class="metric-sub mono">
-                      60% · Not charging · ideapad_acpi
+                      60% · Not charging · power_supply
                     </p>
                   </div>
                   <button
@@ -214,7 +214,7 @@
 
                 <div class="disk-row-mini">
                   <div class="metric-head">
-                    <span class="mono">/home/merkury/storage (ext4)</span>
+                    <span class="mono">/var/lib/panerust/storage (ext4)</span>
                     <span class="mono">412.6 GiB free</span>
                   </div>
                   <div class="bar-track">
@@ -326,7 +326,7 @@
                     <span class="mono metric-sub">642.8 MiB · HTTP Range ready</span>
                   </div>
                   <div class="mini-file-row">
-                    <span class="mono">lenovo-etc-snapshot.tar</span>
+                    <span class="mono">server-etc-snapshot.tar</span>
                     <span class="mono metric-sub">18.4 MiB · No symlink escape</span>
                   </div>
                 </div>
@@ -390,11 +390,11 @@
             <li class="module-item" data-reveal>
               <span class="module-index mono">01</span>
               <div class="module-content">
-                <h3>Host Telemetry &amp; Lenovo 60% Battery Limit</h3>
+                <h3>Unified Host Overview, Ports &amp; Containers</h3>
                 <p>
                   Polls CPU load, thermal sensors, RAM/Swap, and real physical partitions
                   (filtering out Docker <code>overlay</code>, <code>tmpfs</code>, and
-                  <code>squashfs</code>). Reads and toggles Lenovo <code>ideapad_acpi</code>
+                  <code>squashfs</code>). Tracks live network RX/TX speed, listening ports, and optional laptop battery conservation when present.
                   conservation mode directly through a scoped <code>udev</code> rule, with an
                   automatic mock adapter for local development.
                 </p>
@@ -447,7 +447,7 @@
                 <h3>Least-Privilege Power Control &amp; Auth</h3>
                 <p>
                   Runs as a non-root user with <code>MemoryMax=64M</code>. Sessions use persistent
-                  HMAC-signed <code>HttpOnly</code> cookies, passwords use Celeron-tuned Argon2id
+                  HMAC-signed <code>HttpOnly</code> cookies, passwords use low-memory Argon2id
                   with an in-memory login rate limiter, and Reboot/Poweroff requires re-entering the
                   admin password before invoking scoped <code>sudo -n systemctl</code>.
                 </p>
@@ -532,7 +532,7 @@
               <!-- Right Nodes: Host Seams -->
               <g transform="translate(660, 22)">
                 <rect width="302" height="58" rx="4" class="node-box" />
-                <text x="16" y="25" class="node-title">Host Sensors &amp; ideapad_acpi</text>
+                <text x="16" y="25" class="node-title">Host Sensors &amp; /proc</text>
                 <text x="16" y="45" class="node-sub">sysinfo + udev conservation_mode</text>
               </g>
 
