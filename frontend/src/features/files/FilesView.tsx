@@ -1,16 +1,37 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
-import { ChevronRight, FolderPlus, HardDrive, Home, RefreshCw, Upload } from "lucide-react";
+import {
+  ArrowUp,
+  ChevronRight,
+  Download,
+  File,
+  Folder,
+  FolderPlus,
+  HardDrive,
+  Home,
+  Pencil,
+  RefreshCw,
+  Trash2,
+  Upload,
+} from "lucide-react";
 import { apiRequest, ApiError, uploadFileSequential } from "../../lib/api";
-import { formatBytes } from "../../lib/format";
+import { formatBytes, formatTimestamp } from "../../lib/format";
 import type { FileEntry, FileListResponse } from "../../lib/types";
-import { AlertBanner, Button, ConfirmModal, SearchInput, StateView, StatusBadge } from "../../components/ui";
+import {
+  AlertBanner,
+  Button,
+  ConfirmModal,
+  ProgressBar,
+  pushToast,
+  SearchInput,
+  StateView,
+} from "../../components/ui";
 import { MkdirModal, RenameModal } from "./FileModals";
-import { FileRow } from "./FileRow";
 import { UploadQueue, type ActiveUploadState, type UploadToastNotice } from "./UploadQueue";
 
 export function FilesView() {
   const [currentPath, setCurrentPath] = useState("");
   const [data, setData] = useState<FileListResponse | null>(null);
+  const [rootDirs, setRootDirs] = useState<FileEntry[]>([]);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -41,6 +62,9 @@ export function FilesView() {
       );
       setData(res);
       setCurrentPath(res.path);
+      if (res.path === "") {
+        setRootDirs(res.entries.filter((e) => e.is_dir));
+      }
       setError(null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Gagal memuat daftar file backup.");
@@ -64,6 +88,13 @@ export function FilesView() {
     setBannerError(null);
     void fetchList(dirPath, true);
   };
+
+  const parentPath = useMemo(() => {
+    if (!currentPath) return null;
+    const parts = currentPath.split("/").filter(Boolean);
+    parts.pop();
+    return parts.join("/");
+  }, [currentPath]);
 
   const breadcrumbs = useMemo(() => {
     if (!currentPath) return [];
@@ -170,6 +201,7 @@ export function FilesView() {
         body: JSON.stringify({ path: currentPath, name: folderName }),
       });
       setMkdirOpen(false);
+      pushToast("success", `Folder "${folderName}" dibuat.`);
       await fetchList(currentPath, false);
     } catch (err) {
       setModalError(err instanceof ApiError ? err.message : "Gagal membuat folder.");
@@ -188,6 +220,7 @@ export function FilesView() {
         body: JSON.stringify({ path: renameTarget.path, new_name: newName }),
       });
       setRenameTarget(null);
+      pushToast("success", `Berhasil diubah ke "${newName}".`);
       await fetchList(currentPath, false);
     } catch (err) {
       setModalError(err instanceof ApiError ? err.message : "Gagal mengubah nama.");
@@ -204,7 +237,9 @@ export function FilesView() {
       await apiRequest(`/api/files?path=${encodeURIComponent(deleteTarget.path)}`, {
         method: "DELETE",
       });
+      const deletedName = deleteTarget.name;
       setDeleteTarget(null);
+      pushToast("success", `"${deletedName}" dihapus.`);
       await fetchList(currentPath, false);
     } catch (err) {
       setModalError(err instanceof ApiError ? err.message : "Gagal menghapus item.");
@@ -214,88 +249,299 @@ export function FilesView() {
   };
 
   const lowDisk = data ? data.free_bytes < 500 * 1024 * 1024 : false;
+  const usedBytes = data ? Math.max(0, data.total_bytes - data.free_bytes) : 0;
+  const usedPercent =
+    data && data.total_bytes > 0 ? Math.round((usedBytes / data.total_bytes) * 1000) / 10 : 0;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <h2 className="text-sm font-semibold text-[var(--ink-secondary)]">Direktori Backup</h2>
-          {data && (
-            <StatusBadge tone={lowDisk ? "rust" : "sage"}>
-              <HardDrive size={13} strokeWidth={1.75} aria-hidden="true" />
-              <span className="font-mono-num">Sisa {formatBytes(data.free_bytes)}</span>
-            </StatusBadge>
-          )}
-        </div>
+    <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[8px] overflow-hidden flex flex-col lg:flex-row min-h-[calc(100dvh-7.5rem)]">
+      {/* Secondary File Browser Sidebar */}
+      <aside className="lg:w-56 lg:shrink-0 border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 p-3 flex flex-col justify-between gap-4">
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 lg:grid-cols-1 gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              className="hidden"
+              onChange={handleFilePick}
+            />
+            <Button
+              variant="primary"
+              size="sm"
+              className="w-full"
+              disabled={activeUpload !== null || lowDisk}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Upload size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span>Upload File</span>
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              className="w-full"
+              onClick={() => {
+                setModalError(null);
+                setMkdirOpen(true);
+              }}
+            >
+              <FolderPlus size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span>Folder Baru</span>
+            </Button>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            ref={fileInputRef}
-            type="file"
-            multiple
-            className="hidden"
-            onChange={handleFilePick}
-          />
-          <Button
-            variant="primary"
-            size="sm"
-            disabled={activeUpload !== null || lowDisk}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            <Upload size={14} strokeWidth={1.75} aria-hidden="true" />
-            <span>Upload File</span>
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              setModalError(null);
-              setMkdirOpen(true);
-            }}
-          >
-            <FolderPlus size={14} strokeWidth={1.75} aria-hidden="true" />
-            <span>Folder Baru</span>
-          </Button>
-          <Button variant="secondary" size="sm" onClick={() => void fetchList(currentPath, false)}>
-            <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />
-            <span>Muat Ulang</span>
-          </Button>
-        </div>
-      </div>
-
-      <nav
-        aria-label="Lokasi folder"
-        className="flex items-center flex-wrap gap-1 px-3 py-2 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[2px] text-xs font-mono-num"
-      >
-        <button
-          type="button"
-          onClick={() => navigateTo("")}
-          className="inline-flex items-center gap-1 px-1.5 py-1 rounded-[2px] text-[var(--sage-ink)] hover:bg-[var(--sage-soft)]"
-        >
-          <Home size={13} strokeWidth={1.75} aria-hidden="true" />
-          <span>root</span>
-        </button>
-        {breadcrumbs.map((crumb) => (
-          <span key={crumb.path} className="inline-flex items-center gap-1">
-            <ChevronRight size={13} className="text-[var(--ink-secondary)]" aria-hidden="true" />
+          <div className="space-y-1">
+            <p className="px-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
+              Direktori
+            </p>
             <button
               type="button"
-              onClick={() => navigateTo(crumb.path)}
-              className="px-1.5 py-1 rounded-[2px] text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]"
+              onClick={() => navigateTo("")}
+              className={`w-full px-2.5 py-1.5 rounded-[4px] flex items-center gap-2 text-xs font-medium cursor-pointer transition-colors ${
+                currentPath === ""
+                  ? "bg-[var(--sage-soft)] text-[var(--sage-ink)]"
+                  : "text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+              }`}
             >
-              {crumb.label}
+              <Home size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span>My Files (root)</span>
             </button>
-          </span>
-        ))}
-      </nav>
 
-      <SearchInput
-        id="files-search"
-        srLabel="Cari nama file di folder aktif"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Cari nama file atau folder di direktori ini..."
-      />
+            {rootDirs.map((dir) => {
+              const active = currentPath === dir.path || currentPath.startsWith(`${dir.path}/`);
+              return (
+                <button
+                  key={dir.path}
+                  type="button"
+                  onClick={() => navigateTo(dir.path)}
+                  className={`w-full px-2.5 py-1.5 rounded-[4px] flex items-center gap-2 text-xs font-medium cursor-pointer transition-colors ${
+                    active
+                      ? "bg-[var(--sage-soft)] text-[var(--sage-ink)]"
+                      : "text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+                  }`}
+                >
+                  <Folder size={14} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
+                  <span className="truncate">{dir.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Disk Quota Summary */}
+        {data && (
+          <div className="p-2.5 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[6px] space-y-1.5 text-xs">
+            <div className="flex items-center justify-between text-[var(--ink-secondary)]">
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <HardDrive size={13} strokeWidth={1.75} aria-hidden="true" />
+                <span>Storage</span>
+              </span>
+              <span className="font-mono-num">{usedPercent}%</span>
+            </div>
+            <ProgressBar percent={usedPercent} dangerAt={85} />
+            <p className="font-mono-num text-[11px] text-[var(--ink-secondary)]">
+              Sisa {formatBytes(data.free_bytes)} / {formatBytes(data.total_bytes)}
+            </p>
+          </div>
+        )}
+      </aside>
+
+      {/* Main File Browser Area */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Toolbar: Breadcrumbs + Search + Refresh */}
+        <div className="px-4 py-2.5 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 bg-[var(--bg-surface)]">
+          <nav aria-label="Lokasi folder" className="flex items-center flex-wrap gap-1 text-xs font-mono-num">
+            {parentPath !== null && (
+              <button
+                type="button"
+                onClick={() => navigateTo(parentPath)}
+                title="Naik satu folder"
+                aria-label="Naik satu folder"
+                className="w-7 h-7 rounded-[4px] inline-flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer mr-1"
+              >
+                <ArrowUp size={14} aria-hidden="true" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => navigateTo("")}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-[4px] text-[var(--sage-ink)] hover:bg-[var(--sage-soft)] cursor-pointer"
+            >
+              <Home size={13} strokeWidth={1.75} aria-hidden="true" />
+              <span>root</span>
+            </button>
+            {breadcrumbs.map((crumb) => (
+              <span key={crumb.path} className="inline-flex items-center gap-1">
+                <ChevronRight size={13} className="text-[var(--ink-secondary)]" aria-hidden="true" />
+                <button
+                  type="button"
+                  onClick={() => navigateTo(crumb.path)}
+                  className="px-2 py-1 rounded-[4px] text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                >
+                  {crumb.label}
+                </button>
+              </span>
+            ))}
+          </nav>
+
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="flex-1 sm:w-56">
+              <SearchInput
+                id="files-search"
+                srLabel="Cari file di folder aktif"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Cari file..."
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => void fetchList(currentPath, false)}
+              title="Muat ulang folder"
+              aria-label="Muat ulang folder"
+              className="w-9 h-9 rounded-[4px] inline-flex items-center justify-center border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] active:scale-95 transition-all cursor-pointer shrink-0"
+            >
+              <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        {bannerError && (
+          <div className="px-4 pt-3">
+            <AlertBanner tone="error">{bannerError}</AlertBanner>
+          </div>
+        )}
+
+        <div className="flex-1 overflow-x-auto">
+          {loading && !data ? (
+            <div className="p-6">
+              <StateView
+                kind="loading"
+                title="Memuat isi direktori..."
+                description="Membaca file dan kapasitas partisi."
+              />
+            </div>
+          ) : error && !data ? (
+            <div className="p-6">
+              <StateView
+                kind="error"
+                title="Gagal memuat direktori"
+                description={error}
+                actionLabel="Coba Lagi"
+                onAction={() => void fetchList(currentPath, true)}
+              />
+            </div>
+          ) : filteredEntries.length === 0 ? (
+            <div className="p-6">
+              <StateView
+                kind="empty"
+                title={query ? "Tidak ada berkas yang cocok" : "Folder ini masih kosong"}
+                description={
+                  query
+                    ? `Tidak ditemukan file atau folder dengan kata kunci "${query}".`
+                    : "Unggah berkas atau buat folder baru dari sidebar sebelah kiri."
+                }
+                actionLabel={query ? "Reset Pencarian" : "Upload File"}
+                onAction={query ? () => setQuery("") : () => fileInputRef.current?.click()}
+              />
+            </div>
+          ) : (
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-[var(--bg-subtle)]/70 text-[var(--ink-secondary)] border-b border-[var(--border-subtle)]">
+                  <th className="py-2.5 px-4 font-semibold">Name</th>
+                  <th className="py-2.5 px-3 font-semibold w-28">Size</th>
+                  <th className="py-2.5 px-3 font-semibold w-44 hidden sm:table-cell">Modified</th>
+                  <th className="py-2.5 px-4 font-semibold text-right w-32">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-subtle)]">
+                {filteredEntries.map((entry) => (
+                  <tr
+                    key={entry.path}
+                    className="hover:bg-[var(--bg-canvas)] transition-colors group"
+                  >
+                    <td className="py-2 px-4">
+                      {entry.is_dir ? (
+                        <button
+                          type="button"
+                          onClick={() => navigateTo(entry.path)}
+                          className="inline-flex items-center gap-2.5 font-medium text-[var(--ink-primary)] hover:text-[var(--sage-ink)] cursor-pointer text-left"
+                        >
+                          <Folder
+                            size={16}
+                            strokeWidth={1.75}
+                            className="text-[var(--sage-primary)] shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate max-w-[340px]">{entry.name}</span>
+                        </button>
+                      ) : (
+                        <span className="inline-flex items-center gap-2.5 text-[var(--ink-primary)]">
+                          <File
+                            size={15}
+                            strokeWidth={1.75}
+                            className="text-[var(--ink-secondary)] shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span className="font-mono-num truncate max-w-[340px]">
+                            {entry.name}
+                          </span>
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-2 px-3 font-mono-num text-[var(--ink-secondary)] whitespace-nowrap">
+                      {entry.is_dir ? "-" : formatBytes(entry.size_bytes)}
+                    </td>
+                    <td className="py-2 px-3 font-mono-num text-[var(--ink-secondary)] whitespace-nowrap hidden sm:table-cell">
+                      {formatTimestamp(entry.modified_epoch)}
+                    </td>
+                    <td className="py-2 px-4">
+                      <div className="flex items-center justify-end gap-1">
+                        {!entry.is_dir && (
+                          <a
+                            href={`/api/files/download?path=${encodeURIComponent(entry.path)}`}
+                            download={entry.name}
+                            title="Unduh file"
+                            aria-label={`Unduh ${entry.name}`}
+                            className="w-8 h-8 rounded-[4px] inline-flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--sage-ink)] transition-colors"
+                          >
+                            <Download size={14} aria-hidden="true" />
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRenameTarget(entry);
+                            setModalError(null);
+                          }}
+                          title="Ubah nama"
+                          aria-label={`Ubah nama ${entry.name}`}
+                          className="w-8 h-8 rounded-[4px] inline-flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer transition-colors"
+                        >
+                          <Pencil size={14} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDeleteTarget(entry);
+                            setModalError(null);
+                          }}
+                          title="Hapus"
+                          aria-label={`Hapus ${entry.name}`}
+                          className="w-8 h-8 rounded-[4px] inline-flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--rust-soft)] hover:text-[var(--rust-ink)] cursor-pointer transition-colors"
+                        >
+                          <Trash2 size={14} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
 
       <UploadQueue
         active={activeUpload}
@@ -303,54 +549,6 @@ export function FilesView() {
         onCancel={() => abortRef.current?.abort()}
         onDismissNotice={() => setUploadNotice(null)}
       />
-
-      {bannerError && <AlertBanner tone="error">{bannerError}</AlertBanner>}
-
-      {loading && !data ? (
-        <StateView
-          kind="loading"
-          title="Memuat isi direktori backup..."
-          description="Membaca file dan sisa kapasitas partisi."
-        />
-      ) : error && !data ? (
-        <StateView
-          kind="error"
-          title="Gagal memuat direktori backup"
-          description={error}
-          actionLabel="Coba Lagi"
-          onAction={() => void fetchList(currentPath, true)}
-        />
-      ) : filteredEntries.length === 0 ? (
-        <StateView
-          kind="empty"
-          title={query ? "Tidak ada berkas yang cocok" : "Folder backup ini masih kosong"}
-          description={
-            query
-              ? `Tidak ditemukan file atau folder dengan kata kunci "${query}".`
-              : "Unggah file backup atau buat folder baru untuk mulai menyimpan berkas."
-          }
-          actionLabel={query ? "Reset Pencarian" : "Upload File"}
-          onAction={query ? () => setQuery("") : () => fileInputRef.current?.click()}
-        />
-      ) : (
-        <div className="space-y-2">
-          {filteredEntries.map((entry) => (
-            <FileRow
-              key={entry.path}
-              entry={entry}
-              onOpenDir={navigateTo}
-              onRename={(item) => {
-                setRenameTarget(item);
-                setModalError(null);
-              }}
-              onDelete={(item) => {
-                setDeleteTarget(item);
-                setModalError(null);
-              }}
-            />
-          ))}
-        </div>
-      )}
 
       <MkdirModal
         open={mkdirOpen}
@@ -372,7 +570,7 @@ export function FilesView() {
       <ConfirmModal
         open={deleteTarget !== null}
         title={`Hapus ${deleteTarget?.is_dir ? "folder" : "file"} ini?`}
-        description={`"${deleteTarget?.name ?? ""}" akan dihapus permanen dari penyimpanan backup.${
+        description={`"${deleteTarget?.name ?? ""}" akan dihapus permanen dari penyimpanan.${
           deleteTarget?.is_dir ? " Seluruh isi di dalam folder juga akan ikut terhapus." : ""
         }`}
         confirmLabel="Ya, Hapus Permanen"
