@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Save } from "lucide-react";
 import { apiRequest, ApiError } from "../../lib/api";
 import type { PublicSettings } from "../../lib/types";
-import { AlertBanner, Button, ConfirmModal, Panel, TextInput } from "../../components/ui";
+import { AlertBanner, Button, ConfirmModal, Panel, pushToast, TextInput } from "../../components/ui";
 
 interface AccountSectionProps {
   initialUsername: string;
@@ -17,22 +17,19 @@ export function AccountSection({
 }: AccountSectionProps) {
   const [username, setUsername] = useState(initialUsername);
   const [email, setEmail] = useState(initialEmail);
-  const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: "success" | "error"; text: string } | null>(null);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     setMsg(null);
+    setModalError(null);
     if (!username.trim() || username.trim().length < 2) {
       setMsg({ kind: "error", text: "Username minimal 2 karakter." });
-      return;
-    }
-    if (!currentPassword) {
-      setMsg({ kind: "error", text: "Masukkan password saat ini untuk verifikasi." });
       return;
     }
     if (newPassword && newPassword.length < 6) {
@@ -46,34 +43,33 @@ export function AccountSection({
     setConfirmOpen(true);
   };
 
-  const executeSave = async () => {
+  const executeSave = async (password?: string) => {
+    if (!password) {
+      setModalError("Masukkan password saat ini untuk melanjutkan.");
+      return;
+    }
     setBusy(true);
+    setModalError(null);
     setMsg(null);
     try {
       const updated = await apiRequest<PublicSettings>("/api/settings/account", {
         method: "PATCH",
         body: JSON.stringify({
-          current_password: currentPassword,
+          current_password: password,
           username: username.trim(),
           email: email.trim(),
           new_password: newPassword.trim() ? newPassword : null,
         }),
       });
       onUpdated(updated);
-      setCurrentPassword("");
       setNewPassword("");
       setConfirmNewPassword("");
       setConfirmOpen(false);
-      setMsg({
-        kind: "success",
-        text: "Profil dan kredensial admin berhasil disimpan ke settings.json.",
-      });
+      const okText = "Profil & kredensial admin berhasil disimpan.";
+      setMsg({ kind: "success", text: okText });
+      pushToast("success", okText);
     } catch (err) {
-      setConfirmOpen(false);
-      setMsg({
-        kind: "error",
-        text: err instanceof ApiError ? err.message : "Gagal menyimpan perubahan akun.",
-      });
+      setModalError(err instanceof ApiError ? err.message : "Gagal menyimpan perubahan akun.");
     } finally {
       setBusy(false);
     }
@@ -103,16 +99,7 @@ export function AccountSection({
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-[var(--border-subtle)]">
-            <TextInput
-              id="set-cur-pass"
-              type="password"
-              autoComplete="current-password"
-              label="Password Saat Ini (wajib)"
-              placeholder="Verifikasi password lama"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[var(--border-subtle)]">
             <TextInput
               id="set-new-pass"
               type="password"
@@ -146,16 +133,21 @@ export function AccountSection({
 
       <ConfirmModal
         open={confirmOpen}
-        title="Simpan perubahan akun admin?"
+        title="Verifikasi Password Admin"
         description={
           newPassword
-            ? "Username/email dan password admin akan diperbarui di settings.json. Sesi kamu tetap aktif."
-            : "Username/email admin akan diperbarui di settings.json."
+            ? "Masukkan password saat ini untuk memperbarui username/email dan password baru."
+            : "Masukkan password saat ini untuk menyimpan perubahan akun admin."
         }
-        confirmLabel="Ya, Simpan Akun"
+        confirmLabel="Simpan Akun"
+        requirePassword
         busy={busy}
-        onConfirm={() => void executeSave()}
-        onClose={() => setConfirmOpen(false)}
+        error={modalError}
+        onConfirm={(pw) => void executeSave(pw)}
+        onClose={() => {
+          setConfirmOpen(false);
+          setModalError(null);
+        }}
       />
     </>
   );
