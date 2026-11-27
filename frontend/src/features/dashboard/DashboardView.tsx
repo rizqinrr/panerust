@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import { RefreshCw } from "lucide-react";
 import { apiRequest, ApiError } from "../../lib/api";
 import type { TabId } from "../../lib/router";
 import type {
@@ -11,7 +10,6 @@ import type {
   ListeningPort,
   SystemStats,
 } from "../../lib/types";
-import { Button } from "../../components/ui/Button";
 import { StateView } from "../../components/ui/StateView";
 import { AllContainersPanel } from "./AllContainersPanel";
 import { BatteryPanel } from "./BatteryPanel";
@@ -129,50 +127,40 @@ export function DashboardView({
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-[var(--ink-secondary)] font-mono-num">
-          {stats ? `${stats.hostname} · Refresh otomatis 4d` : ""}
-        </p>
-        <Button variant="secondary" size="sm" onClick={() => void fetchAll(false)}>
-          <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />
-          <span>Muat Ulang</span>
-        </Button>
-      </div>
-
+    <div className="space-y-3">
       {error && (
         <p
           role="alert"
-          className="p-2.5 text-xs font-medium text-[var(--rust-ink)] bg-[var(--rust-soft)] border border-[#E6B8A8] rounded-[2px]"
+          className="p-2.5 text-xs font-medium text-[var(--rust-ink)] bg-[var(--rust-soft)] border border-[#E6B8A8] rounded-[4px]"
         >
           Pembaruan terakhir gagal: {error}
         </p>
       )}
 
-      {stats && <ResourcePanel stats={stats} />}
+      {stats && <ResourcePanel stats={stats} onRefresh={() => void fetchAll(false)} />}
 
       {apps && apps.apps.length > 0 && <QuickAppsPanel apps={apps.apps} appsUsage={appsUsage} />}
 
-      <div className={`grid grid-cols-1 ${battery?.present ? "lg:grid-cols-2" : ""} gap-4 items-start`}>
-        {battery?.present && (
-          <BatteryPanel
-            battery={battery}
-            onUpdated={(next) => {
-              setBattery(next);
-              if (stats) {
-                onHeaderMeta({
-                  batteryPercent: next.present ? next.percent : null,
-                  selfRssBytes: stats.self_rss_bytes,
-                  selfCpuPercent: stats.self_cpu_percent,
-                });
-              }
-            }}
-          />
-        )}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
         {stats && <DiskPanel disks={stats.disks} />}
+        <PortsPanel ports={ports} />
       </div>
 
-      <PortsPanel ports={ports} />
+      {battery?.present && (
+        <BatteryPanel
+          battery={battery}
+          onUpdated={(next) => {
+            setBattery(next);
+            if (stats) {
+              onHeaderMeta({
+                batteryPercent: next.present ? next.percent : null,
+                selfRssBytes: stats.self_rss_bytes,
+                selfCpuPercent: stats.self_cpu_percent,
+              });
+            }
+          }}
+        />
+      )}
 
       <AllContainersPanel
         containers={containers}
