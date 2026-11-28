@@ -126,7 +126,7 @@
     if (ramBar) ramBar.style.transform = `scaleX(${s.ramRatio})`;
   }, 2400);
 
-  // 5. Interactive Lenovo 60% Conservation Toggle
+  // 5. Interactive Battery Guard Toggle
   const conservationBtn = document.getElementById("sim-conservation-btn");
   const limitBadge = document.getElementById("sim-limit-badge");
   const batStatus = document.getElementById("sim-bat-status");
@@ -146,8 +146,8 @@
       }
       if (batStatus) {
         batStatus.textContent = conservationOn
-          ? "60% · Not charging · ideapad_acpi"
-          : "64% · Charging to 100% · ideapad_acpi";
+          ? "60% · Not charging · power_supply"
+          : "64% · Charging to 100% · power_supply";
       }
     });
   }
