@@ -1,9 +1,9 @@
 mod discovery;
 
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{HashMap, HashSet, VecDeque},
     sync::Arc,
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 use bollard::{
@@ -25,6 +25,7 @@ pub use discovery::{AppsUsageResponse, DiscoveredDockerConfig};
 const STATS_CACHE_TTL: Duration = Duration::from_secs(8);
 const MAX_CONCURRENT_LOG_STREAMS: usize = 2;
 const MAX_CONCURRENT_STATS_CALLS: usize = 3;
+const MAX_HISTORY_POINTS: usize = 40;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ContainerInfo {
@@ -34,6 +35,7 @@ pub struct ContainerInfo {
     pub image: String,
     pub state: String,
     pub status: String,
+    pub health: String,
     pub ports: Vec<String>,
     pub public_ports: Vec<u16>,
     pub compose_project: Option<String>,
@@ -49,6 +51,18 @@ pub struct ContainerStat {
     pub memory_used_bytes: u64,
     pub memory_limit_bytes: u64,
     pub memory_percent: f64,
+    pub net_rx_bytes: u64,
+    pub net_tx_bytes: u64,
+    pub net_bytes_per_sec: u64,
+    pub updated_epoch: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ContainerHistoryPoint {
+    pub epoch: u64,
+    pub cpu_percent: f64,
+    pub memory_used_bytes: u64,
+    pub net_bytes_per_sec: u64,
 }
 
 struct StatsCache {
@@ -59,6 +73,7 @@ struct StatsCache {
 /// Deep module wrapping `bollard` (`pipe`-only) with stats caching and log stream capping.
 pub struct DockerService {
     stats_cache: Mutex<Option<StatsCache>>,
+    history: Mutex<HashMap<String, VecDeque<ContainerHistoryPoint>>>,
     log_semaphore: Arc<Semaphore>,
 }
 
@@ -66,6 +81,7 @@ impl DockerService {
     pub fn new() -> Self {
         Self {
             stats_cache: Mutex::new(None),
+            history: Mutex::new(HashMap::new()),
             log_semaphore: Arc::new(Semaphore::new(MAX_CONCURRENT_LOG_STREAMS)),
         }
     }
@@ -111,6 +127,7 @@ impl DockerService {
                     .map(|s| s.to_string().to_lowercase())
                     .unwrap_or_else(|| "unknown".to_string());
                 let status = c.status.unwrap_or_else(|| state.clone());
+                let health = parse_container_health(&status);
                 let mut seen_ports = HashSet::new();
                 let mut ports = Vec::new();
                 let mut public_ports = Vec::new();
@@ -165,6 +182,7 @@ impl DockerService {
                     image,
                     state,
                     status,
+                    health,
                     ports,
                     public_ports,
                     compose_project,
@@ -216,17 +234,59 @@ impl DockerService {
             .collect()
             .await;
 
+        let now_epoch = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+
+        let mut guard = self.stats_cache.lock().await;
+        let prev_elapsed = guard
+            .as_ref()
+            .map(|c| c.fetched_at.elapsed().as_secs_f64())
+            .unwrap_or(0.0);
+        let prev_items = guard.as_ref().map(|c| c.items.clone());
+
         let mut map = HashMap::new();
-        for stat in results.into_iter().flatten() {
+        for mut stat in results.into_iter().flatten() {
+            stat.updated_epoch = now_epoch;
+            if let (Some(prev_map), true) = (prev_items.as_ref(), prev_elapsed > 0.2) {
+                if let Some(prev) = prev_map.get(&stat.id) {
+                    let cur_net = stat.net_rx_bytes.saturating_add(stat.net_tx_bytes);
+                    let old_net = prev.net_rx_bytes.saturating_add(prev.net_tx_bytes);
+                    stat.net_bytes_per_sec =
+                        (cur_net.saturating_sub(old_net) as f64 / prev_elapsed).round() as u64;
+                }
+            }
             map.insert(stat.id.clone(), stat);
         }
 
-        let mut guard = self.stats_cache.lock().await;
         *guard = Some(StatsCache {
             fetched_at: Instant::now(),
             items: map.clone(),
         });
+        drop(guard);
+
+        let mut hist = self.history.lock().await;
+        for (id, stat) in &map {
+            let entry = hist.entry(id.clone()).or_default();
+            entry.push_back(ContainerHistoryPoint {
+                epoch: stat.updated_epoch,
+                cpu_percent: stat.cpu_percent,
+                memory_used_bytes: stat.memory_used_bytes,
+                net_bytes_per_sec: stat.net_bytes_per_sec,
+            });
+            while entry.len() > MAX_HISTORY_POINTS {
+                entry.pop_front();
+            }
+        }
         Ok(map)
+    }
+
+    pub async fn get_container_history(&self, id: &str) -> Vec<ContainerHistoryPoint> {
+        let hist = self.history.lock().await;
+        hist.get(id)
+            .map(|q| q.iter().cloned().collect())
+            .unwrap_or_default()
     }
 
     pub async fn perform_action(&self, id: &str, action: &str) -> Result<(), AppError> {
@@ -368,11 +428,41 @@ fn compute_stat(id: String, raw: bollard::models::ContainerStatsResponse) -> Con
         0.0
     };
 
+    let (net_rx, net_tx) = raw
+        .networks
+        .as_ref()
+        .map(|nets| {
+            nets.values().fold((0u64, 0u64), |(rx, tx), n| {
+                (
+                    rx.saturating_add(n.rx_bytes.unwrap_or(0)),
+                    tx.saturating_add(n.tx_bytes.unwrap_or(0)),
+                )
+            })
+        })
+        .unwrap_or((0, 0));
+
     ContainerStat {
         id,
         cpu_percent,
         memory_used_bytes: mem_used,
         memory_limit_bytes: mem_limit,
         memory_percent: mem_pct,
+        net_rx_bytes: net_rx,
+        net_tx_bytes: net_tx,
+        net_bytes_per_sec: 0,
+        updated_epoch: 0,
+    }
+}
+
+fn parse_container_health(status: &str) -> String {
+    let lower = status.to_lowercase();
+    if lower.contains("(unhealthy)") {
+        "Unhealthy".to_string()
+    } else if lower.contains("(healthy)") {
+        "Healthy".to_string()
+    } else if lower.contains("(health: starting)") {
+        "Starting".to_string()
+    } else {
+        "None".to_string()
     }
 }
