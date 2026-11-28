@@ -2,6 +2,18 @@
 
 All notable changes to PaneRust are documented in this file.
 
+## [0.1.4] - 2026-12-28
+
+### Added
+- **Unified 1-Card Server Overview**: Merged host identity icons (`Up`, IP, uptime, OS, kernel/arch, CPU brand & cores, RAM, disk) and 6 inline metrics (`CPU`, `Memory`, `Disk`, `Swap`, `Load average`, `Network`) into one clean card with tighter page margins.
+- **Dual-Sidebar File Browser**: Redesigned `/files` with a dedicated directory & storage quota sidebar alongside a compact file table.
+- **Web Terminal Opt-In Plugin**: Added `web-terminal` (`ttyd` local proxy on `127.0.0.1:7681`) to `plugins-catalog.json` with SHA256 verification.
+- **Settings Password Verification Modal**: Account edits in Settings now prompt for the current password inside a confirmation modal instead of cluttering the form.
+
+### Changed
+- **Universal Landing, Docs & README**: Removed device-specific hardware names and private LAN IP references so documentation fits any Linux VPS or home server.
+- Removed redundant top refresh/hostname bar on Dashboard (integrated directly into the server overview card).
+
 ## [0.1.3] - 2026-12-28
 
 ### Added
