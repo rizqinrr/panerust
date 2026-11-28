@@ -12,7 +12,7 @@ use serde::Deserialize;
 use crate::{
     auth::RequireAuth,
     config::load_apps_config,
-    docker::{ContainerInfo, ContainerStat, DiscoveredDockerConfig},
+    docker::{ContainerHistoryPoint, ContainerInfo, ContainerStat, DiscoveredDockerConfig},
     error::AppError,
     state::AppState,
 };
@@ -29,6 +29,7 @@ pub fn router() -> Router<AppState> {
         .route("/discover", get(discover_services))
         .route("/containers/{id}/{action}", post(container_action))
         .route("/containers/{id}/logs", get(container_logs))
+        .route("/containers/{id}/history", get(container_history))
 }
 
 async fn discover_services(
@@ -58,6 +59,14 @@ async fn get_stats(
 ) -> Result<Json<HashMap<String, ContainerStat>>, AppError> {
     let stats = state.docker.get_stats_cached().await?;
     Ok(Json(stats))
+}
+
+async fn container_history(
+    _auth: RequireAuth,
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Json<Vec<ContainerHistoryPoint>> {
+    Json(state.docker.get_container_history(&id).await)
 }
 
 async fn container_action(
