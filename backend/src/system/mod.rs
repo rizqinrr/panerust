@@ -37,6 +37,10 @@ const VIRTUAL_FS_TYPES: &[&str] = &[
 pub struct SystemStats {
     pub hostname: String,
     pub lan_ip: String,
+    pub os_name: String,
+    pub kernel_version: String,
+    pub arch: String,
+    pub cpu_brand: String,
     pub uptime_secs: u64,
     pub cpu_usage_percent: f32,
     pub cpu_cores: usize,
@@ -49,6 +53,8 @@ pub struct SystemStats {
     pub memory_used_percent: f32,
     pub swap_used_bytes: u64,
     pub swap_total_bytes: u64,
+    pub net_rx_bytes_per_sec: u64,
+    pub net_tx_bytes_per_sec: u64,
     pub self_rss_bytes: u64,
     pub self_cpu_percent: f32,
     pub disks: Vec<DiskStat>,
@@ -77,6 +83,10 @@ struct MonitorInner {
     system: System,
     disks: Disks,
     components: Components,
+    os_name: String,
+    kernel_version: String,
+    arch: String,
+    cpu_brand: String,
     last_refresh: Instant,
     last_hw_rescan: Instant,
     cached_lan_ip: String,
@@ -85,6 +95,8 @@ struct MonitorInner {
     peak_cpu_temp_c: Option<f32>,
     prev_proc_ticks: Option<u64>,
     prev_proc_time: Option<Instant>,
+    prev_net_bytes: Option<(u64, u64)>,
+    prev_net_time: Option<Instant>,
 }
 
 /// Deep module owning `sysinfo` handles with minimum-interval caching.
@@ -102,11 +114,31 @@ impl SystemMonitor {
             .expect("failed to initialize sysinfo Components");
 
         let now = Instant::now();
+        let os_name = System::long_os_version()
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| "Linux".to_string());
+        let kernel_version = System::kernel_version()
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| "unknown".to_string());
+        let arch = std::env::consts::ARCH.to_string();
+        let cpu_brand = system
+            .cpus()
+            .first()
+            .map(|c| c.brand().trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "CPU".to_string());
+
         Self {
             inner: Mutex::new(MonitorInner {
                 system,
                 disks,
                 components,
+                os_name,
+                kernel_version,
+                arch,
+                cpu_brand,
                 last_refresh: now - Duration::from_secs(10),
                 last_hw_rescan: now,
                 cached_lan_ip: detect_lan_ip(),
@@ -115,6 +147,8 @@ impl SystemMonitor {
                 peak_cpu_temp_c: None,
                 prev_proc_ticks: read_self_proc_ticks(),
                 prev_proc_time: Some(now),
+                prev_net_bytes: read_host_net_bytes(),
+                prev_net_time: Some(now),
             }),
         }
     }
@@ -163,10 +197,19 @@ impl SystemMonitor {
             &mut inner.prev_proc_time,
             now,
         );
+        let (net_rx_bytes_per_sec, net_tx_bytes_per_sec) = compute_host_net_speed(
+            &mut inner.prev_net_bytes,
+            &mut inner.prev_net_time,
+            now,
+        );
 
         let stats = SystemStats {
             hostname: System::host_name().unwrap_or_else(|_| "unknown".to_string()),
             lan_ip: inner.cached_lan_ip.clone(),
+            os_name: inner.os_name.clone(),
+            kernel_version: inner.kernel_version.clone(),
+            arch: inner.arch.clone(),
+            cpu_brand: inner.cpu_brand.clone(),
             uptime_secs: System::uptime().unwrap_or(0),
             cpu_usage_percent: round1(inner.system.global_cpu_usage()),
             cpu_cores: inner.system.cpus().len(),
@@ -182,6 +225,8 @@ impl SystemMonitor {
             memory_used_percent: round1(mem_pct),
             swap_used_bytes: inner.system.used_swap(),
             swap_total_bytes: inner.system.total_swap(),
+            net_rx_bytes_per_sec,
+            net_tx_bytes_per_sec,
             self_rss_bytes,
             self_cpu_percent,
             disks,
@@ -413,4 +458,57 @@ fn compute_self_cpu_percent(
     *prev_ticks = Some(curr_ticks);
     *prev_time = Some(now);
     result
+}
+
+fn read_host_net_bytes() -> Option<(u64, u64)> {
+    let raw = std::fs::read_to_string("/proc/net/dev").ok()?;
+    let mut rx_total = 0u64;
+    let mut tx_total = 0u64;
+    for line in raw.lines().skip(2) {
+        let Some((iface_raw, rest)) = line.split_once(':') else {
+            continue;
+        };
+        let iface = iface_raw.trim();
+        if iface == "lo"
+            || iface.starts_with("docker")
+            || iface.starts_with("veth")
+            || iface.starts_with("br-")
+        {
+            continue;
+        }
+        let cols: Vec<&str> = rest.split_whitespace().collect();
+        if cols.len() >= 9 {
+            let rx = cols[0].parse::<u64>().unwrap_or(0);
+            let tx = cols[8].parse::<u64>().unwrap_or(0);
+            rx_total = rx_total.saturating_add(rx);
+            tx_total = tx_total.saturating_add(tx);
+        }
+    }
+    Some((rx_total, tx_total))
+}
+
+fn compute_host_net_speed(
+    prev_bytes: &mut Option<(u64, u64)>,
+    prev_time: &mut Option<Instant>,
+    now: Instant,
+) -> (u64, u64) {
+    let Some(curr) = read_host_net_bytes() else {
+        return (0, 0);
+    };
+    let speed = match (*prev_bytes, *prev_time) {
+        (Some((prx, ptx)), Some(ptime)) => {
+            let elapsed = now.duration_since(ptime).as_secs_f64();
+            if elapsed > 0.1 {
+                let rx_s = (curr.0.saturating_sub(prx) as f64 / elapsed).round() as u64;
+                let tx_s = (curr.1.saturating_sub(ptx) as f64 / elapsed).round() as u64;
+                (rx_s, tx_s)
+            } else {
+                (0, 0)
+            }
+        }
+        _ => (0, 0),
+    };
+    *prev_bytes = Some(curr);
+    *prev_time = Some(now);
+    speed
 }
