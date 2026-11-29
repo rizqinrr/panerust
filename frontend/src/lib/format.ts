@@ -48,3 +48,26 @@ export function formatTimestamp(epochSecs: number): string {
     minute: "2-digit",
   });
 }
+
+export function formatRate(bytesPerSec: number): string {
+  if (!Number.isFinite(bytesPerSec) || bytesPerSec <= 0) return "0 B/s";
+  const units = ["B/s", "KB/s", "MB/s", "GB/s"];
+  const idx = Math.min(Math.floor(Math.log(bytesPerSec) / Math.log(1024)), units.length - 1);
+  const value = bytesPerSec / 1024 ** idx;
+  return `${idx === 0 ? Math.round(value) : value.toFixed(1)} ${units[idx]}`;
+}
+
+export function formatTimeClock(epochSecs: number, timeZone?: string): string {
+  if (!Number.isFinite(epochSecs) || epochSecs <= 0) return "-";
+  try {
+    return new Date(epochSecs * 1000).toLocaleTimeString("en-US", {
+      timeZone,
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: true,
+    });
+  } catch {
+    return new Date(epochSecs * 1000).toLocaleTimeString();
+  }
+}
