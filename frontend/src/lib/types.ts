@@ -33,6 +33,10 @@ export interface DiskStat {
 export interface SystemStats {
   hostname: string;
   lan_ip: string;
+  os_name: string;
+  kernel_version: string;
+  arch: string;
+  cpu_brand: string;
   uptime_secs: number;
   cpu_usage_percent: number;
   cpu_cores: number;
@@ -45,6 +49,8 @@ export interface SystemStats {
   memory_used_percent: number;
   swap_used_bytes: number;
   swap_total_bytes: number;
+  net_rx_bytes_per_sec: number;
+  net_tx_bytes_per_sec: number;
   self_rss_bytes: number;
   self_cpu_percent: number;
   disks: DiskStat[];
@@ -93,6 +99,7 @@ export interface ContainerInfo {
   image: string;
   state: string;
   status: string;
+  health: string;
   ports: string[];
   public_ports?: number[];
   compose_project?: string | null;
@@ -111,6 +118,17 @@ export interface ContainerStat {
   memory_used_bytes: number;
   memory_limit_bytes: number;
   memory_percent: number;
+  net_rx_bytes: number;
+  net_tx_bytes: number;
+  net_bytes_per_sec: number;
+  updated_epoch: number;
+}
+
+export interface ContainerHistoryPoint {
+  epoch: number;
+  cpu_percent: number;
+  memory_used_bytes: number;
+  net_bytes_per_sec: number;
 }
 
 export interface FileEntry {
