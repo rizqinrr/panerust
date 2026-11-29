@@ -1,4 +1,4 @@
-import { BookOpen, Cpu, LogOut, Plug, Server } from "lucide-react";
+import { BookOpen, Compass, LogOut, Plug } from "lucide-react";
 import { NAV_ITEMS, type TabId } from "../../lib/router";
 import { formatBytes } from "../../lib/format";
 import type { PluginInfo } from "../../lib/types";
@@ -11,7 +11,6 @@ interface SidebarProps {
   version: string;
   repo: string;
   username: string;
-  lanIp: string;
   selfRssBytes: number;
   selfCpuPercent: number;
   hasUpdate: boolean;
@@ -26,7 +25,6 @@ export function Sidebar({
   version,
   repo,
   username,
-  lanIp,
   selfRssBytes,
   selfCpuPercent,
   hasUpdate,
@@ -63,7 +61,7 @@ export function Sidebar({
               role="tab"
               aria-selected={active}
               onClick={() => onNavigate(id, null)}
-              className={`w-full min-h-[42px] px-3 py-2 rounded-[2px] flex items-center justify-between gap-2 text-sm font-medium border transition-colors ${
+              className={`w-full min-h-[42px] px-3 py-2 rounded-[2px] flex items-center justify-between gap-2 text-sm font-medium border transition-colors cursor-pointer ${
                 active
                   ? "bg-[var(--sage-soft)] text-[var(--sage-ink)] border-[#B7CEBC]"
                   : "bg-transparent text-[var(--ink-secondary)] border-transparent hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
@@ -82,6 +80,21 @@ export function Sidebar({
           );
         })}
 
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "guide"}
+          onClick={() => onNavigate("guide", null)}
+          className={`w-full min-h-[42px] px-3 py-2 rounded-[2px] flex items-center gap-2.5 text-sm font-medium border transition-colors cursor-pointer ${
+            activeTab === "guide"
+              ? "bg-[var(--sage-soft)] text-[var(--sage-ink)] border-[#B7CEBC]"
+              : "bg-transparent text-[var(--ink-secondary)] border-transparent hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+          }`}
+        >
+          <Compass size={16} strokeWidth={1.75} aria-hidden="true" />
+          <span>Panduan</span>
+        </button>
+
         {/* Dynamic section for separately installed & active UI plugins */}
         {activePlugins.length > 0 && (
           <div className="pt-3 mt-3 border-t border-[var(--border-subtle)] space-y-1">
@@ -97,7 +110,7 @@ export function Sidebar({
                   role="tab"
                   aria-selected={active}
                   onClick={() => onNavigate("plugins", plugin.id)}
-                  className={`w-full min-h-[40px] px-3 py-2 rounded-[2px] flex items-center gap-2.5 text-sm font-medium border transition-colors ${
+                  className={`w-full min-h-[40px] px-3 py-2 rounded-[2px] flex items-center gap-2.5 text-sm font-medium border transition-colors cursor-pointer ${
                     active
                       ? "bg-[var(--sage-soft)] text-[var(--sage-ink)] border-[#B7CEBC]"
                       : "bg-transparent text-[var(--ink-secondary)] border-transparent hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
@@ -134,20 +147,16 @@ export function Sidebar({
             <GithubIcon size={16} />
           </a>
         </div>
+
         {selfRssBytes > 0 && (
-          <div className="px-2.5 py-1.5 bg-[var(--bg-canvas)] border border-[var(--border-subtle)] rounded-[2px] flex items-center gap-2 text-xs font-mono-num text-[var(--ink-secondary)]">
-            <Cpu size={13} strokeWidth={1.75} className="shrink-0 text-[var(--sage-ink)]" aria-hidden="true" />
-            <span className="truncate">
-              {formatBytes(selfRssBytes)} RAM · {selfCpuPercent.toFixed(1)}% CPU
-            </span>
+          <div className="px-2.5 py-2 bg-[var(--bg-canvas)] border border-[var(--border-subtle)] rounded-[4px] font-mono-num text-xs text-[var(--ink-secondary)] leading-snug space-y-0.5">
+            <div className="font-medium text-[var(--ink-primary)]">
+              {formatBytes(selfRssBytes)} RAM
+            </div>
+            <div>{selfCpuPercent.toFixed(1)}% CPU</div>
           </div>
         )}
-        {lanIp && (
-          <div className="px-2.5 py-1.5 bg-[var(--bg-canvas)] border border-[var(--border-subtle)] rounded-[2px] flex items-center gap-2 text-xs font-mono-num text-[var(--ink-secondary)]">
-            <Server size={13} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
-            <span className="truncate">{lanIp}</span>
-          </div>
-        )}
+
         <Button variant="secondary" size="sm" onClick={onRequestLogout} className="w-full">
           <LogOut size={14} strokeWidth={1.75} aria-hidden="true" />
           <span>Keluar ({username})</span>
