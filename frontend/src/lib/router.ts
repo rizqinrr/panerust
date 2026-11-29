@@ -1,6 +1,6 @@
 import { Activity, Blocks, Container, FolderArchive, Settings } from "lucide-react";
 
-export type TabId = "dashboard" | "docker" | "files" | "plugins" | "settings";
+export type TabId = "dashboard" | "docker" | "files" | "plugins" | "settings" | "guide";
 
 export interface NavItem {
   id: TabId;
@@ -28,6 +28,7 @@ export function parseRouteFromPath(pathname: string): ParsedRoute {
   if (clean === "/docker") return { tab: "docker", pluginId: null };
   if (clean === "/files") return { tab: "files", pluginId: null };
   if (clean === "/settings") return { tab: "settings", pluginId: null };
+  if (clean === "/guide") return { tab: "guide", pluginId: null };
   if (clean === "/plugins") return { tab: "plugins", pluginId: null };
   if (clean.startsWith("/plugins/")) {
     const rest = clean.slice("/plugins/".length).split("/")[0];
