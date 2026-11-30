@@ -65,6 +65,14 @@ pub struct DiskStat {
     pub used_percent: f32,
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct ListeningPort {
+    pub proto: String,
+    pub address: String,
+    pub port: u16,
+    pub process: String,
+}
+
 struct MonitorInner {
     system: System,
     disks: Disks,
@@ -213,8 +221,7 @@ fn pick_cpu_temp(components: &Components) -> Option<f32> {
 }
 
 fn collect_physical_disks(disks: &Disks) -> Vec<DiskStat> {
-    let mut seen_mounts = HashSet::new();
-    let mut out = Vec::new();
+    let mut by_device: std::collections::HashMap<String, DiskStat> = std::collections::HashMap::new();
 
     for disk in disks {
         let fs_type = disk.file_system().to_string_lossy().to_lowercase();
@@ -232,9 +239,6 @@ fn collect_physical_disks(disks: &Disks) -> Vec<DiskStat> {
         {
             continue;
         }
-        if !seen_mounts.insert(mount_point.clone()) {
-            continue;
-        }
 
         let total = disk.total_space();
         if total == 0 {
@@ -244,19 +248,99 @@ fn collect_physical_disks(disks: &Disks) -> Vec<DiskStat> {
         let used = total.saturating_sub(available);
         let used_percent = round1((used as f64 / total as f64 * 100.0) as f32);
 
-        out.push(DiskStat {
-            name,
-            mount_point,
+        let stat = DiskStat {
+            name: name.clone(),
+            mount_point: mount_point.clone(),
             fs_type,
             total_bytes: total,
             available_bytes: available,
             used_bytes: used,
             used_percent,
-        });
+        };
+
+        // Deduplicate bind-mounts (e.g. systemd ProtectSystem=full mounting /dev/vda1 on /etc, /usr, /boot)
+        // Prefer "/" or the shortest mount point for each physical block device.
+        let dev_key = if name.is_empty() { mount_point.clone() } else { name };
+        match by_device.get(&dev_key) {
+            None => {
+                by_device.insert(dev_key, stat);
+            }
+            Some(existing) => {
+                let prefer_new = stat.mount_point == "/"
+                    || (existing.mount_point != "/" && stat.mount_point.len() < existing.mount_point.len());
+                if prefer_new {
+                    by_device.insert(dev_key, stat);
+                }
+            }
+        }
     }
 
+    let mut out: Vec<DiskStat> = by_device.into_values().collect();
     out.sort_by(|a, b| a.mount_point.cmp(&b.mount_point));
     out
+}
+
+/// Read-only list of listening TCP/UDP ports using `ss -H -tulpn` (zero root required).
+pub async fn list_listening_ports() -> Vec<ListeningPort> {
+    let output = tokio::process::Command::new("ss")
+        .args(["-H", "-tulpn"])
+        .output()
+        .await;
+    let Ok(out) = output else {
+        return Vec::new();
+    };
+    if !out.status.success() {
+        return Vec::new();
+    }
+
+    let mut seen = HashSet::new();
+    let mut ports = Vec::new();
+
+    for line in String::from_utf8_lossy(&out.stdout).lines() {
+        let cols: Vec<&str> = line.split_whitespace().collect();
+        if cols.len() < 5 {
+            continue;
+        }
+        let proto = cols[0].to_uppercase();
+        let local = cols[4];
+        let Some((addr_part, port_str)) = local.rsplit_once(':') else {
+            continue;
+        };
+        let Ok(port) = port_str.parse::<u16>() else {
+            continue;
+        };
+        let address = addr_part
+            .trim_start_matches('[')
+            .trim_end_matches(']')
+            .to_string();
+        let process = cols
+            .get(6..)
+            .map(|rest| extract_ss_process(&rest.join(" ")))
+            .unwrap_or_default();
+
+        let key = (proto.clone(), port, address.clone());
+        if seen.insert(key) {
+            ports.push(ListeningPort {
+                proto,
+                address,
+                port,
+                process,
+            });
+        }
+    }
+
+    ports.sort_by(|a, b| a.port.cmp(&b.port).then_with(|| a.proto.cmp(&b.proto)));
+    ports
+}
+
+fn extract_ss_process(raw: &str) -> String {
+    if let Some(start) = raw.find("((\"") {
+        let after = &raw[start + 3..];
+        if let Some(end) = after.find('"') {
+            return after[..end].to_string();
+        }
+    }
+    String::new()
 }
 
 fn detect_lan_ip() -> String {
