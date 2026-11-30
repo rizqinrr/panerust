@@ -39,6 +39,7 @@ pub fn router() -> Router<AppState> {
         .route("/account", patch(update_account))
         .route("/preferences", patch(update_preferences))
         .route("/update", post(trigger_self_update))
+        .route("/update/status", get(get_update_status))
 }
 
 async fn get_settings(
@@ -118,4 +119,19 @@ async fn trigger_self_update(
             "message": "Pembaruan dimulai. PaneRust akan restart dalam beberapa detik."
         })),
     ))
+}
+
+async fn get_update_status(_auth: RequireAuth) -> Json<serde_json::Value> {
+    const STATUS_PATH: &str = "/tmp/panerust-update-status.json";
+    if let Ok(raw) = std::fs::read_to_string(STATUS_PATH) {
+        if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&raw) {
+            return Json(parsed);
+        }
+    }
+    Json(serde_json::json!({
+        "stage": "idle",
+        "downloaded_bytes": 0,
+        "total_bytes": 0,
+        "message": ""
+    }))
 }
