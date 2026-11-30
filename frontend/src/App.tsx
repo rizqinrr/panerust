@@ -17,6 +17,7 @@ import { LoginView } from "./features/auth/LoginView";
 import { DashboardView } from "./features/dashboard/DashboardView";
 import { DockerView } from "./features/docker/DockerView";
 import { FilesView } from "./features/files/FilesView";
+import { GuideView } from "./features/guide/GuideView";
 import { PluginFrameView } from "./features/plugins/PluginFrameView";
 import { PluginsView } from "./features/plugins/PluginsView";
 import { SettingsView } from "./features/settings/SettingsView";
@@ -35,11 +36,10 @@ export default function App() {
   const [pluginsLoading, setPluginsLoading] = useState(false);
   const [pluginsError, setPluginsError] = useState<string | null>(null);
   const [headerMeta, setHeaderMeta] = useState<{
-    lanIp: string;
     batteryPercent: number | null;
     selfRssBytes: number;
     selfCpuPercent: number;
-  }>({ lanIp: "", batteryPercent: null, selfRssBytes: 0, selfCpuPercent: 0 });
+  }>({ batteryPercent: null, selfRssBytes: 0, selfCpuPercent: 0 });
 
   const navigate = useCallback((tab: TabId, pluginId: string | null = null) => {
     setRoute({ tab, pluginId });
@@ -96,7 +96,6 @@ export default function App() {
           apiRequest<BatteryStatus>("/api/battery"),
         ]);
         setHeaderMeta({
-          lanIp: sys.lan_ip,
           batteryPercent: bat.present ? bat.percent : null,
           selfRssBytes: sys.self_rss_bytes,
           selfCpuPercent: sys.self_cpu_percent,
@@ -141,6 +140,7 @@ export default function App() {
   );
 
   const pageTitle = useMemo(() => {
+    if (route.tab === "guide") return "Panduan Setup Server";
     if (route.tab === "plugins" && route.pluginId && selectedPlugin) {
       return `Plugin: ${selectedPlugin.name}`;
     }
@@ -216,7 +216,6 @@ export default function App() {
         version={user.version}
         repo={user.repo}
         username={user.username}
-        lanIp={headerMeta.lanIp}
         selfRssBytes={headerMeta.selfRssBytes}
         selfCpuPercent={headerMeta.selfCpuPercent}
         hasUpdate={Boolean(updateInfo?.hasUpdate)}
@@ -287,8 +286,14 @@ export default function App() {
 
           {route.tab === "dashboard" && (
             <DashboardView
-              defaultPasswordActive={user.default_password_active}
+              timezone={user.timezone}
               onHeaderMeta={setHeaderMeta}
+              onNavigate={navigate}
+            />
+          )}
+          {route.tab === "guide" && (
+            <GuideView
+              defaultPasswordActive={user.default_password_active}
               onNavigate={navigate}
             />
           )}
