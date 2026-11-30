@@ -12,7 +12,7 @@ use crate::{
     error::AppError,
     power::PowerResult,
     state::AppState,
-    system::SystemStats,
+    system::{ListeningPort, SystemStats, list_listening_ports},
 };
 
 #[derive(Deserialize)]
@@ -24,6 +24,7 @@ struct PowerRequest {
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/stats", get(stats))
+        .route("/ports", get(ports))
         .route("/apps", get(apps).put(update_apps))
         .route("/apps/usage", get(apps_usage))
         .route("/power", post(power_action))
@@ -31,6 +32,10 @@ pub fn router() -> Router<AppState> {
 
 async fn stats(_auth: RequireAuth, State(state): State<AppState>) -> Json<SystemStats> {
     Json(state.system.snapshot())
+}
+
+async fn ports(_auth: RequireAuth) -> Json<Vec<ListeningPort>> {
+    Json(list_listening_ports().await)
 }
 
 async fn apps(_auth: RequireAuth, State(state): State<AppState>) -> Json<AppsConfig> {
