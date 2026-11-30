@@ -5,11 +5,11 @@ All notable changes to PaneRust are documented in this file.
 ## [0.1.3] - 2026-12-28
 
 ### Added
-- **Full-Width Layout & De-duplicated Dashboard**: Removed the narrow center container limit so all views use the full screen cleanly, and removed duplicate CPU/RAM/IP/hostname readouts.
+- **Full-Width Layout & Dokploy-Style Dashboard**: Removed the narrow center container limit, added Host Identity strip (`Up`, IP, Uptime, OS, Kernel/Arch, CPU model, RAM/Disk) + 6 compact KPI cards (CPU, Memory, Disk, Swap, Load average, Network RX/TX speed), and moved setup tutorial to dedicated `/guide` page.
+- **All Containers Table & In-Memory History**: Added filterable All Containers table at the bottom of Dashboard (`Name`, `CPU`, `Memory`, `Net`, `Health`, `Image`, `Status`, `Updated`) with clickable CPU/Memory/Network history sparklines (`GET /api/docker/containers/{id}/history`).
 - **Listening Ports Panel (Read-Only)**: Displays active TCP/UDP listening ports, bind addresses, and process names on the Dashboard (`GET /api/system/ports`).
-- **In-App Server Setup Tutorial**: Collapsible & dismissible onboarding checklist in the Dashboard for fresh VPS/home servers (admin password, Docker install, Caddy/Nginx reverse proxy, and apps/plugins).
 - **Dokploy-Style Live Update Progress**: Real-time `MB / MB` download bar + verification & restart stages inside `UpdateModal` (`GET /api/settings/update/status` + `deploy/update.sh`).
-- **Reusable UI Primitives**: Added icon-only `<CopyButton />` (Copy -> green Check), global `<ToastViewport />`, and clickable `<GithubIcon />` across the app, landing page, and docs.
+- **Reusable UI Primitives**: Added icon-only `<CopyButton />` (Copy -> green Check), global `<ToastViewport />`, stacked runtime readout in Sidebar footer, and clickable `<GithubIcon />` across the app, landing page, and docs.
 
 ### Fixed
 - **Duplicate Physical Disks**: Deduplicated bind-mounted partitions (e.g. `/boot`, `/etc`, `/tmp`, `/usr`, `/var/tmp` under `ProtectSystem=full`) by block device name so each physical disk appears once.
