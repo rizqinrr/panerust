@@ -6,22 +6,23 @@ import type {
   AppsConfig,
   AppsUsageResponse,
   BatteryStatus,
+  ContainerInfo,
+  ContainerStat,
   ListeningPort,
   SystemStats,
 } from "../../lib/types";
 import { Button } from "../../components/ui/Button";
 import { StateView } from "../../components/ui/StateView";
-import { ResourcePanel } from "./ResourcePanel";
+import { AllContainersPanel } from "./AllContainersPanel";
 import { BatteryPanel } from "./BatteryPanel";
 import { DiskPanel } from "./DiskPanel";
-import { OnboardingGuide } from "./OnboardingGuide";
 import { PortsPanel } from "./PortsPanel";
 import { QuickAppsPanel } from "./QuickAppsPanel";
+import { ResourcePanel } from "./ResourcePanel";
 
 interface DashboardViewProps {
-  defaultPasswordActive: boolean;
+  timezone: string;
   onHeaderMeta: (meta: {
-    lanIp: string;
     batteryPercent: number | null;
     selfRssBytes: number;
     selfCpuPercent: number;
@@ -30,7 +31,7 @@ interface DashboardViewProps {
 }
 
 export function DashboardView({
-  defaultPasswordActive,
+  timezone,
   onHeaderMeta,
   onNavigate,
 }: DashboardViewProps) {
@@ -39,6 +40,9 @@ export function DashboardView({
   const [apps, setApps] = useState<AppsConfig | null>(null);
   const [appsUsage, setAppsUsage] = useState<AppsUsageResponse | null>(null);
   const [ports, setPorts] = useState<ListeningPort[]>([]);
+  const [containers, setContainers] = useState<ContainerInfo[]>([]);
+  const [containerStats, setContainerStats] = useState<Record<string, ContainerStat>>({});
+  const [dockerAvailable, setDockerAvailable] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -58,9 +62,27 @@ export function DashboardView({
         setApps(appsData);
         if (usageData) setAppsUsage(usageData);
         setPorts(portsData);
+
+        try {
+          const cList = await apiRequest<ContainerInfo[]>("/api/docker/containers");
+          setContainers(cList);
+          setDockerAvailable(true);
+          if (cList.some((c) => c.state === "running")) {
+            const cStats = await apiRequest<Record<string, ContainerStat>>("/api/docker/stats").catch(
+              () => ({}),
+            );
+            setContainerStats(cStats);
+          } else {
+            setContainerStats({});
+          }
+        } catch {
+          setDockerAvailable(false);
+          setContainers([]);
+          setContainerStats({});
+        }
+
         setError(null);
         onHeaderMeta({
-          lanIp: sysData.lan_ip,
           batteryPercent: batData.present ? batData.percent : null,
           selfRssBytes: sysData.self_rss_bytes,
           selfCpuPercent: sysData.self_cpu_percent,
@@ -89,7 +111,7 @@ export function DashboardView({
       <StateView
         kind="loading"
         title="Memuat telemetri server..."
-        description="Membaca CPU, memori, partisi disk, port aktif, dan resource aplikasi."
+        description="Membaca CPU, memori, jaringan, partisi disk, port aktif, dan container."
       />
     );
   }
@@ -129,14 +151,7 @@ export function DashboardView({
 
       {stats && <ResourcePanel stats={stats} />}
 
-      <OnboardingGuide
-        defaultPasswordActive={defaultPasswordActive}
-        dockerAvailable={Boolean(appsUsage?.docker_available)}
-        hasApps={(apps?.apps.length ?? 0) > 0}
-        onNavigate={onNavigate}
-      />
-
-      {apps && <QuickAppsPanel apps={apps.apps} appsUsage={appsUsage} />}
+      {apps && apps.apps.length > 0 && <QuickAppsPanel apps={apps.apps} appsUsage={appsUsage} />}
 
       <div className={`grid grid-cols-1 ${battery?.present ? "lg:grid-cols-2" : ""} gap-4 items-start`}>
         {battery?.present && (
@@ -146,7 +161,6 @@ export function DashboardView({
               setBattery(next);
               if (stats) {
                 onHeaderMeta({
-                  lanIp: stats.lan_ip,
                   batteryPercent: next.present ? next.percent : null,
                   selfRssBytes: stats.self_rss_bytes,
                   selfCpuPercent: stats.self_cpu_percent,
@@ -159,6 +173,14 @@ export function DashboardView({
       </div>
 
       <PortsPanel ports={ports} />
+
+      <AllContainersPanel
+        containers={containers}
+        stats={containerStats}
+        dockerAvailable={dockerAvailable}
+        timezone={timezone}
+        onOpenDocker={() => onNavigate("docker")}
+      />
     </div>
   );
 }
