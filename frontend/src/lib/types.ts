@@ -165,3 +165,17 @@ export interface PluginCatalogResponse {
   catalog_version: number;
   plugins: PluginCatalogItem[];
 }
+
+export interface ListeningPort {
+  proto: string;
+  address: string;
+  port: number;
+  process: string;
+}
+
+export interface UpdateStatusResponse {
+  stage: "idle" | "downloading" | "verifying" | "installing" | "restarting" | "error";
+  downloaded_bytes: number;
+  total_bytes: number;
+  message: string;
+}
