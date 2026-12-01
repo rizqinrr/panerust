@@ -7,6 +7,6 @@
   "sidebar_label": "HTTP Monitor",
   "ui_entry": "ui/index.html",
   "transport": {
-    "type": "none"
+    "kind": "none"
   }
 }
