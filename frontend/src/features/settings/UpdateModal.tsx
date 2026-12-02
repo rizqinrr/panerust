@@ -1,9 +1,18 @@
-import { useEffect, useState } from "react";
-import { ArrowUpCircle, Check, CheckCircle2, Copy, ExternalLink, RefreshCw } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowUpCircle, CheckCircle2, Loader2 } from "lucide-react";
 import { apiRequest, ApiError } from "../../lib/api";
-import { copyToClipboard } from "../../lib/clipboard";
+import { formatBytes } from "../../lib/format";
 import type { UpdateReleaseInfo } from "../../lib/updates";
-import { AlertBanner, Button, ConfirmModal, Modal, StatusBadge } from "../../components/ui";
+import type { UpdateStatusResponse } from "../../lib/types";
+import {
+  AlertBanner,
+  Button,
+  ConfirmModal,
+  CopyButton,
+  GithubIcon,
+  Modal,
+  StatusBadge,
+} from "../../components/ui";
 
 interface UpdateModalProps {
   open: boolean;
@@ -22,75 +31,126 @@ export function UpdateModal({
 }: UpdateModalProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [updating, setUpdating] = useState(false);
-  const [updateMsg, setUpdateMsg] = useState<{ kind: "success" | "error"; text: string } | null>(
-    null,
-  );
-  const [copiedCmd, setCopiedCmd] = useState(false);
+  const [progress, setProgress] = useState<UpdateStatusResponse | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const pollRef = useRef<number | null>(null);
 
-  useEffect(() => {
-    if (!open) {
-      setConfirmOpen(false);
-      setUpdating(false);
-      setUpdateMsg(null);
-    }
-  }, [open]);
-
-  const copyUpdateCmd = async () => {
-    const ok = await copyToClipboard("sudo /opt/panerust/update.sh");
-    if (ok) {
-      setCopiedCmd(true);
-      window.setTimeout(() => setCopiedCmd(false), 1800);
+  const stopPolling = () => {
+    if (pollRef.current !== null) {
+      window.clearInterval(pollRef.current);
+      pollRef.current = null;
     }
   };
 
+  useEffect(() => {
+    if (!open) {
+      stopPolling();
+      setConfirmOpen(false);
+      setUpdating(false);
+      setProgress(null);
+      setErrorMsg(null);
+    }
+    return () => stopPolling();
+  }, [open]);
+
   const executeOneClickUpdate = async () => {
     setUpdating(true);
-    setUpdateMsg(null);
+    setErrorMsg(null);
+    setProgress({
+      stage: "downloading",
+      downloaded_bytes: 0,
+      total_bytes: 0,
+      message: "Memulai unduhan versi baru...",
+    });
+
     try {
-      const res = await apiRequest<{ ok: boolean; message: string }>("/api/settings/update", {
+      await apiRequest<{ ok: boolean; message: string }>("/api/settings/update", {
         method: "POST",
       });
       setConfirmOpen(false);
-      setUpdateMsg({
-        kind: "success",
-        text: `${res.message} Menunggu server aktif kembali...`,
-      });
 
+      let sawRestarting = false;
       let attempts = 0;
-      const poll = window.setInterval(async () => {
+
+      pollRef.current = window.setInterval(async () => {
         attempts += 1;
         try {
-          const health = await fetch("/api/health", { cache: "no-store" });
-          if (health.ok && attempts >= 2) {
-            window.clearInterval(poll);
+          const st = await apiRequest<UpdateStatusResponse>("/api/settings/update/status");
+          if (st.stage !== "idle") {
+            setProgress(st);
+            if (st.stage === "restarting") {
+              sawRestarting = true;
+            }
+            if (st.stage === "error") {
+              stopPolling();
+              setUpdating(false);
+              setErrorMsg(st.message || "Pembaruan gagal, rollback dilakukan.");
+              return;
+            }
+          } else if (sawRestarting) {
+            stopPolling();
             window.location.reload();
+            return;
           }
         } catch {
-          // Server is restarting; keep polling
+          // Server is restarting; mark restarting and wait for health check
+          sawRestarting = true;
+          setProgress((prev) => ({
+            stage: "restarting",
+            downloaded_bytes: prev?.total_bytes ?? 0,
+            total_bytes: prev?.total_bytes ?? 0,
+            message: "Merestart layanan PaneRust...",
+          }));
+          try {
+            const health = await fetch("/api/health", { cache: "no-store" });
+            if (health.ok) {
+              stopPolling();
+              window.location.reload();
+              return;
+            }
+          } catch {
+            // Still restarting
+          }
         }
-        if (attempts >= 20) {
-          window.clearInterval(poll);
+
+        if (attempts >= 90) {
+          stopPolling();
           setUpdating(false);
-          setUpdateMsg({
-            kind: "error",
-            text: "Server membutuhkan waktu lebih lama untuk restart. Muat ulang halaman secara manual.",
-          });
+          setErrorMsg(
+            "Server membutuhkan waktu lebih lama untuk restart. Muat ulang halaman secara manual.",
+          );
         }
-      }, 1500);
+      }, 500);
     } catch (err) {
       setConfirmOpen(false);
       setUpdating(false);
-      setUpdateMsg({
-        kind: "error",
-        text:
-          err instanceof ApiError
-            ? err.message
-            : "Gagal menjalankan pembaruan otomatis. Gunakan perintah manual di bawah.",
-      });
+      setProgress(null);
+      setErrorMsg(
+        err instanceof ApiError
+          ? err.message
+          : "Gagal menjalankan pembaruan otomatis. Gunakan perintah manual di bawah.",
+      );
     }
   };
 
   const releasesUrl = updateInfo?.url ?? `https://github.com/${repo}/releases`;
+  const pct =
+    progress && progress.total_bytes > 0
+      ? Math.min(100, Math.round((progress.downloaded_bytes / progress.total_bytes) * 100))
+      : progress?.stage === "verifying" ||
+          progress?.stage === "installing" ||
+          progress?.stage === "restarting"
+        ? 100
+        : 12;
+
+  const stageLabel =
+    progress?.stage === "verifying"
+      ? "Memverifikasi SHA256..."
+      : progress?.stage === "installing"
+        ? "Memasang binary..."
+        : progress?.stage === "restarting"
+          ? "Merestart layanan..."
+          : "Mengunduh...";
 
   return (
     <>
@@ -98,16 +158,48 @@ export function UpdateModal({
         open={open}
         title="Status Pembaruan PaneRust"
         titleId="update-modal-title"
+        busy={updating}
         onClose={updating ? () => {} : onClose}
       >
         <div className="space-y-4">
-          {updateInfo === null ? (
+          {updating && progress ? (
+            <div className="p-4 bg-[var(--bg-canvas)] border border-[var(--border-strong)] rounded-[8px] space-y-3">
+              <div>
+                <h4 className="text-sm font-semibold text-[var(--ink-primary)]">
+                  Mengunduh versi baru {updateInfo ? `v${updateInfo.latestVersion}` : ""}
+                </h4>
+                <p className="text-xs text-[var(--ink-secondary)] mt-1 leading-relaxed">
+                  Panel tetap berjalan selama binary baru diunduh. Layanan baru akan restart
+                  setelah unduhan dan verifikasi SHA256 selesai.
+                </p>
+              </div>
+
+              <div className="w-full h-2 bg-[var(--bg-subtle)] rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-[var(--ink-primary)] transition-[width] duration-300"
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-secondary)] font-mono-num">
+                <span className="inline-flex items-center gap-1.5">
+                  <Loader2 size={13} className="animate-spin text-[var(--sage-primary)]" aria-hidden="true" />
+                  <span>{stageLabel}</span>
+                </span>
+                <span>
+                  {progress.total_bytes > 0
+                    ? `${formatBytes(progress.downloaded_bytes)} / ${formatBytes(progress.total_bytes)}`
+                    : `${pct}%`}
+                </span>
+              </div>
+            </div>
+          ) : updateInfo === null ? (
             <AlertBanner tone="error">
               Tidak dapat menghubungi GitHub Releases saat ini. Pastikan browser memiliki akses
               internet atau cek halaman Releases secara manual.
             </AlertBanner>
           ) : updateInfo.hasUpdate ? (
-            <div className="p-3.5 bg-[var(--sage-soft)] border border-[#B7CEBC] rounded-[4px] space-y-2">
+            <div className="p-3.5 bg-[var(--sage-soft)] border border-[#B7CEBC] rounded-[6px] space-y-2">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-sm font-semibold text-[var(--sage-ink)] inline-flex items-center gap-2">
                   <ArrowUpCircle size={16} aria-hidden="true" />
@@ -124,7 +216,7 @@ export function UpdateModal({
               </p>
             </div>
           ) : (
-            <div className="p-3.5 bg-[var(--sage-soft)] border border-[#B7CEBC] rounded-[4px] flex items-center justify-between gap-2 flex-wrap">
+            <div className="p-3.5 bg-[var(--sage-soft)] border border-[#B7CEBC] rounded-[6px] flex items-center justify-between gap-2 flex-wrap">
               <span className="text-sm font-semibold text-[var(--sage-ink)] inline-flex items-center gap-2">
                 <CheckCircle2 size={16} aria-hidden="true" />
                 <span>PaneRust sudah menggunakan versi terbaru</span>
@@ -133,61 +225,43 @@ export function UpdateModal({
             </div>
           )}
 
-          {updateMsg && <AlertBanner tone={updateMsg.kind}>{updateMsg.text}</AlertBanner>}
+          {errorMsg && <AlertBanner tone="error">{errorMsg}</AlertBanner>}
 
-          <div className="space-y-1.5">
-            <p className="text-xs font-medium text-[var(--ink-secondary)]">
-              Perintah pembaruan manual via terminal SSH:
-            </p>
-            <div className="flex items-center justify-between gap-2 px-3 py-2 bg-[#182019] text-[#EEF1EB] rounded-[2px] font-mono-num text-xs">
-              <code>sudo /opt/panerust/update.sh</code>
-              <button
-                type="button"
-                onClick={() => void copyUpdateCmd()}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[2px] text-xs font-medium shrink-0 cursor-pointer border transition-all active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7CC494] ${
-                  copiedCmd
-                    ? "bg-[#3D6348] border-[#6EA47E] text-white"
-                    : "bg-[#243B2B] border-[#3D6348] text-[#EEF1EB] hover:bg-[#31513B]"
-                }`}
-              >
-                {copiedCmd ? (
-                  <Check size={12} aria-hidden="true" />
-                ) : (
-                  <Copy size={12} aria-hidden="true" />
-                )}
-                <span>{copiedCmd ? "Disalin!" : "Salin"}</span>
-              </button>
+          {!updating && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-[var(--ink-secondary)]">
+                Perintah pembaruan manual via terminal SSH:
+              </p>
+              <div className="flex items-center justify-between gap-2 px-3 py-2 bg-[#182019] text-[#EEF1EB] rounded-[4px] font-mono-num text-xs">
+                <code>sudo /opt/panerust/update.sh</code>
+                <CopyButton value="sudo /opt/panerust/update.sh" label="Salin perintah update" />
+              </div>
             </div>
-          </div>
+          )}
 
-          <div className="pt-2 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-end gap-2">
+          <div className="pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
             <a
               href={releasesUrl}
               target="_blank"
               rel="noreferrer"
-              className="btn btn-secondary btn-sm"
+              title="Lihat rilis di GitHub"
+              aria-label="Lihat rilis di GitHub"
+              className="w-9 h-9 rounded-[4px] inline-flex items-center justify-center border border-[var(--border-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] active:scale-95 transition-all"
             >
-              <span>Lihat Releases</span>
-              <ExternalLink size={13} aria-hidden="true" />
+              <GithubIcon size={17} />
             </a>
-            {updateInfo?.hasUpdate && (
-              <Button
-                variant="primary"
-                size="sm"
-                disabled={updating}
-                onClick={() => setConfirmOpen(true)}
-              >
-                {updating ? (
-                  <RefreshCw size={14} className="animate-spin" aria-hidden="true" />
-                ) : (
+
+            <div className="flex items-center gap-2">
+              {updateInfo?.hasUpdate && !updating && (
+                <Button variant="primary" size="sm" onClick={() => setConfirmOpen(true)}>
                   <ArrowUpCircle size={14} aria-hidden="true" />
-                )}
-                <span>{updating ? "Memperbarui..." : "Perbarui Sekarang"}</span>
+                  <span>Perbarui Sekarang</span>
+                </Button>
+              )}
+              <Button variant="ghost" size="sm" disabled={updating} onClick={onClose}>
+                Tutup
               </Button>
-            )}
-            <Button variant="ghost" size="sm" disabled={updating} onClick={onClose}>
-              Tutup
-            </Button>
+            </div>
           </div>
         </div>
       </Modal>
