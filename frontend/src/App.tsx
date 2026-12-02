@@ -9,7 +9,7 @@ import {
   type UpdateReleaseInfo,
 } from "./lib/updates";
 import type { AuthUser, BatteryStatus, PluginsListResponse, PublicSettings, SystemStats } from "./lib/types";
-import { Button, ConfirmModal, StateView } from "./components/ui";
+import { Button, ConfirmModal, StateView, ToastViewport } from "./components/ui";
 import { MobileNav } from "./components/layout/MobileNav";
 import { Sidebar } from "./components/layout/Sidebar";
 import { TopBar } from "./components/layout/TopBar";
@@ -214,6 +214,7 @@ export default function App() {
         activePluginId={route.pluginId}
         activePlugins={activeUiPlugins}
         version={user.version}
+        repo={user.repo}
         username={user.username}
         lanIp={headerMeta.lanIp}
         selfRssBytes={headerMeta.selfRssBytes}
@@ -232,7 +233,7 @@ export default function App() {
           onRequestLogout={() => setLogoutModalOpen(true)}
         />
 
-        <main className="flex-1 w-full max-w-[1120px] mx-auto px-4 sm:px-6 py-5 pb-24 md:pb-8 space-y-4">
+        <main className="flex-1 w-full px-4 sm:px-6 py-5 pb-24 md:pb-8 space-y-4">
           {user.default_password_active && (
             <div
               role="alert"
@@ -284,7 +285,13 @@ export default function App() {
             </div>
           )}
 
-          {route.tab === "dashboard" && <DashboardView onHeaderMeta={setHeaderMeta} />}
+          {route.tab === "dashboard" && (
+            <DashboardView
+              defaultPasswordActive={user.default_password_active}
+              onHeaderMeta={setHeaderMeta}
+              onNavigate={navigate}
+            />
+          )}
           {route.tab === "docker" && <DockerView />}
           {route.tab === "files" && <FilesView />}
           {route.tab === "plugins" && !route.pluginId && (
@@ -327,6 +334,8 @@ export default function App() {
         onConfirm={() => void executeLogout()}
         onClose={() => setLogoutModalOpen(false)}
       />
+
+      <ToastViewport />
     </div>
   );
 }
