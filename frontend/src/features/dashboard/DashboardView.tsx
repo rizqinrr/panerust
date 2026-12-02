@@ -1,29 +1,44 @@
 import { useCallback, useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { apiRequest, ApiError } from "../../lib/api";
-import type { AppsConfig, AppsUsageResponse, BatteryStatus, SystemStats } from "../../lib/types";
-import { formatBytes } from "../../lib/format";
+import type { TabId } from "../../lib/router";
+import type {
+  AppsConfig,
+  AppsUsageResponse,
+  BatteryStatus,
+  ListeningPort,
+  SystemStats,
+} from "../../lib/types";
 import { Button } from "../../components/ui/Button";
 import { StateView } from "../../components/ui/StateView";
 import { ResourcePanel } from "./ResourcePanel";
 import { BatteryPanel } from "./BatteryPanel";
 import { DiskPanel } from "./DiskPanel";
+import { OnboardingGuide } from "./OnboardingGuide";
+import { PortsPanel } from "./PortsPanel";
 import { QuickAppsPanel } from "./QuickAppsPanel";
 
 interface DashboardViewProps {
+  defaultPasswordActive: boolean;
   onHeaderMeta: (meta: {
     lanIp: string;
     batteryPercent: number | null;
     selfRssBytes: number;
     selfCpuPercent: number;
   }) => void;
+  onNavigate: (tab: TabId) => void;
 }
 
-export function DashboardView({ onHeaderMeta }: DashboardViewProps) {
+export function DashboardView({
+  defaultPasswordActive,
+  onHeaderMeta,
+  onNavigate,
+}: DashboardViewProps) {
   const [stats, setStats] = useState<SystemStats | null>(null);
   const [battery, setBattery] = useState<BatteryStatus | null>(null);
   const [apps, setApps] = useState<AppsConfig | null>(null);
   const [appsUsage, setAppsUsage] = useState<AppsUsageResponse | null>(null);
+  const [ports, setPorts] = useState<ListeningPort[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,16 +46,18 @@ export function DashboardView({ onHeaderMeta }: DashboardViewProps) {
     async (isInitial = false) => {
       if (isInitial) setLoading(true);
       try {
-        const [sysData, batData, appsData, usageData] = await Promise.all([
+        const [sysData, batData, appsData, usageData, portsData] = await Promise.all([
           apiRequest<SystemStats>("/api/system/stats"),
           apiRequest<BatteryStatus>("/api/battery"),
           apiRequest<AppsConfig>("/api/system/apps"),
           apiRequest<AppsUsageResponse>("/api/system/apps/usage").catch(() => null),
+          apiRequest<ListeningPort[]>("/api/system/ports").catch(() => []),
         ]);
         setStats(sysData);
         setBattery(batData);
         setApps(appsData);
         if (usageData) setAppsUsage(usageData);
+        setPorts(portsData);
         setError(null);
         onHeaderMeta({
           lanIp: sysData.lan_ip,
@@ -72,7 +89,7 @@ export function DashboardView({ onHeaderMeta }: DashboardViewProps) {
       <StateView
         kind="loading"
         title="Memuat telemetri server..."
-        description="Membaca CPU, memori, partisi disk, baterai, dan resource aplikasi."
+        description="Membaca CPU, memori, partisi disk, port aktif, dan resource aplikasi."
       />
     );
   }
@@ -93,9 +110,7 @@ export function DashboardView({ onHeaderMeta }: DashboardViewProps) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-[var(--ink-secondary)] font-mono-num">
-          {stats
-            ? `${stats.hostname} (${stats.lan_ip}) · PaneRust ${formatBytes(stats.self_rss_bytes)} RAM · ${stats.self_cpu_percent.toFixed(1)}% CPU`
-            : ""}
+          {stats ? `${stats.hostname} · Refresh otomatis 4d` : ""}
         </p>
         <Button variant="secondary" size="sm" onClick={() => void fetchAll(false)}>
           <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -113,6 +128,13 @@ export function DashboardView({ onHeaderMeta }: DashboardViewProps) {
       )}
 
       {stats && <ResourcePanel stats={stats} />}
+
+      <OnboardingGuide
+        defaultPasswordActive={defaultPasswordActive}
+        dockerAvailable={Boolean(appsUsage?.docker_available)}
+        hasApps={(apps?.apps.length ?? 0) > 0}
+        onNavigate={onNavigate}
+      />
 
       {apps && <QuickAppsPanel apps={apps.apps} appsUsage={appsUsage} />}
 
@@ -135,6 +157,8 @@ export function DashboardView({ onHeaderMeta }: DashboardViewProps) {
         )}
         {stats && <DiskPanel disks={stats.disks} />}
       </div>
+
+      <PortsPanel ports={ports} />
     </div>
   );
 }
