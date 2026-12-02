@@ -2,13 +2,14 @@ import { BookOpen, Cpu, LogOut, Plug, Server } from "lucide-react";
 import { NAV_ITEMS, type TabId } from "../../lib/router";
 import { formatBytes } from "../../lib/format";
 import type { PluginInfo } from "../../lib/types";
-import { Button } from "../ui";
+import { Button, GithubIcon } from "../ui";
 
 interface SidebarProps {
   activeTab: TabId;
   activePluginId: string | null;
   activePlugins: PluginInfo[];
   version: string;
+  repo: string;
   username: string;
   lanIp: string;
   selfRssBytes: number;
@@ -23,6 +24,7 @@ export function Sidebar({
   activePluginId,
   activePlugins,
   version,
+  repo,
   username,
   lanIp,
   selfRssBytes,
@@ -111,15 +113,27 @@ export function Sidebar({
       </nav>
 
       <div className="p-3 border-t border-[var(--border-subtle)] space-y-2">
-        <a
-          href="https://rizqinrr.github.io/panerust/docs/"
-          target="_blank"
-          rel="noreferrer"
-          className="w-full min-h-[38px] px-3 py-1.5 rounded-[2px] flex items-center gap-2.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] transition-colors"
-        >
-          <BookOpen size={14} strokeWidth={1.75} aria-hidden="true" />
-          <span>Docs &amp; Panduan</span>
-        </a>
+        <div className="flex items-center gap-1.5">
+          <a
+            href="https://rizqinrr.github.io/panerust/docs/"
+            target="_blank"
+            rel="noreferrer"
+            className="flex-1 min-h-[36px] px-2.5 py-1.5 rounded-[4px] flex items-center gap-2 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] transition-colors"
+          >
+            <BookOpen size={14} strokeWidth={1.75} aria-hidden="true" />
+            <span>Docs</span>
+          </a>
+          <a
+            href={`https://github.com/${repo}`}
+            target="_blank"
+            rel="noreferrer"
+            title="Buka repositori GitHub PaneRust"
+            aria-label="GitHub PaneRust"
+            className="w-9 h-9 rounded-[4px] inline-flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] active:scale-95 transition-all"
+          >
+            <GithubIcon size={16} />
+          </a>
+        </div>
         {selfRssBytes > 0 && (
           <div className="px-2.5 py-1.5 bg-[var(--bg-canvas)] border border-[var(--border-subtle)] rounded-[2px] flex items-center gap-2 text-xs font-mono-num text-[var(--ink-secondary)]">
             <Cpu size={13} strokeWidth={1.75} className="shrink-0 text-[var(--sage-ink)]" aria-hidden="true" />
