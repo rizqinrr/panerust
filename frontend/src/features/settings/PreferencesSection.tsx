@@ -1,10 +1,17 @@
 import { useState } from "react";
-import { Check, Copy, ExternalLink, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { apiRequest, ApiError } from "../../lib/api";
-import { copyToClipboard } from "../../lib/clipboard";
 import { checkGithubUpdate, type UpdateReleaseInfo } from "../../lib/updates";
 import type { PublicSettings } from "../../lib/types";
-import { Button, Panel, SelectField, StatusBadge } from "../../components/ui";
+import {
+  Button,
+  CopyButton,
+  GithubIcon,
+  Panel,
+  pushToast,
+  SelectField,
+  StatusBadge,
+} from "../../components/ui";
 import { TIMEZONE_OPTIONS } from "../../components/layout/NavbarClock";
 import { UpdateModal } from "./UpdateModal";
 
@@ -25,7 +32,6 @@ export function PreferencesSection({
   const [msg, setMsg] = useState<string | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
-  const [copiedCmd, setCopiedCmd] = useState(false);
 
   const handlePreferenceChange = async (patch: { timezone?: string; check_updates?: boolean }) => {
     setBusy(true);
@@ -37,8 +43,11 @@ export function PreferencesSection({
       });
       onUpdated(updated);
       setMsg("Preferensi berhasil disimpan.");
+      pushToast("success", "Preferensi berhasil disimpan.");
     } catch (err) {
-      setMsg(err instanceof ApiError ? err.message : "Gagal menyimpan preferensi.");
+      const text = err instanceof ApiError ? err.message : "Gagal menyimpan preferensi.";
+      setMsg(text);
+      pushToast("error", text);
     } finally {
       setBusy(false);
     }
@@ -50,14 +59,6 @@ export function PreferencesSection({
     onUpdateChecked(info);
     setCheckingUpdate(false);
     setUpdateModalOpen(true);
-  };
-
-  const copyUpdateCmd = async () => {
-    const ok = await copyToClipboard("sudo /opt/panerust/update.sh");
-    if (ok) {
-      setCopiedCmd(true);
-      window.setTimeout(() => setCopiedCmd(false), 1800);
-    }
   };
 
   return (
@@ -162,31 +163,17 @@ export function PreferencesSection({
                     href={updateInfo.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-xs font-medium text-[var(--sage-ink)] underline"
+                    title="Lihat rilis di GitHub"
+                    aria-label="Lihat rilis di GitHub"
+                    className="w-8 h-8 rounded-[4px] inline-flex items-center justify-center border border-[#B7CEBC] bg-[var(--bg-surface)] text-[var(--sage-ink)] hover:bg-[var(--bg-subtle)] active:scale-95 transition-all"
                   >
-                    <span>Releases</span>
-                    <ExternalLink size={12} aria-hidden="true" />
+                    <GithubIcon size={15} />
                   </a>
                 </div>
               </div>
-              <div className="flex items-center justify-between gap-2 px-2.5 py-2 bg-[#182019] text-[#EEF1EB] rounded-[2px] font-mono-num text-xs">
+              <div className="flex items-center justify-between gap-2 px-2.5 py-2 bg-[#182019] text-[#EEF1EB] rounded-[4px] font-mono-num text-xs">
                 <code>sudo /opt/panerust/update.sh</code>
-                <button
-                  type="button"
-                  onClick={() => void copyUpdateCmd()}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[2px] text-xs font-medium shrink-0 cursor-pointer border transition-all active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7CC494] ${
-                    copiedCmd
-                      ? "bg-[#3D6348] border-[#6EA47E] text-white"
-                      : "bg-[#243B2B] border-[#3D6348] text-[#EEF1EB] hover:bg-[#31513B]"
-                  }`}
-                >
-                  {copiedCmd ? (
-                    <Check size={12} aria-hidden="true" />
-                  ) : (
-                    <Copy size={12} aria-hidden="true" />
-                  )}
-                  <span>{copiedCmd ? "Disalin!" : "Salin"}</span>
-                </button>
+                <CopyButton value="sudo /opt/panerust/update.sh" label="Salin perintah update" />
               </div>
             </div>
           )}
