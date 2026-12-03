@@ -1,8 +1,8 @@
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) return "0 B";
-  if (bytes === 0) return "0 B";
+  if (bytes < 1) return "0 B";
   const units = ["B", "KiB", "MiB", "GiB", "TiB"];
-  const idx = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+  const idx = Math.max(0, Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1));
   const value = bytes / 1024 ** idx;
   return `${idx === 0 ? value.toFixed(0) : value.toFixed(1)} ${units[idx]}`;
 }
@@ -50,9 +50,9 @@ export function formatTimestamp(epochSecs: number): string {
 }
 
 export function formatRate(bytesPerSec: number): string {
-  if (!Number.isFinite(bytesPerSec) || bytesPerSec <= 0) return "0 B/s";
+  if (!Number.isFinite(bytesPerSec) || bytesPerSec < 1) return "0 B/s";
   const units = ["B/s", "KB/s", "MB/s", "GB/s"];
-  const idx = Math.min(Math.floor(Math.log(bytesPerSec) / Math.log(1024)), units.length - 1);
+  const idx = Math.max(0, Math.min(Math.floor(Math.log(bytesPerSec) / Math.log(1024)), units.length - 1));
   const value = bytesPerSec / 1024 ** idx;
   return `${idx === 0 ? Math.round(value) : value.toFixed(1)} ${units[idx]}`;
 }
