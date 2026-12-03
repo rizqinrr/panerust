@@ -15,7 +15,7 @@ mod system;
 use std::net::SocketAddr;
 
 use axum::Router;
-use tower_http::trace::TraceLayer;
+use tower_http::{compression::CompressionLayer, trace::TraceLayer};
 use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
@@ -47,6 +47,7 @@ async fn main() {
     let app = Router::new()
         .nest("/api", routes::api_router())
         .fallback(static_assets::serve_spa)
+        .layer(CompressionLayer::new())
         .layer(TraceLayer::new_for_http())
         .with_state(app_state);
 
