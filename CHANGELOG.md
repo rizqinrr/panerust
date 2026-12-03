@@ -2,6 +2,19 @@
 
 All notable changes to PaneRust are documented in this file.
 
+## [0.1.3] - 2026-12-28
+
+### Added
+- **Full-Width Layout & De-duplicated Dashboard**: Removed the narrow center container limit so all views use the full screen cleanly, and removed duplicate CPU/RAM/IP/hostname readouts.
+- **Listening Ports Panel (Read-Only)**: Displays active TCP/UDP listening ports, bind addresses, and process names on the Dashboard (`GET /api/system/ports`).
+- **In-App Server Setup Tutorial**: Collapsible & dismissible onboarding checklist in the Dashboard for fresh VPS/home servers (admin password, Docker install, Caddy/Nginx reverse proxy, and apps/plugins).
+- **Dokploy-Style Live Update Progress**: Real-time `MB / MB` download bar + verification & restart stages inside `UpdateModal` (`GET /api/settings/update/status` + `deploy/update.sh`).
+- **Reusable UI Primitives**: Added icon-only `<CopyButton />` (Copy -> green Check), global `<ToastViewport />`, and clickable `<GithubIcon />` across the app, landing page, and docs.
+
+### Fixed
+- **Duplicate Physical Disks**: Deduplicated bind-mounted partitions (e.g. `/boot`, `/etc`, `/tmp`, `/usr`, `/var/tmp` under `ProtectSystem=full`) by block device name so each physical disk appears once.
+- **HTTP Service Monitor Plugin**: Fixed `manifest.json` transport tag (`"kind": "none"`) and updated `plugins-catalog.json` SHA256.
+
 ## [0.1.2] - 2026-12-28
 
 ### Added
