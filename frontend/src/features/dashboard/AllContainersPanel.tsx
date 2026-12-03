@@ -25,7 +25,8 @@ function Sparkline({
   const width = 420;
   const height = 84;
   const pad = 8;
-  const max = Math.max(...values, 0.001);
+  const peak = values.length > 0 ? Math.max(...values) : 0;
+  const max = Math.max(peak, 0.001);
   const min = Math.min(...values, 0);
   const span = Math.max(max - min, 0.001);
   const last = values[values.length - 1] ?? 0;
@@ -45,7 +46,7 @@ function Sparkline({
     <div className="space-y-1">
       <div className="flex items-center justify-between text-xs font-mono-num text-[var(--ink-secondary)]">
         <span>Terakhir: {formatVal(last)}</span>
-        <span>Puncak: {formatVal(max)}</span>
+        <span>Puncak: {formatVal(peak)}</span>
       </div>
       <svg
         viewBox={`0 0 ${width} ${height}`}
