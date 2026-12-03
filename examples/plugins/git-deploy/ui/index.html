@@ -277,6 +277,25 @@
       }
       window.closeModal = () => document.getElementById("modalBg").classList.add("hidden");
 
+      let pendingConfirm = null;
+      window.runConfirmedAction = async () => {
+        const fn = pendingConfirm;
+        pendingConfirm = null;
+        closeModal();
+        if (fn) await fn();
+      };
+
+      function confirmAction(title, message, onConfirm, danger = true) {
+        pendingConfirm = onConfirm;
+        openModal(title, `
+          <p class="mt-2">${esc(message)}</p>
+          <div class="row mt-4" style="justify-content:flex-end;">
+            <button type="button" class="btn" onclick="closeModal()">Batal</button>
+            <button type="button" class="btn ${danger ? "danger" : "primary"}" onclick="runConfirmedAction()">Ya, Lanjutkan</button>
+          </div>
+        `);
+      }
+
       async function refreshAll(silent = false) {
         const badge = document.getElementById("daemonBadge");
         try {
@@ -420,10 +439,11 @@
         };
       }
 
-      window.delProvider = async (id, label) => {
-        if (!confirm(`Putuskan akun "${label}"?`)) return;
-        await api("/providers/" + encodeURIComponent(id), { method: "DELETE" });
-        await refreshAll();
+      window.delProvider = (id, label) => {
+        confirmAction("Putuskan Git Provider", `Putuskan akun "${label}"?`, async () => {
+          await api("/providers/" + encodeURIComponent(id), { method: "DELETE" });
+          await refreshAll();
+        });
       };
 
       function renderProjects(root) {
@@ -506,10 +526,15 @@
         render();
       };
 
-      window.delProject = async (id, name) => {
-        if (!confirm(`Hapus project "${name}"? (Container yang sudah jalan tidak otomatis terhapus)`)) return;
-        await api("/projects/" + encodeURIComponent(id), { method: "DELETE" });
-        await refreshAll();
+      window.delProject = (id, name) => {
+        confirmAction(
+          "Hapus Project",
+          `Hapus project "${name}"? Container yang sudah berjalan tidak otomatis terhapus.`,
+          async () => {
+            await api("/projects/" + encodeURIComponent(id), { method: "DELETE" });
+            await refreshAll();
+          },
+        );
       };
 
       function renderProjectDetail(root) {
@@ -929,15 +954,21 @@
         await refreshAll(true);
       };
 
-      window.svcAction = async (pid, sid, action) => {
-        if (!confirm(`Jalankan "${action}" untuk service ini?`)) return;
-        await api(`/projects/${encodeURIComponent(pid)}/services/${encodeURIComponent(sid)}/action`, {
-          method: "POST",
-          body: JSON.stringify({ action }),
-        });
-        state.serviceTab = "deployments";
-        await refreshAll(true);
-        setTimeout(() => refreshAll(true), 2500);
+      window.svcAction = (pid, sid, action) => {
+        confirmAction(
+          `Konfirmasi ${action}`,
+          `Jalankan aksi "${action}" untuk service ini?`,
+          async () => {
+            await api(`/projects/${encodeURIComponent(pid)}/services/${encodeURIComponent(sid)}/action`, {
+              method: "POST",
+              body: JSON.stringify({ action }),
+            });
+            state.serviceTab = "deployments";
+            await refreshAll(true);
+            setTimeout(() => refreshAll(true), 2500);
+          },
+          action === "stop",
+        );
       };
 
       window.previewCompose = async (pid, sid) => {
@@ -954,17 +985,27 @@
         alert(".env disimpan.");
       };
 
-      window.regenToken = async (pid, sid) => {
-        if (!confirm("Regenerate Secret Token? Workflow/webhook lama harus diperbarui.")) return;
-        await api(`/projects/${encodeURIComponent(pid)}/services/${encodeURIComponent(sid)}/regenerate-token`, { method: "POST" });
-        await refreshAll(true);
+      window.regenToken = (pid, sid) => {
+        confirmAction(
+          "Regenerate Secret Token",
+          "Regenerate Secret Token? Workflow atau webhook lama harus diperbarui.",
+          async () => {
+            await api(`/projects/${encodeURIComponent(pid)}/services/${encodeURIComponent(sid)}/regenerate-token`, { method: "POST" });
+            await refreshAll(true);
+          },
+        );
       };
 
-      window.delService = async (pid, sid, name) => {
-        if (!confirm(`Hapus service "${name}"?`)) return;
-        await api(`/projects/${encodeURIComponent(pid)}/services/${encodeURIComponent(sid)}`, { method: "DELETE" });
-        state.view = "project";
-        await refreshAll(true);
+      window.delService = (pid, sid, name) => {
+        confirmAction(
+          "Hapus Service",
+          `Hapus service "${name}" dari project ini?`,
+          async () => {
+            await api(`/projects/${encodeURIComponent(pid)}/services/${encodeURIComponent(sid)}`, { method: "DELETE" });
+            state.view = "project";
+            await refreshAll(true);
+          },
+        );
       };
 
       refreshAll();
