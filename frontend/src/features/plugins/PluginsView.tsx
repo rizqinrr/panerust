@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
 import {
   Blocks,
-  Check,
-  Copy,
   Download,
   ExternalLink,
   Power,
@@ -12,14 +10,23 @@ import {
   Trash2,
 } from "lucide-react";
 import { apiRequest, ApiError } from "../../lib/api";
-import { copyToClipboard } from "../../lib/clipboard";
 import type {
   PluginCatalogItem,
   PluginCatalogResponse,
   PluginInfo,
   PluginsListResponse,
 } from "../../lib/types";
-import { AlertBanner, Button, ConfirmModal, Modal, Panel, StateView, StatusBadge } from "../../components/ui";
+import {
+  AlertBanner,
+  Button,
+  ConfirmModal,
+  CopyButton,
+  Modal,
+  Panel,
+  pushToast,
+  StateView,
+  StatusBadge,
+} from "../../components/ui";
 
 interface PluginsViewProps {
   data: PluginsListResponse | null;
@@ -51,7 +58,6 @@ export function PluginsView({
     installCmd: string;
     uninstallCmd: string;
   } | null>(null);
-  const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
 
   const [busy, setBusy] = useState(false);
   const [actionMsg, setActionMsg] = useState<{ kind: "success" | "error"; text: string } | null>(
@@ -78,14 +84,6 @@ export function PluginsView({
   useEffect(() => {
     void loadCatalog();
   }, []);
-
-  const copyCommand = async (cmd: string) => {
-    const ok = await copyToClipboard(cmd);
-    if (ok) {
-      setCopiedCmd(cmd);
-      window.setTimeout(() => setCopiedCmd(null), 1800);
-    }
-  };
 
   const executeToggle = async () => {
     if (!toggleTarget || busy) return;
@@ -127,18 +125,16 @@ export function PluginsView({
           sha256: installTarget.sha256,
         }),
       });
-      setActionMsg({
-        kind: "success",
-        text: `Plugin "${installTarget.name}" v${installTarget.version} berhasil dipasang dan siap dipakai.`,
-      });
+      const okText = `Plugin "${installTarget.name}" v${installTarget.version} berhasil dipasang dan siap dipakai.`;
+      setActionMsg({ kind: "success", text: okText });
+      pushToast("success", okText);
       setInstallTarget(null);
       setActiveSubTab("installed");
       onRefresh();
     } catch (err) {
-      setActionMsg({
-        kind: "error",
-        text: err instanceof ApiError ? err.message : "Gagal memasang plugin dari katalog.",
-      });
+      const errText = err instanceof ApiError ? err.message : "Gagal memasang plugin dari katalog.";
+      setActionMsg({ kind: "error", text: errText });
+      pushToast("error", errText);
       setInstallTarget(null);
     } finally {
       setBusy(false);
@@ -475,47 +471,17 @@ export function PluginsView({
 
             <div className="space-y-1.5">
               <p className="font-semibold text-[var(--ink-primary)]">Instal Manual:</p>
-              <div className="flex items-center justify-between gap-2 px-3 py-2 bg-[#182019] text-[#EEF1EB] rounded-[2px] font-mono-num overflow-x-auto">
+              <div className="flex items-center justify-between gap-2 px-3 py-2 bg-[#182019] text-[#EEF1EB] rounded-[4px] font-mono-num overflow-x-auto">
                 <code className="whitespace-nowrap">{manualModalItem.installCmd}</code>
-                <button
-                  type="button"
-                  onClick={() => void copyCommand(manualModalItem.installCmd)}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[2px] text-xs font-medium shrink-0 cursor-pointer border transition-all active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7CC494] ${
-                    copiedCmd === manualModalItem.installCmd
-                      ? "bg-[#3D6348] border-[#6EA47E] text-white"
-                      : "bg-[#243B2B] border-[#3D6348] text-[#EEF1EB] hover:bg-[#31513B]"
-                  }`}
-                >
-                  {copiedCmd === manualModalItem.installCmd ? (
-                    <Check size={12} aria-hidden="true" />
-                  ) : (
-                    <Copy size={12} aria-hidden="true" />
-                  )}
-                  <span>{copiedCmd === manualModalItem.installCmd ? "Disalin!" : "Salin"}</span>
-                </button>
+                <CopyButton value={manualModalItem.installCmd} label="Salin perintah instal" />
               </div>
             </div>
 
             <div className="space-y-1.5">
               <p className="font-semibold text-[var(--rust-ink)]">Uninstall Manual:</p>
-              <div className="flex items-center justify-between gap-2 px-3 py-2 bg-[#182019] text-[#EEF1EB] rounded-[2px] font-mono-num overflow-x-auto">
+              <div className="flex items-center justify-between gap-2 px-3 py-2 bg-[#182019] text-[#EEF1EB] rounded-[4px] font-mono-num overflow-x-auto">
                 <code className="whitespace-nowrap">{manualModalItem.uninstallCmd}</code>
-                <button
-                  type="button"
-                  onClick={() => void copyCommand(manualModalItem.uninstallCmd)}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[2px] text-xs font-medium shrink-0 cursor-pointer border transition-all active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7CC494] ${
-                    copiedCmd === manualModalItem.uninstallCmd
-                      ? "bg-[#3D6348] border-[#6EA47E] text-white"
-                      : "bg-[#243B2B] border-[#3D6348] text-[#EEF1EB] hover:bg-[#31513B]"
-                  }`}
-                >
-                  {copiedCmd === manualModalItem.uninstallCmd ? (
-                    <Check size={12} aria-hidden="true" />
-                  ) : (
-                    <Copy size={12} aria-hidden="true" />
-                  )}
-                  <span>{copiedCmd === manualModalItem.uninstallCmd ? "Disalin!" : "Salin"}</span>
-                </button>
+                <CopyButton value={manualModalItem.uninstallCmd} label="Salin perintah uninstall" />
               </div>
             </div>
 
