@@ -6,7 +6,7 @@ import type { FileEntry, FileListResponse } from "../../lib/types";
 import { AlertBanner, Button, ConfirmModal, SearchInput, StateView, StatusBadge } from "../../components/ui";
 import { MkdirModal, RenameModal } from "./FileModals";
 import { FileRow } from "./FileRow";
-import { UploadQueue, type ActiveUploadState } from "./UploadQueue";
+import { UploadQueue, type ActiveUploadState, type UploadToastNotice } from "./UploadQueue";
 
 export function FilesView() {
   const [currentPath, setCurrentPath] = useState("");
@@ -25,6 +25,7 @@ export function FilesView() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const [activeUpload, setActiveUpload] = useState<ActiveUploadState | null>(null);
+  const [uploadNotice, setUploadNotice] = useState<UploadToastNotice | null>(null);
   const [overwriteConflict, setOverwriteConflict] = useState<{
     file: File;
     remaining: File[];
@@ -51,6 +52,12 @@ export function FilesView() {
   useEffect(() => {
     void fetchList("", true);
   }, [fetchList]);
+
+  useEffect(() => {
+    if (!uploadNotice || uploadNotice.kind !== "success") return;
+    const timer = window.setTimeout(() => setUploadNotice(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [uploadNotice]);
 
   const navigateTo = (dirPath: string) => {
     setQuery("");
@@ -81,6 +88,7 @@ export function FilesView() {
     overwriteFirst = false,
   ) => {
     setBannerError(null);
+    setUploadNotice(null);
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
       const overallIndex = startIndex + i;
@@ -126,7 +134,9 @@ export function FilesView() {
           await fetchList(currentPath, false);
           return;
         }
-        setBannerError(err instanceof ApiError ? err.message : "Upload gagal.");
+        const errMsg = err instanceof ApiError ? err.message : "Upload gagal.";
+        setBannerError(errMsg);
+        setUploadNotice({ kind: "error", text: errMsg });
         await fetchList(currentPath, false);
         return;
       }
@@ -134,6 +144,13 @@ export function FilesView() {
 
     setActiveUpload(null);
     abortRef.current = null;
+    setUploadNotice({
+      kind: "success",
+      text:
+        totalCount === 1
+          ? `Berkas "${files[0]?.name ?? "file"}" selesai diunggah.`
+          : `${totalCount} berkas selesai diunggah.`,
+    });
     await fetchList(currentPath, false);
   };
 
@@ -280,9 +297,12 @@ export function FilesView() {
         placeholder="Cari nama file atau folder di direktori ini..."
       />
 
-      {activeUpload && (
-        <UploadQueue active={activeUpload} onCancel={() => abortRef.current?.abort()} />
-      )}
+      <UploadQueue
+        active={activeUpload}
+        notice={uploadNotice}
+        onCancel={() => abortRef.current?.abort()}
+        onDismissNotice={() => setUploadNotice(null)}
+      />
 
       {bannerError && <AlertBanner tone="error">{bannerError}</AlertBanner>}
 
