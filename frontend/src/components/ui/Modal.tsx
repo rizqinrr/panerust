@@ -14,7 +14,7 @@ interface ModalProps {
 
 const SIZE_CLASSES: Record<NonNullable<ModalProps["size"]>, string> = {
   sm: "max-w-sm",
-  md: "max-w-md",
+  md: "max-w-lg",
   lg: "max-w-4xl",
 };
 
@@ -43,18 +43,18 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#182019]/55"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#182019]/50 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
       onClick={() => !busy && onClose()}
     >
       <div
-        className={`w-full ${SIZE_CLASSES[size]} bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-[4px] shadow-[0_6px_0_rgba(24,32,25,0.22)] overflow-hidden`}
+        className={`w-full ${SIZE_CLASSES[size]} max-h-[88dvh] flex flex-col bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[8px] shadow-[0_20px_50px_-12px_rgba(24,32,25,0.28)] overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
-        <header className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)]">
-          <div className="flex items-center gap-2 min-w-0">
+        <header className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             <h3 id={titleId} className="text-base font-semibold text-[var(--ink-primary)] truncate">
               {title}
             </h3>
@@ -65,12 +65,12 @@ export function Modal({
             onClick={onClose}
             disabled={busy}
             aria-label="Tutup dialog"
-            className="btn btn-ghost btn-sm !min-h-[36px] !px-2"
+            className="w-8 h-8 rounded-[4px] inline-flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] active:translate-y-px cursor-pointer transition-colors disabled:opacity-50"
           >
             <X size={16} aria-hidden="true" />
           </button>
         </header>
-        {children}
+        <div className="p-5 overflow-y-auto flex-1">{children}</div>
       </div>
     </div>
   );
