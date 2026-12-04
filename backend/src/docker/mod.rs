@@ -22,7 +22,7 @@ use crate::error::AppError;
 
 pub use discovery::{AppsUsageResponse, DiscoveredDockerConfig};
 
-const STATS_CACHE_TTL: Duration = Duration::from_secs(4);
+const STATS_CACHE_TTL: Duration = Duration::from_secs(8);
 const MAX_CONCURRENT_LOG_STREAMS: usize = 2;
 const MAX_CONCURRENT_STATS_CALLS: usize = 3;
 
