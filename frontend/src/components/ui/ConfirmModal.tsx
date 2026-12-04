@@ -52,7 +52,7 @@ export function ConfirmModal({
 
   return (
     <Modal open={open} title={title} titleId="confirm-modal-title" busy={busy} onClose={onClose}>
-      <form onSubmit={handleSubmit} className="p-4 space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-4">
         <p className="text-sm text-[var(--ink-primary)] leading-relaxed">{description}</p>
 
         {requireExactText && (
