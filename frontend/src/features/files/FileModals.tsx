@@ -24,7 +24,7 @@ export function MkdirModal({ open, busy, error, onSubmit, onClose }: MkdirModalP
 
   return (
     <Modal open={open} title="Buat Folder Baru" titleId="mkdir-title" size="sm" busy={busy} onClose={onClose}>
-      <form onSubmit={handleForm} className="p-4 space-y-4">
+      <form onSubmit={handleForm} className="space-y-4">
         <TextInput
           id="mkdir-name"
           label="Nama Folder"
@@ -78,7 +78,7 @@ export function RenameModal({
 
   return (
     <Modal open={open} title="Ubah Nama" titleId="rename-title" size="sm" busy={busy} onClose={onClose}>
-      <form onSubmit={handleForm} className="p-4 space-y-4">
+      <form onSubmit={handleForm} className="space-y-4">
         <TextInput
           id="rename-input"
           label="Nama Baru"
