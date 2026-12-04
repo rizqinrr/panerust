@@ -70,6 +70,9 @@ struct MonitorInner {
     disks: Disks,
     components: Components,
     last_refresh: Instant,
+    last_hw_rescan: Instant,
+    cached_lan_ip: String,
+    last_ip_check: Instant,
     cached: Option<SystemStats>,
     peak_cpu_temp_c: Option<f32>,
     prev_proc_ticks: Option<u64>,
@@ -90,16 +93,20 @@ impl SystemMonitor {
         let components = Components::new_with_refreshed_list()
             .expect("failed to initialize sysinfo Components");
 
+        let now = Instant::now();
         Self {
             inner: Mutex::new(MonitorInner {
                 system,
                 disks,
                 components,
-                last_refresh: Instant::now() - Duration::from_secs(10),
+                last_refresh: now - Duration::from_secs(10),
+                last_hw_rescan: now,
+                cached_lan_ip: detect_lan_ip(),
+                last_ip_check: now,
                 cached: None,
                 peak_cpu_temp_c: None,
                 prev_proc_ticks: read_self_proc_ticks(),
-                prev_proc_time: Some(Instant::now()),
+                prev_proc_time: Some(now),
             }),
         }
     }
@@ -116,8 +123,16 @@ impl SystemMonitor {
         let inner = &mut *guard;
         inner.system.refresh_cpu_usage();
         inner.system.refresh_memory();
-        inner.disks.refresh(true);
-        inner.components.refresh(true);
+        let rescan_hw = now.duration_since(inner.last_hw_rescan) >= Duration::from_secs(30);
+        inner.disks.refresh(rescan_hw);
+        inner.components.refresh(rescan_hw);
+        if rescan_hw {
+            inner.last_hw_rescan = now;
+        }
+        if now.duration_since(inner.last_ip_check) >= Duration::from_secs(60) {
+            inner.cached_lan_ip = detect_lan_ip();
+            inner.last_ip_check = now;
+        }
 
         let load = System::load_average().ok();
         let mem_total = inner.system.total_memory();
@@ -143,7 +158,7 @@ impl SystemMonitor {
 
         let stats = SystemStats {
             hostname: System::host_name().unwrap_or_else(|_| "unknown".to_string()),
-            lan_ip: detect_lan_ip(),
+            lan_ip: inner.cached_lan_ip.clone(),
             uptime_secs: System::uptime().unwrap_or(0),
             cpu_usage_percent: round1(inner.system.global_cpu_usage()),
             cpu_cores: inner.system.cpus().len(),
