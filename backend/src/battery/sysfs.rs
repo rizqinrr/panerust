@@ -35,6 +35,7 @@ impl BatteryBackend for SysfsBattery {
             });
 
         BatteryStatus {
+            present: self.battery_dir.is_some(),
             percent,
             status,
             conservation_mode,
@@ -53,6 +54,38 @@ impl BatteryBackend for SysfsBattery {
             ))
         })?;
         Ok(self.status())
+    }
+}
+
+pub struct GenericBattery {
+    battery_dir: PathBuf,
+}
+
+impl GenericBattery {
+    pub fn detect() -> Option<Self> {
+        let battery_dir = find_battery_dir()?;
+        Some(Self { battery_dir })
+    }
+}
+
+impl BatteryBackend for GenericBattery {
+    fn status(&self) -> BatteryStatus {
+        let (percent, status) = read_power_supply(Some(&self.battery_dir));
+        BatteryStatus {
+            present: true,
+            percent,
+            status,
+            conservation_mode: None,
+            conservation_supported: false,
+            mock: false,
+            source: "power_supply".to_string(),
+        }
+    }
+
+    fn set_conservation(&self, _enabled: bool) -> Result<BatteryStatus, AppError> {
+        Err(AppError::BadRequest(
+            "Limit 60% hanya tersedia pada driver Lenovo ideapad_acpi.".to_string(),
+        ))
     }
 }
 
