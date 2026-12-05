@@ -12,6 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { apiRequest, ApiError } from "../../lib/api";
+import { copyToClipboard } from "../../lib/clipboard";
 import type {
   PluginCatalogItem,
   PluginCatalogResponse,
@@ -79,12 +80,10 @@ export function PluginsView({
   }, []);
 
   const copyCommand = async (cmd: string) => {
-    try {
-      await navigator.clipboard.writeText(cmd);
+    const ok = await copyToClipboard(cmd);
+    if (ok) {
       setCopiedCmd(cmd);
       window.setTimeout(() => setCopiedCmd(null), 1800);
-    } catch {
-      // Ignore clipboard failure
     }
   };
 
@@ -481,14 +480,18 @@ export function PluginsView({
                 <button
                   type="button"
                   onClick={() => void copyCommand(manualModalItem.installCmd)}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-[2px] bg-[#2F5039] text-white shrink-0"
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[2px] text-xs font-medium shrink-0 cursor-pointer border transition-all active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7CC494] ${
+                    copiedCmd === manualModalItem.installCmd
+                      ? "bg-[#3D6348] border-[#6EA47E] text-white"
+                      : "bg-[#243B2B] border-[#3D6348] text-[#EEF1EB] hover:bg-[#31513B]"
+                  }`}
                 >
                   {copiedCmd === manualModalItem.installCmd ? (
                     <Check size={12} aria-hidden="true" />
                   ) : (
                     <Copy size={12} aria-hidden="true" />
                   )}
-                  <span>{copiedCmd === manualModalItem.installCmd ? "Disalin" : "Salin"}</span>
+                  <span>{copiedCmd === manualModalItem.installCmd ? "Disalin!" : "Salin"}</span>
                 </button>
               </div>
             </div>
@@ -500,14 +503,18 @@ export function PluginsView({
                 <button
                   type="button"
                   onClick={() => void copyCommand(manualModalItem.uninstallCmd)}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-[2px] bg-[#2F5039] text-white shrink-0"
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[2px] text-xs font-medium shrink-0 cursor-pointer border transition-all active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7CC494] ${
+                    copiedCmd === manualModalItem.uninstallCmd
+                      ? "bg-[#3D6348] border-[#6EA47E] text-white"
+                      : "bg-[#243B2B] border-[#3D6348] text-[#EEF1EB] hover:bg-[#31513B]"
+                  }`}
                 >
                   {copiedCmd === manualModalItem.uninstallCmd ? (
                     <Check size={12} aria-hidden="true" />
                   ) : (
                     <Copy size={12} aria-hidden="true" />
                   )}
-                  <span>{copiedCmd === manualModalItem.uninstallCmd ? "Disalin" : "Salin"}</span>
+                  <span>{copiedCmd === manualModalItem.uninstallCmd ? "Disalin!" : "Salin"}</span>
                 </button>
               </div>
             </div>
