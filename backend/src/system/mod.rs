@@ -49,6 +49,8 @@ pub struct SystemStats {
     pub memory_used_percent: f32,
     pub swap_used_bytes: u64,
     pub swap_total_bytes: u64,
+    pub self_rss_bytes: u64,
+    pub self_cpu_percent: f32,
     pub disks: Vec<DiskStat>,
 }
 
@@ -70,6 +72,8 @@ struct MonitorInner {
     last_refresh: Instant,
     cached: Option<SystemStats>,
     peak_cpu_temp_c: Option<f32>,
+    prev_proc_ticks: Option<u64>,
+    prev_proc_time: Option<Instant>,
 }
 
 /// Deep module owning `sysinfo` handles with minimum-interval caching.
@@ -94,6 +98,8 @@ impl SystemMonitor {
                 last_refresh: Instant::now() - Duration::from_secs(10),
                 cached: None,
                 peak_cpu_temp_c: None,
+                prev_proc_ticks: read_self_proc_ticks(),
+                prev_proc_time: Some(Instant::now()),
             }),
         }
     }
@@ -107,50 +113,59 @@ impl SystemMonitor {
             }
         }
 
-        guard.system.refresh_cpu_usage();
-        guard.system.refresh_memory();
-        guard.disks.refresh(true);
-        guard.components.refresh(true);
+        let inner = &mut *guard;
+        inner.system.refresh_cpu_usage();
+        inner.system.refresh_memory();
+        inner.disks.refresh(true);
+        inner.components.refresh(true);
 
         let load = System::load_average().ok();
-        let mem_total = guard.system.total_memory();
-        let mem_used = guard.system.used_memory();
-        let mem_avail = guard.system.available_memory();
+        let mem_total = inner.system.total_memory();
+        let mem_used = inner.system.used_memory();
+        let mem_avail = inner.system.available_memory();
         let mem_pct = if mem_total > 0 {
             (mem_used as f64 / mem_total as f64 * 100.0) as f32
         } else {
             0.0
         };
 
-        let cpu_temp_c = pick_cpu_temp(&guard.components);
+        let cpu_temp_c = pick_cpu_temp(&inner.components);
         if let Some(t) = cpu_temp_c {
-            guard.peak_cpu_temp_c = Some(guard.peak_cpu_temp_c.map_or(t, |prev| prev.max(t)));
+            inner.peak_cpu_temp_c = Some(inner.peak_cpu_temp_c.map_or(t, |prev| prev.max(t)));
         }
-        let disks = collect_physical_disks(&guard.disks);
+        let disks = collect_physical_disks(&inner.disks);
+        let self_rss_bytes = read_self_rss_bytes();
+        let self_cpu_percent = compute_self_cpu_percent(
+            &mut inner.prev_proc_ticks,
+            &mut inner.prev_proc_time,
+            now,
+        );
 
         let stats = SystemStats {
             hostname: System::host_name().unwrap_or_else(|_| "unknown".to_string()),
             lan_ip: detect_lan_ip(),
             uptime_secs: System::uptime().unwrap_or(0),
-            cpu_usage_percent: round1(guard.system.global_cpu_usage()),
-            cpu_cores: guard.system.cpus().len(),
+            cpu_usage_percent: round1(inner.system.global_cpu_usage()),
+            cpu_cores: inner.system.cpus().len(),
             load_avg: match load {
                 Some(l) => [round2(l.one), round2(l.five), round2(l.fifteen)],
                 None => [0.0, 0.0, 0.0],
             },
             cpu_temp_c: cpu_temp_c.map(round1),
-            cpu_temp_max_c: guard.peak_cpu_temp_c.map(round1),
+            cpu_temp_max_c: inner.peak_cpu_temp_c.map(round1),
             memory_used_bytes: mem_used,
             memory_available_bytes: mem_avail,
             memory_total_bytes: mem_total,
             memory_used_percent: round1(mem_pct),
-            swap_used_bytes: guard.system.used_swap(),
-            swap_total_bytes: guard.system.total_swap(),
+            swap_used_bytes: inner.system.used_swap(),
+            swap_total_bytes: inner.system.total_swap(),
+            self_rss_bytes,
+            self_cpu_percent,
             disks,
         };
 
-        guard.last_refresh = now;
-        guard.cached = Some(stats.clone());
+        inner.last_refresh = now;
+        inner.cached = Some(stats.clone());
         stats
     }
 }
@@ -245,4 +260,58 @@ fn round1(v: f32) -> f32 {
 
 fn round2(v: f64) -> f64 {
     (v * 100.0).round() / 100.0
+}
+
+fn read_self_rss_bytes() -> u64 {
+    let Ok(raw) = std::fs::read_to_string("/proc/self/status") else {
+        return 0;
+    };
+    for line in raw.lines() {
+        if let Some(rest) = line.strip_prefix("VmRSS:") {
+            let kb = rest
+                .split_whitespace()
+                .next()
+                .and_then(|v| v.parse::<u64>().ok())
+                .unwrap_or(0);
+            return kb.saturating_mul(1024);
+        }
+    }
+    0
+}
+
+fn read_self_proc_ticks() -> Option<u64> {
+    let raw = std::fs::read_to_string("/proc/self/stat").ok()?;
+    let rparen = raw.rfind(')')?;
+    let after = raw.get(rparen + 2..)?;
+    let fields: Vec<&str> = after.split_whitespace().collect();
+    // After ')': index 0 is state (field 3), so utime (14) = idx 11, stime (15) = idx 12.
+    let utime = fields.get(11)?.parse::<u64>().ok()?;
+    let stime = fields.get(12)?.parse::<u64>().ok()?;
+    Some(utime.saturating_add(stime))
+}
+
+fn compute_self_cpu_percent(
+    prev_ticks: &mut Option<u64>,
+    prev_time: &mut Option<Instant>,
+    now: Instant,
+) -> f32 {
+    let Some(curr_ticks) = read_self_proc_ticks() else {
+        return 0.0;
+    };
+    let result = match (*prev_ticks, *prev_time) {
+        (Some(pt), Some(ptime)) => {
+            let elapsed = now.duration_since(ptime).as_secs_f64();
+            if elapsed > 0.05 {
+                let clk_tck = unsafe { libc::sysconf(libc::_SC_CLK_TCK) }.max(1) as f64;
+                let delta_secs = curr_ticks.saturating_sub(pt) as f64 / clk_tck;
+                round1(((delta_secs / elapsed) * 100.0) as f32)
+            } else {
+                0.0
+            }
+        }
+        _ => 0.0,
+    };
+    *prev_ticks = Some(curr_ticks);
+    *prev_time = Some(now);
+    result
 }
