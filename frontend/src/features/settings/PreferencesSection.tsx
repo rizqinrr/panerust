@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Check, Copy, ExternalLink, RefreshCw } from "lucide-react";
 import { apiRequest, ApiError } from "../../lib/api";
+import { copyToClipboard } from "../../lib/clipboard";
 import { checkGithubUpdate, type UpdateReleaseInfo } from "../../lib/updates";
 import type { PublicSettings } from "../../lib/types";
 import { Button, Panel, SelectField, StatusBadge } from "../../components/ui";
@@ -52,12 +53,10 @@ export function PreferencesSection({
   };
 
   const copyUpdateCmd = async () => {
-    try {
-      await navigator.clipboard.writeText("sudo /opt/panerust/update.sh");
+    const ok = await copyToClipboard("sudo /opt/panerust/update.sh");
+    if (ok) {
       setCopiedCmd(true);
       window.setTimeout(() => setCopiedCmd(false), 1800);
-    } catch {
-      // Ignore clipboard failure
     }
   };
 
@@ -175,14 +174,18 @@ export function PreferencesSection({
                 <button
                   type="button"
                   onClick={() => void copyUpdateCmd()}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-[2px] bg-[#2F5039] text-white text-xs"
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[2px] text-xs font-medium shrink-0 cursor-pointer border transition-all active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7CC494] ${
+                    copiedCmd
+                      ? "bg-[#3D6348] border-[#6EA47E] text-white"
+                      : "bg-[#243B2B] border-[#3D6348] text-[#EEF1EB] hover:bg-[#31513B]"
+                  }`}
                 >
                   {copiedCmd ? (
                     <Check size={12} aria-hidden="true" />
                   ) : (
                     <Copy size={12} aria-hidden="true" />
                   )}
-                  <span>{copiedCmd ? "Disalin" : "Salin"}</span>
+                  <span>{copiedCmd ? "Disalin!" : "Salin"}</span>
                 </button>
               </div>
             </div>
