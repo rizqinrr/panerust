@@ -49,9 +49,34 @@ jobs:
           (cd release-artifacts && sha256sum panerust-linux-x86_64 > SHA256SUMS)
           ls -lh release-artifacts/
 
+      - name: Extract release notes from CHANGELOG.md
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          awk -v ver="$VERSION" '
+            $0 ~ "^## \\[" ver "\\]" { found=1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "PaneRust ${GITHUB_REF_NAME}" > release-notes.md
+          fi
+          cat <<'EOF' >> release-notes.md
+
+          ---
+          ### Quick Install / Safe Update
+          ```bash
+          # Fresh install (x86_64 Linux)
+          curl -fsSL https://raw.githubusercontent.com/rizqinrr/panerust/main/deploy/install.sh | sudo bash
+
+          # Safe update (preserves .env, settings.json, apps.json, plugins/)
+          sudo /opt/panerust/update.sh
+          ```
+          EOF
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          body_path: release-notes.md
           generate_release_notes: true
           files: |
             release-artifacts/panerust-linux-x86_64
