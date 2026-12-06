@@ -209,6 +209,18 @@ export function GitProvidersView({
                       <ExternalLink size={12} />
                     </a>
                   )}
+                  {p.kind === "github-app" && p.installation_id > 0 && (
+                    <a
+                      target="_blank"
+                      rel="noreferrer"
+                      href={`https://github.com/settings/installations/${p.installation_id}`}
+                      title="Ubah izin repository di GitHub (All repositories atau tambah/hapus repo)"
+                      className="inline-flex items-center gap-1 h-7 px-2.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-primary)] text-[11.5px] font-semibold no-underline hover:bg-[var(--bg-subtle)]"
+                    >
+                      <span>Kelola Repos</span>
+                      <ExternalLink size={12} />
+                    </a>
+                  )}
                   <button
                     type="button"
                     title={`Putuskan ${p.label}`}
