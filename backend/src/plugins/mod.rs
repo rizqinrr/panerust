@@ -4,10 +4,14 @@ pub mod proxy;
 use std::{
     fs,
     path::{Component, Path, PathBuf},
+    process::Stdio,
     time::Duration,
 };
 
-use tokio::net::{TcpStream, UnixStream};
+use tokio::{
+    net::{TcpStream, UnixStream},
+    process::Command,
+};
 
 use crate::error::AppError;
 
@@ -144,6 +148,145 @@ impl PluginRegistry {
         Ok(())
     }
 
+    /// Download, SHA256-verify, and extract an official catalog plugin into `plugins_dir/<id>`.
+    pub async fn install_from_catalog(
+        &self,
+        id: &str,
+        download_url: &str,
+        expected_sha256: &str,
+    ) -> Result<(), AppError> {
+        validate_plugin_id(id)?;
+        let allowed_prefix = download_url.starts_with("https://raw.githubusercontent.com/rizqinrr/panerust/")
+            || download_url.starts_with("https://github.com/rizqinrr/panerust/releases/");
+        if !allowed_prefix {
+            return Err(AppError::Forbidden(
+                "URL unduhan plugin harus berasal dari katalog resmi rizqinrr/panerust."
+                    .to_string(),
+            ));
+        }
+
+        let sha = expected_sha256.trim().to_lowercase();
+        if sha.len() != 64 || !sha.chars().all(|c| c.is_ascii_hexdigit()) {
+            return Err(AppError::BadRequest("Format checksum SHA256 tidak valid.".to_string()));
+        }
+
+        fs::create_dir_all(&self.root)
+            .map_err(|e| AppError::Internal(format!("Gagal membuat direktori plugins: {e}")))?;
+        let canonical_root = fs::canonicalize(&self.root)
+            .map_err(|e| AppError::Internal(format!("Gagal membaca direktori plugins: {e}")))?;
+        let final_dir = canonical_root.join(id);
+        if final_dir.exists() {
+            return Err(AppError::Conflict(format!(
+                "Plugin '{id}' sudah terpasang. Uninstall terlebih dahulu jika ingin memasang ulang."
+            )));
+        }
+
+        struct TempDirGuard(PathBuf);
+        impl Drop for TempDirGuard {
+            fn drop(&mut self) {
+                let _ = fs::remove_dir_all(&self.0);
+            }
+        }
+
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0);
+        let temp_root = std::env::temp_dir().join(format!("panerust-install-{id}-{stamp}"));
+        fs::create_dir_all(&temp_root)
+            .map_err(|e| AppError::Internal(format!("Gagal membuat folder sementara: {e}")))?;
+        let _guard = TempDirGuard(temp_root.clone());
+
+        let archive_path = temp_root.join("plugin.tar.gz");
+        let extract_dir = temp_root.join("extracted");
+        fs::create_dir_all(&extract_dir)
+            .map_err(|e| AppError::Internal(format!("Gagal membuat folder ekstrak: {e}")))?;
+
+        let dl_status = Command::new("curl")
+            .args([
+                "-fsSL",
+                "--max-time",
+                "30",
+                download_url,
+                "-o",
+                archive_path.to_str().unwrap_or_default(),
+            ])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .await
+            .map_err(|e| AppError::Internal(format!("Gagal menjalankan curl: {e}")))?;
+
+        if !dl_status.success() {
+            return Err(AppError::ServiceUnavailable(
+                "Gagal mengunduh paket plugin dari GitHub.".to_string(),
+            ));
+        }
+
+        let sha_out = Command::new("sha256sum")
+            .arg(&archive_path)
+            .output()
+            .await
+            .map_err(|e| AppError::Internal(format!("Gagal menjalankan sha256sum: {e}")))?;
+        if !sha_out.status.success() {
+            return Err(AppError::Internal("Verifikasi SHA256 gagal dijalankan.".to_string()));
+        }
+        let actual_sha = String::from_utf8_lossy(&sha_out.stdout)
+            .split_whitespace()
+            .next()
+            .unwrap_or("")
+            .to_lowercase();
+        if actual_sha != sha {
+            return Err(AppError::BadRequest(
+                "Checksum SHA256 paket plugin tidak cocok! Instalasi dibatalkan demi keamanan."
+                    .to_string(),
+            ));
+        }
+
+        let tar_status = Command::new("tar")
+            .args([
+                "-xzf",
+                archive_path.to_str().unwrap_or_default(),
+                "-C",
+                extract_dir.to_str().unwrap_or_default(),
+            ])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .await
+            .map_err(|e| AppError::Internal(format!("Gagal menjalankan tar: {e}")))?;
+        if !tar_status.success() {
+            return Err(AppError::BadRequest("Arsip plugin (.tar.gz) tidak valid.".to_string()));
+        }
+
+        let source_dir = if extract_dir.join("manifest.json").is_file() {
+            extract_dir.clone()
+        } else if extract_dir.join(id).join("manifest.json").is_file() {
+            extract_dir.join(id)
+        } else {
+            return Err(AppError::BadRequest(
+                "Paket plugin tidak berisi manifest.json yang valid.".to_string(),
+            ));
+        };
+
+        let manifest_raw = fs::read_to_string(source_dir.join("manifest.json"))
+            .map_err(|e| AppError::BadRequest(format!("Gagal membaca manifest.json: {e}")))?;
+        let manifest: PluginManifest = serde_json::from_str(&manifest_raw)
+            .map_err(|e| AppError::BadRequest(format!("Format manifest.json tidak valid: {e}")))?;
+        if manifest.id != id {
+            return Err(AppError::BadRequest(
+                "ID pada manifest.json tidak cocok dengan ID katalog.".to_string(),
+            ));
+        }
+
+        copy_dir_recursive(&source_dir, &final_dir)
+            .map_err(|e| AppError::Internal(format!("Gagal menyalin plugin ke {id}: {e}")))?;
+
+        Ok(())
+    }
+
     fn plugin_dir(&self, id: &str) -> Result<PathBuf, AppError> {
         let canonical_root = fs::canonicalize(&self.root)
             .map_err(|_| AppError::NotFound("Direktori plugins belum tersedia.".to_string()))?;
@@ -155,6 +298,24 @@ impl PluginRegistry {
         }
         Ok(canonical)
     }
+}
+
+fn copy_dir_recursive(src: &Path, dst: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(dst)?;
+    for entry in fs::read_dir(src)? {
+        let entry = entry?;
+        let file_type = entry.file_type()?;
+        if file_type.is_symlink() {
+            continue;
+        }
+        let target = dst.join(entry.file_name());
+        if file_type.is_dir() {
+            copy_dir_recursive(&entry.path(), &target)?;
+        } else if file_type.is_file() {
+            fs::copy(entry.path(), target)?;
+        }
+    }
+    Ok(())
 }
 
 fn sanitize_rel_path(raw: &str) -> Result<PathBuf, AppError> {
