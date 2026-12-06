@@ -38,6 +38,8 @@ pub struct ContainerInfo {
     pub public_ports: Vec<u16>,
     pub compose_project: Option<String>,
     pub protected: bool,
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    pub panerust_labels: HashMap<String, String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -143,6 +145,17 @@ impl DockerService {
                     .and_then(|labels| labels.get("com.docker.compose.project"))
                     .cloned()
                     .filter(|s| !s.trim().is_empty());
+                let panerust_labels: HashMap<String, String> = c
+                    .labels
+                    .as_ref()
+                    .map(|labels| {
+                        labels
+                            .iter()
+                            .filter(|(k, _)| k.starts_with("panerust."))
+                            .map(|(k, v)| (k.clone(), v.clone()))
+                            .collect()
+                    })
+                    .unwrap_or_default();
                 let protected = protected_set.contains(name.as_str());
 
                 ContainerInfo {
@@ -156,6 +169,7 @@ impl DockerService {
                     public_ports,
                     compose_project,
                     protected,
+                    panerust_labels,
                 }
             })
             .collect();
