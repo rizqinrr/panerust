@@ -20,9 +20,17 @@ struct TogglePluginRequest {
     enabled: bool,
 }
 
+#[derive(Deserialize)]
+struct InstallPluginRequest {
+    id: String,
+    download_url: String,
+    sha256: String,
+}
+
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/", get(list_plugins))
+        .route("/install", post(install_plugin))
         .route("/{id}/toggle", post(toggle_plugin))
         .route("/{id}", delete(uninstall_plugin))
         .route("/{id}/ui", get(serve_plugin_ui_index))
@@ -37,6 +45,22 @@ async fn list_plugins(
 ) -> Json<PluginsListResponse> {
     let disabled = state.settings.disabled_plugins();
     Json(state.plugins.list(&disabled).await)
+}
+
+async fn install_plugin(
+    _auth: RequireAuth,
+    State(state): State<AppState>,
+    Json(payload): Json<InstallPluginRequest>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    state
+        .plugins
+        .install_from_catalog(&payload.id, &payload.download_url, &payload.sha256)
+        .await?;
+    let _ = state.settings.set_plugin_enabled(&payload.id, true);
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "id": payload.id
+    })))
 }
 
 async fn toggle_plugin(
