@@ -1,10 +1,14 @@
+use std::process::Stdio;
+
 use axum::{
     Json, Router,
     extract::State,
-    routing::{get, patch},
+    http::StatusCode,
+    routing::{get, patch, post},
 };
 use axum_extra::extract::cookie::SignedCookieJar;
 use serde::Deserialize;
+use tokio::process::Command;
 
 use crate::{
     auth::{RequireAuth, build_session_cookie},
@@ -34,6 +38,7 @@ pub fn router() -> Router<AppState> {
         .route("/", get(get_settings))
         .route("/account", patch(update_account))
         .route("/preferences", patch(update_preferences))
+        .route("/update", post(trigger_self_update))
 }
 
 async fn get_settings(
@@ -69,4 +74,48 @@ async fn update_preferences(
         .settings
         .update_preferences(payload.timezone.as_deref(), payload.check_updates)?;
     Ok(Json(updated))
+}
+
+async fn trigger_self_update(
+    _auth: RequireAuth,
+) -> Result<(StatusCode, Json<serde_json::Value>), AppError> {
+    const UPDATER_PATH: &str = "/opt/panerust/update.sh";
+    if !std::path::Path::new(UPDATER_PATH).is_file() {
+        return Err(AppError::BadRequest(
+            "Script /opt/panerust/update.sh tidak ditemukan. Jalankan pembaruan manual dari terminal."
+                .to_string(),
+        ));
+    }
+
+    let check = Command::new("sudo")
+        .args(["-n", "-l", UPDATER_PATH])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .await
+        .map_err(|e| AppError::Internal(format!("Gagal memeriksa izin sudo updater: {e}")))?;
+
+    if !check.success() {
+        return Err(AppError::Forbidden(
+            "Izin update 1-klik (sudoers) belum aktif di server ini. Jalankan `sudo /opt/panerust/update.sh` via SSH."
+                .to_string(),
+        ));
+    }
+
+    Command::new("sudo")
+        .args(["-n", UPDATER_PATH])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| AppError::Internal(format!("Gagal menjalankan updater: {e}")))?;
+
+    Ok((
+        StatusCode::ACCEPTED,
+        Json(serde_json::json!({
+            "ok": true,
+            "message": "Pembaruan dimulai. PaneRust akan restart dalam beberapa detik."
+        })),
+    ))
 }
