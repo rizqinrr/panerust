@@ -10,8 +10,8 @@ use bollard::{
     Docker,
     container::LogOutput,
     query_parameters::{
-        ListContainersOptionsBuilder, LogsOptionsBuilder, RestartContainerOptionsBuilder,
-        StatsOptionsBuilder, StopContainerOptionsBuilder,
+        ListContainersOptionsBuilder, LogsOptionsBuilder, RemoveContainerOptionsBuilder,
+        RestartContainerOptionsBuilder, StatsOptionsBuilder, StopContainerOptionsBuilder,
     },
 };
 use futures_util::{Stream, StreamExt, stream};
@@ -325,9 +325,21 @@ impl DockerService {
                     .await
                     .map_err(|e| AppError::BadRequest(format!("Gagal restart container: {e}")))?;
             }
+            "remove" => {
+                let opts = RemoveContainerOptionsBuilder::default()
+                    .force(true)
+                    .v(false)
+                    .build();
+                docker
+                    .remove_container(id, Some(opts))
+                    .await
+                    .map_err(|e| AppError::BadRequest(format!("Gagal menghapus container: {e}")))?;
+                let mut hist = self.history.lock().await;
+                hist.remove(id);
+            }
             _ => {
                 return Err(AppError::BadRequest(format!(
-                    "Aksi tidak dikenali: {action}. Gunakan start, stop, atau restart."
+                    "Aksi tidak dikenali: {action}. Gunakan start, stop, restart, atau remove."
                 )));
             }
         }
