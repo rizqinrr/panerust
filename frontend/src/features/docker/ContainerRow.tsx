@@ -1,4 +1,4 @@
-import { Play, RotateCw, ShieldAlert, Square, Terminal } from "lucide-react";
+import { Play, RotateCw, ShieldAlert, Square, Terminal, Trash2 } from "lucide-react";
 import type { ContainerInfo, ContainerStat } from "../../lib/types";
 import { formatBytes } from "../../lib/format";
 import { Button } from "../../components/ui/Button";
@@ -8,7 +8,10 @@ interface ContainerRowProps {
   container: ContainerInfo;
   stat?: ContainerStat;
   busyAction: string | null;
-  onRequestAction: (container: ContainerInfo, action: "start" | "stop" | "restart") => void;
+  onRequestAction: (
+    container: ContainerInfo,
+    action: "start" | "stop" | "restart" | "remove",
+  ) => void;
   onOpenLogs: (container: ContainerInfo) => void;
 }
 
@@ -113,6 +116,17 @@ export function ContainerRow({
         <Button variant="secondary" size="sm" onClick={() => onOpenLogs(container)}>
           <Terminal size={14} strokeWidth={1.75} aria-hidden="true" />
           <span>Live Logs</span>
+        </Button>
+
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={isBusy}
+          className="ml-auto text-[var(--ink-secondary)] hover:text-[var(--rust-ink)] hover:bg-[var(--rust-soft)]"
+          onClick={() => onRequestAction(container, "remove")}
+        >
+          <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" />
+          <span>{busyAction === "remove" ? "Menghapus..." : "Hapus"}</span>
         </Button>
       </div>
     </article>
