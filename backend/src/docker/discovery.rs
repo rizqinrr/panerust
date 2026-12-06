@@ -113,7 +113,12 @@ pub fn build_discovery(containers: &[ContainerInfo], lan_ip: &str) -> Discovered
     let mut suggested_protected = Vec::new();
 
     for c in containers {
-        if is_likely_protected(&c.name, &c.image) {
+        let label_protected = c
+            .panerust_labels
+            .get("panerust.protected")
+            .map(|v| matches!(v.trim().to_lowercase().as_str(), "true" | "1" | "yes"))
+            .unwrap_or(false);
+        if label_protected || is_likely_protected(&c.name, &c.image) {
             suggested_protected.push(c.name.clone());
         }
         let key = c
@@ -127,7 +132,24 @@ pub fn build_discovery(containers: &[ContainerInfo], lan_ip: &str) -> Discovered
     for (group_key, members) in groups {
         let mut web_port: Option<u16> = None;
         let mut fallback_port: Option<u16> = None;
+        let mut label_name: Option<String> = None;
+        let mut label_url: Option<String> = None;
+        let mut label_desc: Option<String> = None;
+        let mut label_tag: Option<String> = None;
+
         for m in &members {
+            if label_name.is_none() {
+                label_name = m.panerust_labels.get("panerust.name").cloned().filter(|s| !s.trim().is_empty());
+            }
+            if label_url.is_none() {
+                label_url = m.panerust_labels.get("panerust.url").cloned().filter(|s| !s.trim().is_empty());
+            }
+            if label_desc.is_none() {
+                label_desc = m.panerust_labels.get("panerust.description").cloned().filter(|s| !s.trim().is_empty());
+            }
+            if label_tag.is_none() {
+                label_tag = m.panerust_labels.get("panerust.tag").cloned().filter(|s| !s.trim().is_empty());
+            }
             for &port in &m.public_ports {
                 if !DB_INFRA_PORTS.contains(&port) && web_port.is_none() {
                     web_port = Some(port);
@@ -138,25 +160,27 @@ pub fn build_discovery(containers: &[ContainerInfo], lan_ip: &str) -> Discovered
             }
         }
         let chosen_port = web_port.or(fallback_port);
-        let url = match chosen_port {
+        let url = label_url.unwrap_or_else(|| match chosen_port {
             Some(80) => format!("http://{lan_ip}"),
             Some(443) => format!("https://{lan_ip}"),
             Some(p) => format!("http://{lan_ip}:{p}"),
             None => format!("http://{lan_ip}"),
-        };
+        });
 
         let container_names: Vec<String> = members.iter().map(|m| m.name.clone()).collect();
-        let description = if members.len() == 1 {
-            format!("Docker: {}", members[0].image)
-        } else {
-            format!("Docker stack ({} container)", members.len())
-        };
+        let description = label_desc.unwrap_or_else(|| {
+            if members.len() == 1 {
+                format!("Docker: {}", members[0].image)
+            } else {
+                format!("Docker stack ({} container)", members.len())
+            }
+        });
 
         suggested_apps.push(AppLink {
-            name: title_case(&group_key),
+            name: label_name.unwrap_or_else(|| title_case(&group_key)),
             description,
             url,
-            tag: "Docker".to_string(),
+            tag: label_tag.unwrap_or_else(|| "Docker".to_string()),
             containers: container_names,
         });
     }
@@ -210,6 +234,7 @@ mod tests {
                 public_ports: vec![2283],
                 compose_project: Some("immich".into()),
                 protected: false,
+                panerust_labels: HashMap::new(),
             },
             ContainerInfo {
                 id: "2".into(),
@@ -222,6 +247,7 @@ mod tests {
                 public_ports: vec![5432],
                 compose_project: Some("immich".into()),
                 protected: false,
+                panerust_labels: HashMap::new(),
             },
         ];
 
