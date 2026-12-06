@@ -8,7 +8,7 @@ import { LogsModal } from "./LogsModal";
 
 interface PendingAction {
   container: ContainerInfo;
-  action: "start" | "stop" | "restart";
+  action: "start" | "stop" | "restart" | "remove";
 }
 
 export function DockerView() {
@@ -70,7 +70,10 @@ export function DockerView() {
     );
   }, [containers, query]);
 
-  const runAction = async (container: ContainerInfo, action: "start" | "stop" | "restart") => {
+  const runAction = async (
+    container: ContainerInfo,
+    action: "start" | "stop" | "restart" | "remove",
+  ) => {
     setActionBusyId({ id: container.id, action });
     setActionError(null);
     try {
@@ -87,7 +90,10 @@ export function DockerView() {
     }
   };
 
-  const handleRequestAction = (container: ContainerInfo, action: "start" | "stop" | "restart") => {
+  const handleRequestAction = (
+    container: ContainerInfo,
+    action: "start" | "stop" | "restart" | "remove",
+  ) => {
     setActionError(null);
     setPendingAction({ container, action });
   };
@@ -177,28 +183,37 @@ export function DockerView() {
             ? `Jalankan container ${pendingAction.container.name}?`
             : pendingAction?.action === "stop"
               ? `Hentikan container ${pendingAction.container.name}?`
-              : `Restart container ${pendingAction?.container.name ?? ""}?`
+              : pendingAction?.action === "remove"
+                ? `Hapus container ${pendingAction.container.name}?`
+                : `Restart container ${pendingAction?.container.name ?? ""}?`
         }
         description={
-          pendingAction?.container.protected && pendingAction.action !== "start"
-            ? `Container "${pendingAction.container.name}" ditandai sebagai layanan kritis (protected). Pastikan tidak mengganggu aplikasi yang sedang aktif.`
-            : `Tindakan ini akan ${
-                pendingAction?.action === "start"
-                  ? "menjalankan"
-                  : pendingAction?.action === "stop"
-                    ? "menghentikan"
-                    : "memulai ulang"
-              } container "${pendingAction?.container.name ?? ""}".`
+          pendingAction?.action === "remove"
+            ? pendingAction.container.protected
+              ? `Container "${pendingAction.container.name}" ditandai sebagai layanan kritis (protected). Penghapusan akan menghentikan dan menghapus container ini (volume data permanen tetap aman).`
+              : `Container "${pendingAction.container.name}" akan dihentikan (jika masih berjalan) dan dihapus dari Docker. Volume data permanen tidak ikut terhapus.`
+            : pendingAction?.container.protected && pendingAction.action !== "start"
+              ? `Container "${pendingAction.container.name}" ditandai sebagai layanan kritis (protected). Pastikan tidak mengganggu aplikasi yang sedang aktif.`
+              : `Tindakan ini akan ${
+                  pendingAction?.action === "start"
+                    ? "menjalankan"
+                    : pendingAction?.action === "stop"
+                      ? "menghentikan"
+                      : "memulai ulang"
+                } container "${pendingAction?.container.name ?? ""}".`
         }
         confirmLabel={
           pendingAction?.action === "start"
             ? "Ya, Jalankan"
             : pendingAction?.action === "stop"
               ? "Ya, Hentikan"
-              : "Ya, Restart"
+              : pendingAction?.action === "remove"
+                ? "Ya, Hapus Container"
+                : "Ya, Restart"
         }
         danger={
           pendingAction?.action === "stop" ||
+          pendingAction?.action === "remove" ||
           (pendingAction?.container.protected && pendingAction.action !== "start")
         }
         requireExactText={
