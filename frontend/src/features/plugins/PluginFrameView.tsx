@@ -45,9 +45,9 @@ export function PluginFrameView({ plugin, onBack }: PluginFrameViewProps) {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
           <Button variant="secondary" size="sm" onClick={onBack}>
             <ArrowLeft size={14} strokeWidth={1.75} aria-hidden="true" />
             <span>Semua Plugin</span>
@@ -60,14 +60,14 @@ export function PluginFrameView({ plugin, onBack }: PluginFrameViewProps) {
         </div>
       </div>
 
-      <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] overflow-hidden">
+      <div className="bg-[var(--bg-canvas)] rounded-[4px] overflow-hidden -mx-1">
         <iframe
           title={`Antarmuka plugin ${plugin.name}`}
           src={`/api/plugins/${encodeURIComponent(plugin.id)}/ui`}
           sandbox="allow-scripts allow-forms allow-same-origin allow-top-navigation-by-user-activation allow-popups allow-modals"
           width="100%"
-          height="680"
-          className="w-full min-h-[68dvh] border-0 block"
+          height="780"
+          className="w-full min-h-[78dvh] border-0 block bg-[var(--bg-canvas)]"
         />
       </div>
     </div>
