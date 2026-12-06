@@ -47,6 +47,7 @@ export function ServiceWorkspaceView({
   const [repos, setRepos] = useState<RepoItem[]>([]);
   const [branches, setBranches] = useState<string[]>([service.branch || "main"]);
   const [loadingRepos, setLoadingRepos] = useState(false);
+  const [repoReloadKey, setRepoReloadKey] = useState(0);
 
   const [providerId, setProviderId] = useState(service.provider_id);
   const [repoFullName, setRepoFullName] = useState(service.repo_full_name);
@@ -97,7 +98,7 @@ export function ServiceWorkspaceView({
     return () => {
       cancelled = true;
     };
-  }, [service.source_type, providerId]);
+  }, [service.source_type, providerId, repoReloadKey]);
 
   useEffect(() => {
     if (service.source_type !== "github" || !providerId || !repoFullName) {
@@ -454,21 +455,35 @@ jobs:
                   </div>
 
                   <div>
-                    <div className="flex items-center justify-between mb-1">
+                    <div className="flex items-center justify-between gap-2 mb-1">
                       <label className="text-[11px] font-semibold text-[var(--ink-secondary)]">
                         Repository {loadingRepos ? "(memuat...)" : ""}
                       </label>
-                      {repoFullName && (
-                        <a
-                          href={`https://github.com/${repoFullName}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-[11px] text-[var(--accent-sage-ink)] hover:underline"
-                        >
-                          <span>View Repo</span>
-                          <ExternalLink size={11} />
-                        </a>
-                      )}
+                      <div className="flex items-center gap-2">
+                        {providerId && (
+                          <button
+                            type="button"
+                            onClick={() => setRepoReloadKey((k) => k + 1)}
+                            disabled={loadingRepos}
+                            title="Muat ulang daftar repository dari GitHub"
+                            className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] bg-transparent border-0 p-0 cursor-pointer disabled:opacity-50"
+                          >
+                            <RefreshCw size={11} className={loadingRepos ? "animate-spin" : ""} />
+                            <span>Refresh</span>
+                          </button>
+                        )}
+                        {repoFullName && (
+                          <a
+                            href={`https://github.com/${repoFullName}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-[11px] text-[var(--accent-sage-ink)] hover:underline"
+                          >
+                            <span>View Repo</span>
+                            <ExternalLink size={11} />
+                          </a>
+                        )}
+                      </div>
                     </div>
                     <select
                       value={repoFullName}
