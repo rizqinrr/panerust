@@ -26,6 +26,7 @@ impl BatteryBackend for MockBattery {
         let conservation = self.conservation_on.load(Ordering::Relaxed);
 
         BatteryStatus {
+            present: true,
             percent: real_pct.or(Some(60)),
             status: if real_pct.is_some() {
                 real_status
