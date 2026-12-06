@@ -99,7 +99,7 @@ fi
 echo "[5/6] Setting up least-privilege sudoers and udev (if Lenovo ideapad_acpi)..."
 if [[ "${APP_USER}" != "root" ]]; then
   cat > /etc/sudoers.d/panerust <<EOF
-${APP_USER} ALL=(root) NOPASSWD: /usr/bin/systemctl reboot, /usr/bin/systemctl poweroff
+${APP_USER} ALL=(root) NOPASSWD: /usr/bin/systemctl reboot, /usr/bin/systemctl poweroff, /opt/panerust/update.sh
 EOF
   chmod 0440 /etc/sudoers.d/panerust
   visudo -cf /etc/sudoers.d/panerust
