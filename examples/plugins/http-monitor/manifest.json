@@ -1,0 +1,12 @@
+{
+  "id": "http-monitor",
+  "name": "HTTP Service Monitor",
+  "version": "0.1.0",
+  "description": "Monitor HTTP endpoints and local service availability with quick status checks.",
+  "author": "PaneRust",
+  "sidebar_label": "HTTP Monitor",
+  "ui_entry": "ui/index.html",
+  "transport": {
+    "type": "none"
+  }
+}
