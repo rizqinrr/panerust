@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { apiRequest, ApiError } from "../../lib/api";
 import type { AppsConfig, AppsUsageResponse, BatteryStatus, SystemStats } from "../../lib/types";
+import { formatBytes } from "../../lib/format";
 import { Button } from "../../components/ui/Button";
 import { StateView } from "../../components/ui/StateView";
 import { ResourcePanel } from "./ResourcePanel";
@@ -10,7 +11,12 @@ import { DiskPanel } from "./DiskPanel";
 import { QuickAppsPanel } from "./QuickAppsPanel";
 
 interface DashboardViewProps {
-  onHeaderMeta: (meta: { hostname: string; lanIp: string; batteryPercent: number | null }) => void;
+  onHeaderMeta: (meta: {
+    lanIp: string;
+    batteryPercent: number | null;
+    selfRssBytes: number;
+    selfCpuPercent: number;
+  }) => void;
 }
 
 export function DashboardView({ onHeaderMeta }: DashboardViewProps) {
@@ -37,9 +43,10 @@ export function DashboardView({ onHeaderMeta }: DashboardViewProps) {
         if (usageData) setAppsUsage(usageData);
         setError(null);
         onHeaderMeta({
-          hostname: sysData.hostname,
           lanIp: sysData.lan_ip,
-          batteryPercent: batData.percent,
+          batteryPercent: batData.present ? batData.percent : null,
+          selfRssBytes: sysData.self_rss_bytes,
+          selfCpuPercent: sysData.self_cpu_percent,
         });
       } catch (err) {
         setError(err instanceof ApiError ? err.message : "Gagal memuat telemetri server.");
@@ -86,7 +93,9 @@ export function DashboardView({ onHeaderMeta }: DashboardViewProps) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-[var(--ink-secondary)] font-mono-num">
-          {stats ? `${stats.hostname} (${stats.lan_ip}) · Refresh otomatis 4d` : ""}
+          {stats
+            ? `${stats.hostname} (${stats.lan_ip}) · PaneRust ${formatBytes(stats.self_rss_bytes)} RAM · ${stats.self_cpu_percent.toFixed(1)}% CPU`
+            : ""}
         </p>
         <Button variant="secondary" size="sm" onClick={() => void fetchAll(false)}>
           <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -107,17 +116,18 @@ export function DashboardView({ onHeaderMeta }: DashboardViewProps) {
 
       {apps && <QuickAppsPanel apps={apps.apps} appsUsage={appsUsage} />}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-        {battery && (
+      <div className={`grid grid-cols-1 ${battery?.present ? "lg:grid-cols-2" : ""} gap-4 items-start`}>
+        {battery?.present && (
           <BatteryPanel
             battery={battery}
             onUpdated={(next) => {
               setBattery(next);
               if (stats) {
                 onHeaderMeta({
-                  hostname: stats.hostname,
                   lanIp: stats.lan_ip,
-                  batteryPercent: next.percent,
+                  batteryPercent: next.present ? next.percent : null,
+                  selfRssBytes: stats.self_rss_bytes,
+                  selfCpuPercent: stats.self_cpu_percent,
                 });
               }
             }}
