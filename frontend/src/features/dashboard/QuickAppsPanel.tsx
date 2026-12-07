@@ -16,6 +16,31 @@ interface QuickAppsPanelProps {
   onDetected: () => void;
 }
 
+function isPrivateHost(host: string): boolean {
+  if (host === "localhost" || host === "127.0.0.1" || host === "::1") return true;
+  if (host.startsWith("10.") || host.startsWith("192.168.")) return true;
+  const m = /^172\.(\d+)\./.exec(host);
+  if (m) {
+    const second = Number(m[1]);
+    if (second >= 16 && second <= 31) return true;
+  }
+  return false;
+}
+
+function resolveReachableUrl(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    const pageHost = window.location.hostname;
+    if (pageHost && !isPrivateHost(pageHost) && isPrivateHost(parsed.hostname)) {
+      parsed.hostname = pageHost;
+      return parsed.toString().replace(/\/$/, "");
+    }
+  } catch {
+    // Keep original URL if not a standard absolute URL
+  }
+  return rawUrl;
+}
+
 export function QuickAppsPanel({ apps, appsUsage, onDetected }: QuickAppsPanelProps) {
   const [detecting, setDetecting] = useState(false);
 
@@ -79,11 +104,12 @@ export function QuickAppsPanel({ apps, appsUsage, onDetected }: QuickAppsPanelPr
             const metric = appsUsage?.usage[app.name];
             const dockerReady = appsUsage?.docker_available ?? false;
             const isRunning = metric && metric.running_containers > 0;
+            const resolvedUrl = resolveReachableUrl(app.url);
 
             return (
               <a
                 key={`${app.name}-${app.url}`}
-                href={app.url}
+                href={resolvedUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="app-link-card p-3.5 flex flex-col justify-between gap-3 no-underline"
@@ -107,7 +133,7 @@ export function QuickAppsPanel({ apps, appsUsage, onDetected }: QuickAppsPanelPr
                       </p>
                     )}
                     <p className="text-xs font-mono-num text-[var(--sage-ink)] mt-1 truncate">
-                      {app.url}
+                      {resolvedUrl}
                     </p>
                   </div>
                   <ExternalLink
