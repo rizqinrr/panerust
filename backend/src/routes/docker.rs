@@ -3,6 +3,7 @@ use std::{collections::HashMap, convert::Infallible, time::Duration};
 use axum::{
     Json, Router,
     extract::{Path, Query, State},
+    http::HeaderMap,
     response::sse::{Event, KeepAlive, Sse},
     routing::{get, post},
 };
@@ -32,12 +33,37 @@ pub fn router() -> Router<AppState> {
         .route("/containers/{id}/history", get(container_history))
 }
 
+fn extract_request_host(headers: &HeaderMap) -> Option<String> {
+    let raw = headers
+        .get("x-forwarded-host")
+        .or_else(|| headers.get("host"))
+        .and_then(|v| v.to_str().ok())?
+        .split(',')
+        .next()?
+        .trim();
+    if raw.is_empty() {
+        return None;
+    }
+    let host = if let Some(rest) = raw.strip_prefix('[') {
+        rest.split(']').next().unwrap_or(raw)
+    } else {
+        raw.split(':').next().unwrap_or(raw)
+    }
+    .trim();
+    if host.is_empty() {
+        None
+    } else {
+        Some(host.to_string())
+    }
+}
+
 async fn discover_services(
     _auth: RequireAuth,
     State(state): State<AppState>,
+    headers: HeaderMap,
 ) -> Result<Json<DiscoveredDockerConfig>, AppError> {
-    let lan_ip = state.system.snapshot().lan_ip;
-    let discovered = state.docker.discover_services(&lan_ip).await?;
+    let host = extract_request_host(&headers).unwrap_or_else(|| state.system.snapshot().lan_ip);
+    let discovered = state.docker.discover_services(&host).await?;
     Ok(Json(discovered))
 }
 
