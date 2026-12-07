@@ -8,7 +8,7 @@ import {
   isUpdateDismissed,
   type UpdateReleaseInfo,
 } from "./lib/updates";
-import type { AuthUser, PluginsListResponse, PublicSettings } from "./lib/types";
+import type { AuthUser, BatteryStatus, PluginsListResponse, PublicSettings, SystemStats } from "./lib/types";
 import { Button, ConfirmModal, StateView } from "./components/ui";
 import { MobileNav } from "./components/layout/MobileNav";
 import { Sidebar } from "./components/layout/Sidebar";
@@ -35,10 +35,11 @@ export default function App() {
   const [pluginsLoading, setPluginsLoading] = useState(false);
   const [pluginsError, setPluginsError] = useState<string | null>(null);
   const [headerMeta, setHeaderMeta] = useState<{
-    hostname: string;
     lanIp: string;
     batteryPercent: number | null;
-  }>({ hostname: "", lanIp: "", batteryPercent: null });
+    selfRssBytes: number;
+    selfCpuPercent: number;
+  }>({ lanIp: "", batteryPercent: null, selfRssBytes: 0, selfCpuPercent: 0 });
 
   const navigate = useCallback((tab: TabId, pluginId: string | null = null) => {
     setRoute({ tab, pluginId });
@@ -85,6 +86,33 @@ export default function App() {
     if (!user) return;
     void refreshPlugins();
   }, [user, refreshPlugins]);
+
+  useEffect(() => {
+    if (!user) return;
+    const syncHostMeta = async () => {
+      try {
+        const [sys, bat] = await Promise.all([
+          apiRequest<SystemStats>("/api/system/stats"),
+          apiRequest<BatteryStatus>("/api/battery"),
+        ]);
+        setHeaderMeta({
+          lanIp: sys.lan_ip,
+          batteryPercent: bat.present ? bat.percent : null,
+          selfRssBytes: sys.self_rss_bytes,
+          selfCpuPercent: sys.self_cpu_percent,
+        });
+      } catch {
+        // Keep previous meta on transient poll failure
+      }
+    };
+    void syncHostMeta();
+    const id = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void syncHostMeta();
+      }
+    }, 10000);
+    return () => window.clearInterval(id);
+  }, [user]);
 
   useEffect(() => {
     if (!user || !user.check_updates) {
@@ -187,8 +215,9 @@ export default function App() {
         activePlugins={activeUiPlugins}
         version={user.version}
         username={user.username}
-        hostname={headerMeta.hostname}
         lanIp={headerMeta.lanIp}
+        selfRssBytes={headerMeta.selfRssBytes}
+        selfCpuPercent={headerMeta.selfCpuPercent}
         hasUpdate={Boolean(updateInfo?.hasUpdate)}
         onNavigate={navigate}
         onRequestLogout={() => setLogoutModalOpen(true)}
