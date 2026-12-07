@@ -45,6 +45,8 @@ export interface SystemStats {
   memory_used_percent: number;
   swap_used_bytes: number;
   swap_total_bytes: number;
+  self_rss_bytes: number;
+  self_cpu_percent: number;
   disks: DiskStat[];
 }
 
@@ -75,6 +77,7 @@ export interface AppsConfig {
 }
 
 export interface BatteryStatus {
+  present: boolean;
   percent: number | null;
   status: string;
   conservation_mode: boolean | null;
@@ -141,4 +144,24 @@ export interface PluginInfo {
 export interface PluginsListResponse {
   plugins_dir: string;
   plugins: PluginInfo[];
+}
+
+export interface PluginCatalogItem {
+  id: string;
+  name: string;
+  version: string;
+  category: string;
+  description: string;
+  author: string;
+  permissions: string[];
+  risk_note: string;
+  download_url: string;
+  sha256: string;
+  manual_install_cmd: string;
+  manual_uninstall_cmd: string;
+}
+
+export interface PluginCatalogResponse {
+  catalog_version: number;
+  plugins: PluginCatalogItem[];
 }
