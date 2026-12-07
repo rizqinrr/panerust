@@ -1,5 +1,6 @@
-import { LogOut, Plug, Server } from "lucide-react";
+import { BookOpen, Cpu, LogOut, Plug, Server } from "lucide-react";
 import { NAV_ITEMS, type TabId } from "../../lib/router";
+import { formatBytes } from "../../lib/format";
 import type { PluginInfo } from "../../lib/types";
 import { Button } from "../ui";
 
@@ -9,8 +10,9 @@ interface SidebarProps {
   activePlugins: PluginInfo[];
   version: string;
   username: string;
-  hostname: string;
   lanIp: string;
+  selfRssBytes: number;
+  selfCpuPercent: number;
   hasUpdate: boolean;
   onNavigate: (tab: TabId, pluginId?: string | null) => void;
   onRequestLogout: () => void;
@@ -22,8 +24,9 @@ export function Sidebar({
   activePlugins,
   version,
   username,
-  hostname,
   lanIp,
+  selfRssBytes,
+  selfCpuPercent,
   hasUpdate,
   onNavigate,
   onRequestLogout,
@@ -41,8 +44,8 @@ export function Sidebar({
           <span className="block text-sm font-semibold text-[var(--ink-primary)] leading-tight">
             PaneRust
           </span>
-          <span className="block text-xs font-mono-num text-[var(--ink-secondary)] truncate">
-            v{version} · {hostname || "home-server"}
+          <span className="block text-xs font-mono-num text-[var(--ink-secondary)]">
+            v{version}
           </span>
         </div>
       </div>
@@ -107,9 +110,26 @@ export function Sidebar({
         )}
       </nav>
 
-      <div className="p-3 border-t border-[var(--border-subtle)] space-y-2.5">
+      <div className="p-3 border-t border-[var(--border-subtle)] space-y-2">
+        <a
+          href="https://rizqinrr.github.io/panerust/docs/"
+          target="_blank"
+          rel="noreferrer"
+          className="w-full min-h-[38px] px-3 py-1.5 rounded-[2px] flex items-center gap-2.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] transition-colors"
+        >
+          <BookOpen size={14} strokeWidth={1.75} aria-hidden="true" />
+          <span>Docs &amp; Panduan</span>
+        </a>
+        {selfRssBytes > 0 && (
+          <div className="px-2.5 py-1.5 bg-[var(--bg-canvas)] border border-[var(--border-subtle)] rounded-[2px] flex items-center gap-2 text-xs font-mono-num text-[var(--ink-secondary)]">
+            <Cpu size={13} strokeWidth={1.75} className="shrink-0 text-[var(--sage-ink)]" aria-hidden="true" />
+            <span className="truncate">
+              {formatBytes(selfRssBytes)} RAM · {selfCpuPercent.toFixed(1)}% CPU
+            </span>
+          </div>
+        )}
         {lanIp && (
-          <div className="px-2.5 py-2 bg-[var(--bg-canvas)] border border-[var(--border-subtle)] rounded-[2px] flex items-center gap-2 text-xs font-mono-num text-[var(--ink-secondary)]">
+          <div className="px-2.5 py-1.5 bg-[var(--bg-canvas)] border border-[var(--border-subtle)] rounded-[2px] flex items-center gap-2 text-xs font-mono-num text-[var(--ink-secondary)]">
             <Server size={13} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
             <span className="truncate">{lanIp}</span>
           </div>
