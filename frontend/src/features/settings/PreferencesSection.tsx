@@ -5,6 +5,7 @@ import { checkGithubUpdate, type UpdateReleaseInfo } from "../../lib/updates";
 import type { PublicSettings } from "../../lib/types";
 import { Button, Panel, SelectField, StatusBadge } from "../../components/ui";
 import { TIMEZONE_OPTIONS } from "../../components/layout/NavbarClock";
+import { UpdateModal } from "./UpdateModal";
 
 interface PreferencesSectionProps {
   settings: PublicSettings;
@@ -22,6 +23,7 @@ export function PreferencesSection({
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateModalOpen, setUpdateModalOpen] = useState(false);
   const [copiedCmd, setCopiedCmd] = useState(false);
 
   const handlePreferenceChange = async (patch: { timezone?: string; check_updates?: boolean }) => {
@@ -46,6 +48,7 @@ export function PreferencesSection({
     const info = await checkGithubUpdate(settings.repo, settings.version, true);
     onUpdateChecked(info);
     setCheckingUpdate(false);
+    setUpdateModalOpen(true);
   };
 
   const copyUpdateCmd = async () => {
@@ -132,7 +135,12 @@ export function PreferencesSection({
               disabled={checkingUpdate}
               onClick={() => void handleManualUpdateCheck()}
             >
-              <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />
+              <RefreshCw
+                size={14}
+                strokeWidth={1.75}
+                className={checkingUpdate ? "animate-spin" : ""}
+                aria-hidden="true"
+              />
               <span>{checkingUpdate ? "Mengecek..." : "Cek Update"}</span>
             </Button>
           </div>
@@ -141,17 +149,26 @@ export function PreferencesSection({
             <div className="p-3 bg-[var(--sage-soft)] border border-[#B7CEBC] rounded-[2px] space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-[var(--sage-ink)]">
-                  Update aman tanpa menimpa .env, settings.json, & apps.json:
+                  Update aman tanpa menimpa .env, settings.json, &amp; apps.json:
                 </span>
-                <a
-                  href={updateInfo.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[var(--sage-ink)] underline"
-                >
-                  <span>Release Notes</span>
-                  <ExternalLink size={12} aria-hidden="true" />
-                </a>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => setUpdateModalOpen(true)}
+                  >
+                    Perbarui Sekarang
+                  </Button>
+                  <a
+                    href={updateInfo.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-[var(--sage-ink)] underline"
+                  >
+                    <span>Releases</span>
+                    <ExternalLink size={12} aria-hidden="true" />
+                  </a>
+                </div>
               </div>
               <div className="flex items-center justify-between gap-2 px-2.5 py-2 bg-[#182019] text-[#EEF1EB] rounded-[2px] font-mono-num text-xs">
                 <code>sudo /opt/panerust/update.sh</code>
@@ -172,6 +189,14 @@ export function PreferencesSection({
           )}
         </div>
       </Panel>
+
+      <UpdateModal
+        open={updateModalOpen}
+        repo={settings.repo}
+        currentVersion={settings.version}
+        updateInfo={updateInfo}
+        onClose={() => setUpdateModalOpen(false)}
+      />
     </div>
   );
 }
