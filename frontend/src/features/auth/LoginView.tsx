@@ -62,7 +62,7 @@ export function LoginView({ onSuccess }: LoginViewProps) {
             autoFocus
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            placeholder="merkury atau admin@email.com"
+            placeholder="admin"
           />
 
           <TextInput
