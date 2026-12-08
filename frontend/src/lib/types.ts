@@ -4,6 +4,7 @@ export interface AuthUser {
   email: string;
   timezone: string;
   check_updates: boolean;
+  default_password_active: boolean;
   version: string;
   repo: string;
 }
@@ -13,6 +14,7 @@ export interface PublicSettings {
   email: string;
   timezone: string;
   check_updates: boolean;
+  default_password_active: boolean;
   version: string;
   repo: string;
   power_dry_run: boolean;
