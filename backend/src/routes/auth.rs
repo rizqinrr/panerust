@@ -28,6 +28,7 @@ struct AuthUserResponse {
     email: String,
     timezone: String,
     check_updates: bool,
+    default_password_active: bool,
     version: &'static str,
     repo: &'static str,
 }
@@ -77,6 +78,7 @@ async fn login(
             email: user.admin_email,
             timezone: user.timezone,
             check_updates: user.check_updates,
+            default_password_active: user.default_password_active,
             version: APP_VERSION,
             repo: GITHUB_REPO,
         }),
@@ -96,6 +98,7 @@ async fn me(_auth: RequireAuth, State(state): State<AppState>) -> Json<AuthUserR
         email: s.admin_email,
         timezone: s.timezone,
         check_updates: s.check_updates,
+        default_password_active: s.default_password_active,
         version: APP_VERSION,
         repo: GITHUB_REPO,
     })
