@@ -28,6 +28,8 @@ pub struct UserSettings {
     #[serde(default = "default_check_updates")]
     pub check_updates: bool,
     #[serde(default)]
+    pub default_password_active: bool,
+    #[serde(default)]
     pub disabled_plugins: Vec<String>,
 }
 
@@ -45,6 +47,7 @@ pub struct PublicSettings {
     pub email: String,
     pub timezone: String,
     pub check_updates: bool,
+    pub default_password_active: bool,
     pub version: &'static str,
     pub repo: &'static str,
     pub power_dry_run: bool,
@@ -70,12 +73,22 @@ impl SettingsStore {
                 existing
             }
             _ => {
+                let using_default_pwd = cfg.admin_password_hash.trim().is_empty();
+                let password_hash = if using_default_pwd {
+                    tracing::warn!(
+                        "ADMIN_PASSWORD_HASH not set; seeding default credentials (admin / admin)"
+                    );
+                    hash_password("admin").expect("default admin password hash")
+                } else {
+                    cfg.admin_password_hash.clone()
+                };
                 let seeded = UserSettings {
                     admin_username: cfg.admin_user.clone(),
                     admin_email: cfg.admin_email.clone(),
-                    admin_password_hash: cfg.admin_password_hash.clone(),
+                    admin_password_hash: password_hash,
                     timezone: cfg.timezone.clone(),
                     check_updates: cfg.check_updates,
+                    default_password_active: using_default_pwd,
                     disabled_plugins: Vec::new(),
                 };
                 if let Err(err) = write_secure_json(&path, &seeded) {
@@ -103,6 +116,7 @@ impl SettingsStore {
             email: s.admin_email,
             timezone: s.timezone,
             check_updates: s.check_updates,
+            default_password_active: s.default_password_active,
             version: APP_VERSION,
             repo: GITHUB_REPO,
             power_dry_run: self.power_dry_run,
@@ -166,17 +180,18 @@ impl SettingsStore {
             ));
         }
 
-        let updated_hash = match new_password.map(str::trim).filter(|p| !p.is_empty()) {
-            Some(pwd) => {
-                if pwd.len() < 6 {
-                    return Err(AppError::BadRequest(
-                        "Password baru minimal 6 karakter.".to_string(),
-                    ));
+        let (updated_hash, cleared_default) =
+            match new_password.map(str::trim).filter(|p| !p.is_empty()) {
+                Some(pwd) => {
+                    if pwd.len() < 6 {
+                        return Err(AppError::BadRequest(
+                            "Password baru minimal 6 karakter.".to_string(),
+                        ));
+                    }
+                    (hash_password(pwd).map_err(AppError::Internal)?, true)
                 }
-                hash_password(pwd).map_err(AppError::Internal)?
-            }
-            None => current_hash,
-        };
+                None => (current_hash, false),
+            };
 
         let next = {
             let mut guard = self.inner.write().unwrap_or_else(|e| e.into_inner());
@@ -184,6 +199,9 @@ impl SettingsStore {
             candidate.admin_username = username.to_string();
             candidate.admin_email = email.to_string();
             candidate.admin_password_hash = updated_hash;
+            if cleared_default {
+                candidate.default_password_active = false;
+            }
             write_secure_json(&self.path, &candidate)?;
             *guard = candidate.clone();
             candidate
@@ -194,6 +212,7 @@ impl SettingsStore {
             email: next.admin_email,
             timezone: next.timezone,
             check_updates: next.check_updates,
+            default_password_active: next.default_password_active,
             version: APP_VERSION,
             repo: GITHUB_REPO,
             power_dry_run: self.power_dry_run,
@@ -259,6 +278,7 @@ impl SettingsStore {
             email: next.admin_email,
             timezone: next.timezone,
             check_updates: next.check_updates,
+            default_password_active: next.default_password_active,
             version: APP_VERSION,
             repo: GITHUB_REPO,
             power_dry_run: self.power_dry_run,
