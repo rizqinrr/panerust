@@ -63,15 +63,9 @@ impl AppConfig {
             return Err("SESSION_SECRET must be at least 32 bytes".to_string());
         }
 
-        let admin_user = env::var("ADMIN_USER").unwrap_or_else(|_| "merkury".to_string());
+        let admin_user = env::var("ADMIN_USER").unwrap_or_else(|_| "admin".to_string());
         let admin_email = env::var("ADMIN_EMAIL").unwrap_or_default();
-        let admin_password_hash = env::var("ADMIN_PASSWORD_HASH")
-            .map_err(|_| "ADMIN_PASSWORD_HASH must be set in .env".to_string())?;
-        if admin_password_hash.trim().is_empty() {
-            return Err(
-                "ADMIN_PASSWORD_HASH is empty; run `./panerust hash-password` first".to_string(),
-            );
-        }
+        let admin_password_hash = env::var("ADMIN_PASSWORD_HASH").unwrap_or_default();
 
         let data_dir_raw =
             env::var("PANERUST_DATA_DIR").unwrap_or_else(|_| "./storage".to_string());
