@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowUpCircle, X } from "lucide-react";
+import { AlertTriangle, ArrowUpCircle, X } from "lucide-react";
 import { apiRequest, ApiError, setUnauthorizedHandler } from "./lib/api";
 import { NAV_ITEMS, parseRouteFromPath, type ParsedRoute, type TabId } from "./lib/router";
 import {
@@ -159,6 +159,7 @@ export default function App() {
             email: next.email,
             timezone: next.timezone,
             check_updates: next.check_updates,
+            default_password_active: next.default_password_active,
           }
         : prev,
     );
@@ -203,6 +204,26 @@ export default function App() {
         />
 
         <main className="flex-1 w-full max-w-[1120px] mx-auto px-4 sm:px-6 py-5 pb-24 md:pb-8 space-y-4">
+          {user.default_password_active && (
+            <div
+              role="alert"
+              className="px-4 py-3 bg-[var(--amber-soft)] border border-[#E4CFA3] rounded-[4px] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--amber-ink)]"
+            >
+              <div className="flex items-center gap-2 flex-wrap">
+                <AlertTriangle size={15} strokeWidth={1.75} aria-hidden="true" />
+                <span>
+                  Kamu masih menggunakan password bawaan (<strong>admin</strong>). Segera ganti
+                  password admin demi keamanan server.
+                </span>
+              </div>
+              {route.tab !== "settings" && (
+                <Button variant="secondary" size="sm" onClick={() => navigate("settings")}>
+                  Ganti Password
+                </Button>
+              )}
+            </div>
+          )}
+
           {showUpdateBanner && updateInfo && (
             <div
               role="status"
