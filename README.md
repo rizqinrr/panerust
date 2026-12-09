@@ -12,7 +12,11 @@ A lightweight, single-binary Rust control panel and backup file manager built fo
 curl -fsSL https://raw.githubusercontent.com/rizqinrr/panerust/main/deploy/install.sh | sudo bash
 ```
 
-The installer verifies the release `SHA256SUMS`, sets up `/opt/panerust/.env`, prompts for your admin password, and enables `panerust.service` on port `1111`.
+The installer verifies the release `SHA256SUMS`, sets up `/opt/panerust/.env`, and enables `panerust.service` on port `1111`. Default login is `admin` / `admin` (change your password in **Settings** right after signing in).
+
+- **Landing & Docs:** [rizqinrr.github.io/panerust](https://rizqinrr.github.io/panerust/) · [Documentation](https://rizqinrr.github.io/panerust/docs/)
+- **Safe Upgrade:** `sudo /opt/panerust/update.sh`
+- **Clean Uninstall:** `sudo /opt/panerust/uninstall.sh`
 
 ## Core Modules
 
