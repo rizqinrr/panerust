@@ -45,6 +45,7 @@ jobs:
           mkdir -p release-artifacts
           cp backend/target/release/panerust release-artifacts/panerust-linux-x86_64
           cp deploy/update.sh release-artifacts/update.sh
+          cp deploy/uninstall.sh release-artifacts/uninstall.sh
           (cd release-artifacts && sha256sum panerust-linux-x86_64 > SHA256SUMS)
           ls -lh release-artifacts/
 
@@ -56,3 +57,4 @@ jobs:
             release-artifacts/panerust-linux-x86_64
             release-artifacts/SHA256SUMS
             release-artifacts/update.sh
+            release-artifacts/uninstall.sh
