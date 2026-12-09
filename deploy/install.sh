@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Universal 1-line installer for PaneRust (x86_64 Linux, Ubuntu/Debian).
+# Universal zero-interaction 1-line installer for PaneRust (x86_64 Linux).
+# Default login: admin / admin (change it right after first sign-in in Settings).
 # Usage: curl -fsSL https://raw.githubusercontent.com/rizqinrr/panerust/main/deploy/install.sh | sudo bash
 
 if [[ $EUID -ne 0 ]]; then
@@ -36,21 +37,27 @@ echo "[1/6] Downloading PaneRust release binary and SHA256SUMS..."
 curl -fsSL "${BASE_URL}/panerust-linux-x86_64" -o "${TMP_DIR}/panerust-linux-x86_64"
 curl -fsSL "${BASE_URL}/SHA256SUMS" -o "${TMP_DIR}/SHA256SUMS"
 curl -fsSL "${BASE_URL}/update.sh" -o "${TMP_DIR}/update.sh"
+curl -fsSL "${BASE_URL}/uninstall.sh" -o "${TMP_DIR}/uninstall.sh"
 
 echo "[2/6] Verifying SHA256 checksum..."
 (cd "${TMP_DIR}" && sha256sum -c SHA256SUMS)
 
-echo "[3/6] Installing binary to ${APP_DIR} (user: ${APP_USER})..."
+echo "[3/6] Installing binary to ${APP_DIR} (service user: ${APP_USER})..."
 mkdir -p "${APP_DIR}" "${DATA_DIR}" "${APP_DIR}/plugins"
 install -m 0755 -o "${APP_USER}" -g "${APP_USER}" "${TMP_DIR}/panerust-linux-x86_64" "${APP_DIR}/panerust"
 install -m 0755 -o "${APP_USER}" -g "${APP_USER}" "${TMP_DIR}/update.sh" "${APP_DIR}/update.sh"
+install -m 0755 -o "${APP_USER}" -g "${APP_USER}" "${TMP_DIR}/uninstall.sh" "${APP_DIR}/uninstall.sh"
 chown -R "${APP_USER}:${APP_USER}" "${APP_DIR}" "${DATA_DIR}"
+
+if [[ "${PORT}" -lt 1024 ]] && command -v setcap >/dev/null 2>&1; then
+  setcap 'cap_net_bind_service=+ep' "${APP_DIR}/panerust" || true
+fi
 
 if getent group docker >/dev/null 2>&1 && [[ "${APP_USER}" != "root" ]]; then
   usermod -aG docker "${APP_USER}"
 fi
 
-echo "[4/6] Configuring environment and admin credentials..."
+echo "[4/6] Configuring environment..."
 if [[ ! -f "${APP_DIR}/.env" ]]; then
   if command -v openssl >/dev/null 2>&1; then
     SESSION_SECRET="$(openssl rand -hex 32)"
@@ -58,19 +65,13 @@ if [[ ! -f "${APP_DIR}/.env" ]]; then
     SESSION_SECRET="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
   fi
 
-  echo ""
-  echo "Create your PaneRust admin password:"
-  HASH_LINE=""
-  while [[ -z "${HASH_LINE}" ]]; do
-    HASH_LINE="$("${APP_DIR}/panerust" hash-password | grep '^ADMIN_PASSWORD_HASH=' || true)"
-  done
-
   cat > "${APP_DIR}/.env" <<EOF
 PANERUST_HOST=0.0.0.0
 PANERUST_PORT=${PORT}
 SESSION_SECRET=${SESSION_SECRET}
-ADMIN_USER=${APP_USER}
-${HASH_LINE}
+ADMIN_USER=admin
+ADMIN_EMAIL=
+ADMIN_PASSWORD_HASH=
 PANERUST_DATA_DIR=${DATA_DIR}
 PANERUST_APPS_CONFIG=${APP_DIR}/apps.json
 PANERUST_SETTINGS_PATH=${APP_DIR}/settings.json
@@ -155,13 +156,19 @@ systemctl enable --now panerust
 sleep 1
 systemctl is-active --quiet panerust
 
-HOST_IP="$(hostname -I | awk '{print $1}')"
+LAN_IP="$(hostname -I | awk '{print $1}')"
+PUBLIC_IP="$(curl -fsS --max-time 2 https://api.ipify.org 2>/dev/null || true)"
+DISPLAY_IP="${PUBLIC_IP:-${LAN_IP:-127.0.0.1}}"
+
 echo ""
 echo "PaneRust installed and running!"
-echo "  URL      : http://${HOST_IP:-127.0.0.1}:${PORT}"
-echo "  Username : ${APP_USER}"
-echo "  Config   : ${APP_DIR}/.env"
-echo "  Updater  : sudo ${APP_DIR}/update.sh"
+echo "  URL             : http://${DISPLAY_IP}:${PORT}"
+if [[ -n "${PUBLIC_IP}" && -n "${LAN_IP}" && "${PUBLIC_IP}" != "${LAN_IP}" ]]; then
+  echo "  Private/LAN IP  : http://${LAN_IP}:${PORT}"
+fi
+echo "  Default Login   : admin / admin  (change password in Settings after login)"
+echo "  Config          : ${APP_DIR}/.env"
+echo "  Update command  : sudo ${APP_DIR}/update.sh"
+echo "  Uninstall       : sudo ${APP_DIR}/uninstall.sh"
 echo ""
-echo "If using Dockerized Caddy reverse proxy, point it to host port ${PORT}:"
-echo "  reverse_proxy 172.17.0.1:${PORT}"
+echo "Note: Make sure TCP port ${PORT} is allowed in your cloud firewall / UFW."
