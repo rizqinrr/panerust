@@ -4,6 +4,7 @@
 apps.json
 settings.json
 /storage/
+/plugins/
 
 # Rust
 /backend/target/
