@@ -27,6 +27,8 @@ pub struct UserSettings {
     pub timezone: String,
     #[serde(default = "default_check_updates")]
     pub check_updates: bool,
+    #[serde(default)]
+    pub disabled_plugins: Vec<String>,
 }
 
 fn default_timezone() -> String {
@@ -74,6 +76,7 @@ impl SettingsStore {
                     admin_password_hash: cfg.admin_password_hash.clone(),
                     timezone: cfg.timezone.clone(),
                     check_updates: cfg.check_updates,
+                    disabled_plugins: Vec::new(),
                 };
                 if let Err(err) = write_secure_json(&path, &seeded) {
                     tracing::warn!(?path, ?err, "Failed to seed settings.json on startup");
@@ -197,6 +200,37 @@ impl SettingsStore {
         })
     }
 
+    pub fn disabled_plugins(&self) -> Vec<String> {
+        self.inner
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .disabled_plugins
+            .clone()
+    }
+
+    pub fn is_plugin_enabled(&self, id: &str) -> bool {
+        !self
+            .inner
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .disabled_plugins
+            .iter()
+            .any(|d| d == id)
+    }
+
+    pub fn set_plugin_enabled(&self, id: &str, enabled: bool) -> Result<(), AppError> {
+        let mut guard = self.inner.write().unwrap_or_else(|e| e.into_inner());
+        let mut candidate = guard.clone();
+        if enabled {
+            candidate.disabled_plugins.retain(|d| d != id);
+        } else if !candidate.disabled_plugins.iter().any(|d| d == id) {
+            candidate.disabled_plugins.push(id.to_string());
+        }
+        write_secure_json(&self.path, &candidate)?;
+        *guard = candidate;
+        Ok(())
+    }
+
     pub fn update_preferences(
         &self,
         timezone: Option<&str>,
@@ -260,6 +294,7 @@ mod tests {
             data_dir: std::env::temp_dir(),
             apps_config_path: std::env::temp_dir().join("apps_test.json"),
             settings_path: path,
+            plugins_dir: std::env::temp_dir().join("plugins_test"),
             timezone: DEFAULT_TIMEZONE.to_string(),
             check_updates: true,
             power_dry_run: true,
