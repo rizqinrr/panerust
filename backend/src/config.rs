@@ -19,6 +19,7 @@ pub struct AppConfig {
     pub data_dir: PathBuf,
     pub apps_config_path: PathBuf,
     pub settings_path: PathBuf,
+    pub plugins_dir: PathBuf,
     pub timezone: String,
     pub check_updates: bool,
     pub power_dry_run: bool,
@@ -88,6 +89,9 @@ impl AppConfig {
         let settings_path = PathBuf::from(
             env::var("PANERUST_SETTINGS_PATH").unwrap_or_else(|_| "./settings.json".to_string()),
         );
+        let plugins_dir = PathBuf::from(
+            env::var("PANERUST_PLUGINS_DIR").unwrap_or_else(|_| "./plugins".to_string()),
+        );
         let timezone =
             env::var("PANERUST_TIMEZONE").unwrap_or_else(|_| "Asia/Jakarta".to_string());
         let check_updates = env::var("PANERUST_CHECK_UPDATES")
@@ -108,6 +112,7 @@ impl AppConfig {
             data_dir,
             apps_config_path,
             settings_path,
+            plugins_dir,
             timezone,
             check_updates,
             power_dry_run,
