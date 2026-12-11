@@ -2,6 +2,7 @@ mod auth;
 mod battery;
 mod docker;
 mod files;
+mod plugins;
 mod settings;
 mod system;
 
@@ -17,5 +18,6 @@ pub fn api_router() -> Router<AppState> {
         .nest("/battery", battery::router())
         .nest("/docker", docker::router())
         .nest("/files", files::router())
+        .nest("/plugins", plugins::router())
         .nest("/settings", settings::router())
 }
