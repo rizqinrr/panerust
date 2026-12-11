@@ -122,3 +122,21 @@ export interface FileListResponse {
   total_bytes: number;
   entries: FileEntry[];
 }
+
+export interface PluginInfo {
+  id: string;
+  name: string;
+  version: string;
+  description: string;
+  author: string;
+  sidebar_label: string;
+  transport_summary: string;
+  enabled: boolean;
+  reachable: boolean;
+  has_ui: boolean;
+}
+
+export interface PluginsListResponse {
+  plugins_dir: string;
+  plugins: PluginInfo[];
+}
