@@ -9,6 +9,7 @@ use crate::{
     config::AppConfig,
     docker::DockerService,
     files::FileVault,
+    plugins::PluginRegistry,
     power::PowerController,
     settings::SettingsStore,
     system::SystemMonitor,
@@ -23,6 +24,7 @@ pub struct InnerState {
     pub battery: Arc<dyn BatteryBackend>,
     pub docker: DockerService,
     pub files: FileVault,
+    pub plugins: PluginRegistry,
     pub power: PowerController,
 }
 
@@ -34,6 +36,7 @@ impl AppState {
         let cookie_key = derive_cookie_key(&config.session_secret);
         let settings = SettingsStore::load_or_init(&config);
         let files = FileVault::new(config.data_dir.clone());
+        let plugins = PluginRegistry::new(config.plugins_dir.clone());
         let power = PowerController::new(config.power_dry_run);
         let inner = InnerState {
             config,
@@ -44,6 +47,7 @@ impl AppState {
             battery: create_battery_backend(),
             docker: DockerService::new(),
             files,
+            plugins,
             power,
         };
         Self(Arc::new(inner))
