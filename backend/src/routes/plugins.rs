@@ -1,0 +1,146 @@
+use axum::{
+    Json, Router,
+    body::Body,
+    extract::{Path, Request, State},
+    http::{HeaderValue, header},
+    response::{IntoResponse, Response},
+    routing::{any, delete, get, post},
+};
+use serde::Deserialize;
+
+use crate::{
+    auth::RequireAuth,
+    error::AppError,
+    plugins::{PluginsListResponse, proxy::forward_to_plugin, validate_plugin_id},
+    state::AppState,
+};
+
+#[derive(Deserialize)]
+struct TogglePluginRequest {
+    enabled: bool,
+}
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/", get(list_plugins))
+        .route("/{id}/toggle", post(toggle_plugin))
+        .route("/{id}", delete(uninstall_plugin))
+        .route("/{id}/ui", get(serve_plugin_ui_index))
+        .route("/{id}/ui/{*asset}", get(serve_plugin_ui_asset))
+        .route("/{id}/proxy", any(proxy_plugin_root))
+        .route("/{id}/proxy/{*rest}", any(proxy_plugin_path))
+}
+
+async fn list_plugins(
+    _auth: RequireAuth,
+    State(state): State<AppState>,
+) -> Json<PluginsListResponse> {
+    let disabled = state.settings.disabled_plugins();
+    Json(state.plugins.list(&disabled).await)
+}
+
+async fn toggle_plugin(
+    _auth: RequireAuth,
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Json(payload): Json<TogglePluginRequest>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    validate_plugin_id(&id)?;
+    let _ = state.plugins.load_manifest(&id)?;
+    state.settings.set_plugin_enabled(&id, payload.enabled)?;
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "id": id,
+        "enabled": payload.enabled
+    })))
+}
+
+async fn uninstall_plugin(
+    _auth: RequireAuth,
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    state.plugins.uninstall(&id)?;
+    let _ = state.settings.set_plugin_enabled(&id, true);
+    Ok(Json(serde_json::json!({ "ok": true, "id": id })))
+}
+
+async fn serve_plugin_ui_index(
+    _auth: RequireAuth,
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Response, AppError> {
+    if !state.settings.is_plugin_enabled(&id) {
+        return Err(AppError::Forbidden("Plugin sedang dinonaktifkan.".to_string()));
+    }
+    let manifest = state.plugins.load_manifest(&id)?;
+    let entry = manifest
+        .ui_entry
+        .as_deref()
+        .ok_or_else(|| AppError::NotFound("Plugin ini tidak memiliki halaman UI.".to_string()))?;
+    serve_file_response(state.plugins.resolve_ui_path(&manifest, entry)?)
+}
+
+async fn serve_plugin_ui_asset(
+    _auth: RequireAuth,
+    State(state): State<AppState>,
+    Path((id, asset)): Path<(String, String)>,
+) -> Result<Response, AppError> {
+    if !state.settings.is_plugin_enabled(&id) {
+        return Err(AppError::Forbidden("Plugin sedang dinonaktifkan.".to_string()));
+    }
+    let manifest = state.plugins.load_manifest(&id)?;
+    let rel = format!("ui/{}", asset.trim_start_matches('/'));
+    serve_file_response(state.plugins.resolve_ui_path(&manifest, &rel)?)
+}
+
+fn serve_file_response(path: std::path::PathBuf) -> Result<Response, AppError> {
+    let bytes = std::fs::read(&path)
+        .map_err(|e| AppError::Internal(format!("Gagal membaca aset UI plugin: {e}")))?;
+    let mime = mime_guess::from_path(&path).first_or_octet_stream();
+    let mut resp = Body::from(bytes).into_response();
+    if let Ok(ct) = HeaderValue::from_str(mime.as_ref()) {
+        resp.headers_mut().insert(header::CONTENT_TYPE, ct);
+    }
+    resp.headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+    Ok(resp)
+}
+
+async fn proxy_plugin_root(
+    _auth: RequireAuth,
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    req: Request<Body>,
+) -> Result<Response, AppError> {
+    proxy_inner(state, id, "", req).await
+}
+
+async fn proxy_plugin_path(
+    _auth: RequireAuth,
+    State(state): State<AppState>,
+    Path((id, rest)): Path<(String, String)>,
+    req: Request<Body>,
+) -> Result<Response, AppError> {
+    proxy_inner(state, id, &rest, req).await
+}
+
+async fn proxy_inner(
+    state: AppState,
+    id: String,
+    rest: &str,
+    req: Request<Body>,
+) -> Result<Response, AppError> {
+    if !state.settings.is_plugin_enabled(&id) {
+        return Err(AppError::Forbidden("Plugin sedang dinonaktifkan.".to_string()));
+    }
+    let manifest = state.plugins.load_manifest(&id)?;
+    let query = req
+        .uri()
+        .query()
+        .map(|q| format!("?{q}"))
+        .unwrap_or_default();
+    let upstream_uri = format!("/{}{}", rest.trim_start_matches('/'), query);
+    let admin_user = state.settings.admin_username();
+    forward_to_plugin(&manifest.transport, &upstream_uri, req, &admin_user).await
+}
