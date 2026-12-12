@@ -1,20 +1,25 @@
-import { LogOut, Server } from "lucide-react";
+import { LogOut, Plug, Server } from "lucide-react";
 import { NAV_ITEMS, type TabId } from "../../lib/router";
+import type { PluginInfo } from "../../lib/types";
 import { Button } from "../ui";
 
 interface SidebarProps {
   activeTab: TabId;
+  activePluginId: string | null;
+  activePlugins: PluginInfo[];
   version: string;
   username: string;
   hostname: string;
   lanIp: string;
   hasUpdate: boolean;
-  onNavigate: (tab: TabId) => void;
+  onNavigate: (tab: TabId, pluginId?: string | null) => void;
   onRequestLogout: () => void;
 }
 
 export function Sidebar({
   activeTab,
+  activePluginId,
+  activePlugins,
   version,
   username,
   hostname,
@@ -42,9 +47,9 @@ export function Sidebar({
         </div>
       </div>
 
-      <nav aria-label="Navigasi utama" className="flex-1 p-3 space-y-1">
+      <nav aria-label="Navigasi utama" className="flex-1 overflow-y-auto p-3 space-y-1">
         {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
-          const active = activeTab === id;
+          const active = activeTab === id && activePluginId === null;
           const showBadge = id === "settings" && hasUpdate;
           return (
             <button
@@ -52,7 +57,7 @@ export function Sidebar({
               type="button"
               role="tab"
               aria-selected={active}
-              onClick={() => onNavigate(id)}
+              onClick={() => onNavigate(id, null)}
               className={`w-full min-h-[42px] px-3 py-2 rounded-[2px] flex items-center justify-between gap-2 text-sm font-medium border transition-colors ${
                 active
                   ? "bg-[var(--sage-soft)] text-[var(--sage-ink)] border-[#B7CEBC]"
@@ -71,6 +76,35 @@ export function Sidebar({
             </button>
           );
         })}
+
+        {/* Dynamic section for separately installed & active UI plugins */}
+        {activePlugins.length > 0 && (
+          <div className="pt-3 mt-3 border-t border-[var(--border-subtle)] space-y-1">
+            <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
+              Plugin Aktif
+            </p>
+            {activePlugins.map((plugin) => {
+              const active = activeTab === "plugins" && activePluginId === plugin.id;
+              return (
+                <button
+                  key={plugin.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => onNavigate("plugins", plugin.id)}
+                  className={`w-full min-h-[40px] px-3 py-2 rounded-[2px] flex items-center gap-2.5 text-sm font-medium border transition-colors ${
+                    active
+                      ? "bg-[var(--sage-soft)] text-[var(--sage-ink)] border-[#B7CEBC]"
+                      : "bg-transparent text-[var(--ink-secondary)] border-transparent hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+                  }`}
+                >
+                  <Plug size={15} strokeWidth={1.75} aria-hidden="true" />
+                  <span className="truncate">{plugin.sidebar_label}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </nav>
 
       <div className="p-3 border-t border-[var(--border-subtle)] space-y-2.5">
