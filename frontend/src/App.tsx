@@ -1,14 +1,14 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowUpCircle, X } from "lucide-react";
-import { apiRequest, setUnauthorizedHandler } from "./lib/api";
-import { NAV_ITEMS, parseTabFromPath, type TabId } from "./lib/router";
+import { apiRequest, ApiError, setUnauthorizedHandler } from "./lib/api";
+import { NAV_ITEMS, parseRouteFromPath, type ParsedRoute, type TabId } from "./lib/router";
 import {
   checkGithubUpdate,
   dismissUpdateVersion,
   isUpdateDismissed,
   type UpdateReleaseInfo,
 } from "./lib/updates";
-import type { AuthUser, PublicSettings } from "./lib/types";
+import type { AuthUser, PluginsListResponse, PublicSettings } from "./lib/types";
 import { Button, ConfirmModal, StateView } from "./components/ui";
 import { MobileNav } from "./components/layout/MobileNav";
 import { Sidebar } from "./components/layout/Sidebar";
@@ -17,46 +17,59 @@ import { LoginView } from "./features/auth/LoginView";
 import { DashboardView } from "./features/dashboard/DashboardView";
 import { DockerView } from "./features/docker/DockerView";
 import { FilesView } from "./features/files/FilesView";
+import { PluginFrameView } from "./features/plugins/PluginFrameView";
+import { PluginsView } from "./features/plugins/PluginsView";
 import { SettingsView } from "./features/settings/SettingsView";
 
 export default function App() {
   const [authChecked, setAuthChecked] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [activeTab, setActiveTab] = useState<TabId>(() =>
-    parseTabFromPath(window.location.pathname),
+  const [route, setRoute] = useState<ParsedRoute>(() =>
+    parseRouteFromPath(window.location.pathname),
   );
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [logoutBusy, setLogoutBusy] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateReleaseInfo | null>(null);
   const [bannerDismissed, setBannerDismissed] = useState(false);
+  const [pluginsData, setPluginsData] = useState<PluginsListResponse | null>(null);
+  const [pluginsLoading, setPluginsLoading] = useState(false);
+  const [pluginsError, setPluginsError] = useState<string | null>(null);
   const [headerMeta, setHeaderMeta] = useState<{
     hostname: string;
     lanIp: string;
     batteryPercent: number | null;
   }>({ hostname: "", lanIp: "", batteryPercent: null });
 
-  const navigateTab = useCallback((next: TabId) => {
-    setActiveTab(next);
-    const targetPath = `/${next}`;
+  const navigate = useCallback((tab: TabId, pluginId: string | null = null) => {
+    setRoute({ tab, pluginId });
+    const targetPath = tab === "plugins" && pluginId ? `/plugins/${pluginId}` : `/${tab}`;
     if (window.location.pathname !== targetPath) {
-      window.history.pushState({ tab: next }, "", targetPath);
+      window.history.pushState({ tab, pluginId }, "", targetPath);
     }
   }, []);
 
   useEffect(() => {
-    const initial = parseTabFromPath(window.location.pathname);
+    const initial = parseRouteFromPath(window.location.pathname);
     if (window.location.pathname === "/" || window.location.pathname === "") {
-      window.history.replaceState({ tab: initial }, "", `/${initial}`);
+      window.history.replaceState(initial, "", `/${initial.tab}`);
     }
-    const onPopState = () => setActiveTab(parseTabFromPath(window.location.pathname));
+    const onPopState = () => setRoute(parseRouteFromPath(window.location.pathname));
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
-  useEffect(() => {
-    const nav = NAV_ITEMS.find((i) => i.id === activeTab);
-    document.title = nav ? `PaneRust | ${nav.title}` : "PaneRust";
-  }, [activeTab]);
+  const refreshPlugins = useCallback(async () => {
+    setPluginsLoading(true);
+    try {
+      const res = await apiRequest<PluginsListResponse>("/api/plugins");
+      setPluginsData(res);
+      setPluginsError(null);
+    } catch (err) {
+      setPluginsError(err instanceof ApiError ? err.message : "Gagal memuat daftar plugin.");
+    } finally {
+      setPluginsLoading(false);
+    }
+  }, []);
 
   const handleUnauthorized = useCallback(() => setUser(null), []);
 
@@ -67,6 +80,11 @@ export default function App() {
       .catch(() => setUser(null))
       .finally(() => setAuthChecked(true));
   }, [handleUnauthorized]);
+
+  useEffect(() => {
+    if (!user) return;
+    void refreshPlugins();
+  }, [user, refreshPlugins]);
 
   useEffect(() => {
     if (!user || !user.check_updates) {
@@ -83,6 +101,28 @@ export default function App() {
       cancelled = true;
     };
   }, [user]);
+
+  const activeUiPlugins = useMemo(
+    () => (pluginsData?.plugins ?? []).filter((p) => p.enabled && p.has_ui),
+    [pluginsData],
+  );
+
+  const selectedPlugin = useMemo(
+    () => (pluginsData?.plugins ?? []).find((p) => p.id === route.pluginId) ?? null,
+    [pluginsData, route.pluginId],
+  );
+
+  const pageTitle = useMemo(() => {
+    if (route.tab === "plugins" && route.pluginId && selectedPlugin) {
+      return `Plugin: ${selectedPlugin.name}`;
+    }
+    const nav = NAV_ITEMS.find((i) => i.id === route.tab);
+    return nav?.title ?? "Dashboard Server";
+  }, [route, selectedPlugin]);
+
+  useEffect(() => {
+    document.title = `PaneRust | ${pageTitle}`;
+  }, [pageTitle]);
 
   const executeLogout = async () => {
     setLogoutBusy(true);
@@ -136,25 +176,26 @@ export default function App() {
     return <LoginView onSuccess={(u) => setUser(u)} />;
   }
 
-  const currentNav = NAV_ITEMS.find((item) => item.id === activeTab) ?? NAV_ITEMS[0];
   const showUpdateBanner = Boolean(updateInfo?.hasUpdate && !bannerDismissed);
 
   return (
     <div className="min-h-dvh flex bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
       <Sidebar
-        activeTab={activeTab}
+        activeTab={route.tab}
+        activePluginId={route.pluginId}
+        activePlugins={activeUiPlugins}
         version={user.version}
         username={user.username}
         hostname={headerMeta.hostname}
         lanIp={headerMeta.lanIp}
         hasUpdate={Boolean(updateInfo?.hasUpdate)}
-        onNavigate={navigateTab}
+        onNavigate={navigate}
         onRequestLogout={() => setLogoutModalOpen(true)}
       />
 
       <div className="flex-1 min-w-0 flex flex-col">
         <TopBar
-          title={currentNav.title}
+          title={pageTitle}
           timezone={user.timezone}
           batteryPercent={headerMeta.batteryPercent}
           onChangeTimezone={(tz) => void handleTimezoneChange(tz)}
@@ -175,7 +216,7 @@ export default function App() {
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <Button variant="primary" size="sm" onClick={() => navigateTab("settings")}>
+                <Button variant="primary" size="sm" onClick={() => navigate("settings")}>
                   Lihat Cara Update
                 </Button>
                 <button
@@ -193,10 +234,25 @@ export default function App() {
             </div>
           )}
 
-          {activeTab === "dashboard" && <DashboardView onHeaderMeta={setHeaderMeta} />}
-          {activeTab === "docker" && <DockerView />}
-          {activeTab === "files" && <FilesView />}
-          {activeTab === "settings" && (
+          {route.tab === "dashboard" && <DashboardView onHeaderMeta={setHeaderMeta} />}
+          {route.tab === "docker" && <DockerView />}
+          {route.tab === "files" && <FilesView />}
+          {route.tab === "plugins" && !route.pluginId && (
+            <PluginsView
+              data={pluginsData}
+              loading={pluginsLoading}
+              error={pluginsError}
+              onRefresh={() => void refreshPlugins()}
+              onOpenPlugin={(id) => navigate("plugins", id)}
+            />
+          )}
+          {route.tab === "plugins" && route.pluginId && (
+            <PluginFrameView
+              plugin={selectedPlugin}
+              onBack={() => navigate("plugins", null)}
+            />
+          )}
+          {route.tab === "settings" && (
             <SettingsView
               onSettingsSynced={handleSettingsSynced}
               updateInfo={updateInfo}
@@ -209,7 +265,7 @@ export default function App() {
         </main>
       </div>
 
-      <MobileNav activeTab={activeTab} onNavigate={navigateTab} />
+      <MobileNav activeTab={route.tab} onNavigate={navigate} />
 
       <ConfirmModal
         open={logoutModalOpen}
