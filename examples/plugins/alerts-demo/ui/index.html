@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Alerts Demo Plugin</title>
+    <style>
+      :root {
+        --bg: #F6F7F4;
+        --surface: #FFFFFF;
+        --border: #C8D0C4;
+        --ink: #182019;
+        --muted: #4B574C;
+        --sage: #3D6348;
+        --sage-soft: #E4EDE6;
+        --sage-ink: #254830;
+        --rust-soft: #FBECE6;
+        --rust-ink: #863012;
+      }
+      body {
+        margin: 0;
+        padding: 16px;
+        font-family: system-ui, -apple-system, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 16px;
+        max-width: 680px;
+      }
+      h2 { margin: 0 0 6px; font-size: 16px; }
+      p { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+      button {
+        cursor: pointer;
+        min-height: 40px;
+        padding: 8px 14px;
+        border-radius: 2px;
+        background: var(--sage);
+        color: #fff;
+        border: 1px solid #243F2C;
+        font-size: 13px;
+        font-weight: 500;
+      }
+      button:hover { background: #2F5039; }
+      pre {
+        margin: 12px 0 0;
+        padding: 10px;
+        background: #182019;
+        color: #EEF1EB;
+        border-radius: 2px;
+        font-size: 12px;
+        overflow-x: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h2>PaneRust Alerts Demo (Plugin Terpisah)</h2>
+      <p>
+        Halaman ini dimuat secara terisolasi melalui <code>/api/plugins/alerts-demo/ui</code>
+        dan memanggil backend daemon plugin lewat proxy terautentikasi
+        <code>/api/plugins/alerts-demo/proxy/status</code>.
+      </p>
+      <button id="ping-btn" type="button">Tes Koneksi Daemon Plugin</button>
+      <pre id="out">Klik tombol di atas untuk menguji proxy ke daemon plugin (port 18101)...</pre>
+    </div>
+    <script>
+      document.getElementById("ping-btn").addEventListener("click", async () => {
+        const out = document.getElementById("out");
+        out.textContent = "Menghubungi /api/plugins/alerts-demo/proxy/status ...";
+        try {
+          const res = await fetch("/api/plugins/alerts-demo/proxy/status");
+          const text = await res.text();
+          out.textContent = "HTTP " + res.status + "\n" + text;
+        } catch (err) {
+          out.textContent = "Gagal: " + err;
+        }
+      });
+    </script>
+  </body>
+</html>
