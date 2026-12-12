@@ -1,0 +1,13 @@
+{
+  "id": "alerts-demo",
+  "name": "Alerts Demo",
+  "version": "0.1.0",
+  "description": "Contoh plugin opsional terpisah untuk uji threshold & webhook Bot WA / Telegram.",
+  "author": "panerust",
+  "sidebar_label": "Alerts",
+  "transport": {
+    "kind": "tcp",
+    "port": 18101
+  },
+  "ui_entry": "ui/index.html"
+}
