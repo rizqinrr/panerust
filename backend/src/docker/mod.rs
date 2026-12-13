@@ -1,3 +1,5 @@
+mod discovery;
+
 use std::{
     collections::{HashMap, HashSet},
     sync::Arc,
@@ -18,6 +20,8 @@ use tokio::sync::{Mutex, OwnedSemaphorePermit, Semaphore};
 
 use crate::error::AppError;
 
+pub use discovery::{AppsUsageResponse, DiscoveredDockerConfig};
+
 const STATS_CACHE_TTL: Duration = Duration::from_secs(4);
 const MAX_CONCURRENT_LOG_STREAMS: usize = 2;
 const MAX_CONCURRENT_STATS_CALLS: usize = 3;
@@ -37,13 +41,6 @@ pub struct ContainerInfo {
 }
 
 #[derive(Debug, Clone, Serialize)]
-pub struct DiscoveredDockerConfig {
-    pub containers: Vec<ContainerInfo>,
-    pub suggested_apps: Vec<crate::config::AppLink>,
-    pub suggested_protected: Vec<String>,
-}
-
-#[derive(Debug, Clone, Serialize)]
 pub struct ContainerStat {
     pub id: String,
     pub cpu_percent: f64,
@@ -55,21 +52,6 @@ pub struct ContainerStat {
 struct StatsCache {
     fetched_at: Instant,
     items: HashMap<String, ContainerStat>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct AppResourceUsage {
-    pub matched_containers: usize,
-    pub running_containers: usize,
-    pub cpu_percent: f64,
-    pub memory_used_bytes: u64,
-    pub memory_percent_of_host: f64,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct AppsUsageResponse {
-    pub docker_available: bool,
-    pub usage: HashMap<String, AppResourceUsage>,
 }
 
 /// Deep module wrapping `bollard` (`pipe`-only) with stats caching and log stream capping.
@@ -137,11 +119,14 @@ impl DockerService {
                         }
                     }
                     let label = match p.public_port {
-                        Some(pub_port) => {
-                            format!("{}:{}->{}", p.ip.unwrap_or_default(), pub_port, p.private_port)
-                                .trim_start_matches(':')
-                                .to_string()
-                        }
+                        Some(pub_port) => format!(
+                            "{}:{}->{}",
+                            p.ip.unwrap_or_default(),
+                            pub_port,
+                            p.private_port
+                        )
+                        .trim_start_matches(':')
+                        .to_string(),
                         None => format!(
                             "{}/{}",
                             p.private_port,
@@ -260,7 +245,6 @@ impl DockerService {
             }
         }
 
-        // Invalidate stats cache so UI reflects updated container state promptly.
         let mut guard = self.stats_cache.lock().await;
         *guard = None;
         Ok(())
@@ -310,8 +294,6 @@ impl DockerService {
         Ok((permit, stream))
     }
 
-    /// Aggregate live CPU and RAM usage per app configured in `apps.json`.
-    /// Returns `docker_available: false` cleanly instead of 503 when Docker is offline.
     pub async fn apps_usage(
         &self,
         apps: &[crate::config::AppLink],
@@ -323,187 +305,21 @@ impl DockerService {
                 usage: HashMap::new(),
             };
         };
-
         let stats_map = self.get_stats_cached().await.unwrap_or_default();
-        let mut usage = HashMap::new();
-
-        for app in apps {
-            let matchers: Vec<String> = if app.containers.is_empty() {
-                let slug = app.name.to_lowercase().replace(' ', "_");
-                let slug_dash = app.name.to_lowercase().replace(' ', "-");
-                vec![slug, slug_dash]
-            } else {
-                app.containers.iter().map(|s| s.to_lowercase()).collect()
-            };
-
-            let mut matched = 0usize;
-            let mut running = 0usize;
-            let mut total_cpu = 0.0f64;
-            let mut total_mem = 0u64;
-
-            for c in &containers {
-                let cname = c.name.to_lowercase();
-                let is_match = matchers
-                    .iter()
-                    .any(|m| cname == *m || cname.starts_with(m) || cname.contains(m));
-                if !is_match {
-                    continue;
-                }
-                matched += 1;
-                if c.state == "running" {
-                    running += 1;
-                    if let Some(st) = stats_map.get(&c.id) {
-                        total_cpu += st.cpu_percent;
-                        total_mem = total_mem.saturating_add(st.memory_used_bytes);
-                    }
-                }
-            }
-
-            let mem_pct = if host_total_memory_bytes > 0 {
-                ((total_mem as f64 / host_total_memory_bytes as f64) * 1000.0).round() / 10.0
-            } else {
-                0.0
-            };
-
-            usage.insert(
-                app.name.clone(),
-                AppResourceUsage {
-                    matched_containers: matched,
-                    running_containers: running,
-                    cpu_percent: (total_cpu * 10.0).round() / 10.0,
-                    memory_used_bytes: total_mem,
-                    memory_percent_of_host: mem_pct,
-                },
-            );
-        }
-
-        AppsUsageResponse {
-            docker_available: true,
-            usage,
-        }
+        discovery::aggregate_apps_usage(apps, &containers, &stats_map, host_total_memory_bytes)
     }
 
-    /// Auto-discover grouped apps & critical database/infra protected containers from Docker.
     pub async fn discover_services(&self, lan_ip: &str) -> Result<DiscoveredDockerConfig, AppError> {
         let containers = self.list_containers(&[]).await?;
-        Ok(build_discovery(&containers, lan_ip))
-    }
-}
-
-const DB_INFRA_PORTS: &[u16] = &[5432, 3306, 6379, 27017, 5672, 11211, 9042];
-const PROTECTED_KEYWORDS: &[&str] = &[
-    "postgres",
-    "postgresql",
-    "mysql",
-    "mariadb",
-    "redis",
-    "valkey",
-    "mongo",
-    "database",
-    "sqlite",
-    "traefik",
-    "caddy",
-    "nginx-proxy",
-];
-
-fn is_likely_protected(name: &str, image: &str) -> bool {
-    let n = name.to_lowercase();
-    let img = image.to_lowercase();
-    PROTECTED_KEYWORDS
-        .iter()
-        .any(|kw| n.contains(kw) || img.contains(kw))
-        || n.ends_with("_db")
-        || n.ends_with("-db")
-}
-
-fn title_case(raw: &str) -> String {
-    raw.split(['_', '-', ' '])
-        .filter(|s| !s.is_empty())
-        .map(|part| {
-            let mut chars = part.chars();
-            match chars.next() {
-                Some(first) => format!("{}{}", first.to_uppercase(), chars.as_str()),
-                None => String::new(),
-            }
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
-fn build_discovery(containers: &[ContainerInfo], lan_ip: &str) -> DiscoveredDockerConfig {
-    let mut groups: std::collections::BTreeMap<String, Vec<&ContainerInfo>> =
-        std::collections::BTreeMap::new();
-    let mut suggested_protected = Vec::new();
-
-    for c in containers {
-        if is_likely_protected(&c.name, &c.image) {
-            suggested_protected.push(c.name.clone());
-        }
-        let key = c
-            .compose_project
-            .clone()
-            .unwrap_or_else(|| c.name.split(['_', '-']).next().unwrap_or(&c.name).to_string());
-        groups.entry(key).or_default().push(c);
-    }
-
-    let mut suggested_apps = Vec::new();
-    for (group_key, members) in groups {
-        let mut web_port: Option<u16> = None;
-        let mut fallback_port: Option<u16> = None;
-        for m in &members {
-            for &port in &m.public_ports {
-                if !DB_INFRA_PORTS.contains(&port) && web_port.is_none() {
-                    web_port = Some(port);
-                }
-                if fallback_port.is_none() {
-                    fallback_port = Some(port);
-                }
-            }
-        }
-        let chosen_port = web_port.or(fallback_port);
-        let url = match chosen_port {
-            Some(80) => format!("http://{lan_ip}"),
-            Some(443) => format!("https://{lan_ip}"),
-            Some(p) => format!("http://{lan_ip}:{p}"),
-            None => format!("http://{lan_ip}"),
-        };
-
-        let container_names: Vec<String> = members.iter().map(|m| m.name.clone()).collect();
-        let description = if members.len() == 1 {
-            format!("Docker: {}", members[0].image)
-        } else {
-            format!("Docker stack ({} container)", members.len())
-        };
-
-        suggested_apps.push(crate::config::AppLink {
-            name: title_case(&group_key),
-            description,
-            url,
-            tag: "Docker".to_string(),
-            containers: container_names,
-        });
-    }
-
-    DiscoveredDockerConfig {
-        containers: containers.to_vec(),
-        suggested_apps,
-        suggested_protected,
+        Ok(discovery::build_discovery(&containers, lan_ip))
     }
 }
 
 fn compute_stat(id: String, raw: bollard::models::ContainerStatsResponse) -> ContainerStat {
     let cpu_percent = match (raw.cpu_stats.as_ref(), raw.precpu_stats.as_ref()) {
         (Some(cpu), Some(pre)) => {
-            let cur_total = cpu
-                .cpu_usage
-                .as_ref()
-                .and_then(|u| u.total_usage)
-                .unwrap_or(0);
-            let pre_total = pre
-                .cpu_usage
-                .as_ref()
-                .and_then(|u| u.total_usage)
-                .unwrap_or(0);
+            let cur_total = cpu.cpu_usage.as_ref().and_then(|u| u.total_usage).unwrap_or(0);
+            let pre_total = pre.cpu_usage.as_ref().and_then(|u| u.total_usage).unwrap_or(0);
             let cur_sys = cpu.system_cpu_usage.unwrap_or(0);
             let pre_sys = pre.system_cpu_usage.unwrap_or(0);
             let cpu_delta = cur_total.saturating_sub(pre_total) as f64;
