@@ -1,0 +1,90 @@
+import { LogOut, Server } from "lucide-react";
+import { NAV_ITEMS, type TabId } from "../../lib/router";
+import { Button } from "../ui";
+
+interface SidebarProps {
+  activeTab: TabId;
+  version: string;
+  username: string;
+  hostname: string;
+  lanIp: string;
+  hasUpdate: boolean;
+  onNavigate: (tab: TabId) => void;
+  onRequestLogout: () => void;
+}
+
+export function Sidebar({
+  activeTab,
+  version,
+  username,
+  hostname,
+  lanIp,
+  hasUpdate,
+  onNavigate,
+  onRequestLogout,
+}: SidebarProps) {
+  return (
+    <aside className="hidden md:flex md:flex-col md:w-56 md:shrink-0 sticky top-0 h-dvh bg-[var(--bg-surface)] border-r border-[var(--border-subtle)]">
+      <div className="h-14 px-4 flex items-center gap-2.5 border-b border-[var(--border-subtle)]">
+        <span
+          aria-hidden="true"
+          className="w-7 h-7 rounded-[2px] bg-[var(--sage-primary)] border border-[#243F2C] text-white font-mono-num text-xs font-semibold flex items-center justify-center shrink-0"
+        >
+          PR
+        </span>
+        <div className="min-w-0">
+          <span className="block text-sm font-semibold text-[var(--ink-primary)] leading-tight">
+            PaneRust
+          </span>
+          <span className="block text-xs font-mono-num text-[var(--ink-secondary)] truncate">
+            v{version} · {hostname || "home-server"}
+          </span>
+        </div>
+      </div>
+
+      <nav aria-label="Navigasi utama" className="flex-1 p-3 space-y-1">
+        {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+          const active = activeTab === id;
+          const showBadge = id === "settings" && hasUpdate;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => onNavigate(id)}
+              className={`w-full min-h-[42px] px-3 py-2 rounded-[2px] flex items-center justify-between gap-2 text-sm font-medium border transition-colors ${
+                active
+                  ? "bg-[var(--sage-soft)] text-[var(--sage-ink)] border-[#B7CEBC]"
+                  : "bg-transparent text-[var(--ink-secondary)] border-transparent hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+              }`}
+            >
+              <span className="inline-flex items-center gap-2.5">
+                <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
+                <span>{label}</span>
+              </span>
+              {showBadge && (
+                <span className="text-xs font-mono-num px-1.5 py-0.5 rounded-[2px] bg-[var(--sage-primary)] text-white">
+                  New
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
+
+      <div className="p-3 border-t border-[var(--border-subtle)] space-y-2.5">
+        {lanIp && (
+          <div className="px-2.5 py-2 bg-[var(--bg-canvas)] border border-[var(--border-subtle)] rounded-[2px] flex items-center gap-2 text-xs font-mono-num text-[var(--ink-secondary)]">
+            <Server size={13} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
+            <span className="truncate">{lanIp}</span>
+          </div>
+        )}
+        <Button variant="secondary" size="sm" onClick={onRequestLogout} className="w-full">
+          <LogOut size={14} strokeWidth={1.75} aria-hidden="true" />
+          <span>Keluar ({username})</span>
+        </Button>
+      </div>
+    </aside>
+  );
+}
