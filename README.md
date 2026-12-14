@@ -1,0 +1,34 @@
+# PaneRust
+
+A lightweight, single-binary Rust control panel and backup file manager built for low-power Linux home servers and VPS hosts.
+
+- **Single binary:** ~4.5 MB (`x86_64-unknown-linux-gnu`), zero external C dependencies (no OpenSSL), embedded React + Tailwind frontend + offline WOFF2 fonts via `rust-embed`.
+- **Non-root systemd:** runs as a regular user (`MemoryMax=64M`) with scoped `sudoers` for reboot/poweroff and optional `udev` rule for Lenovo `ideapad_acpi` 60% battery conservation mode.
+- **Modular & Opt-In Plugins:** core stays minimal; optional plugins live separately in `PANERUST_PLUGINS_DIR` (`0` overhead when unused). See [PLUGINS.md](PLUGINS.md).
+
+## Quick Install (Ubuntu / Debian x86_64)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/rizqinrr/panerust/main/deploy/install.sh | sudo bash
+```
+
+The installer verifies the release `SHA256SUMS`, sets up `/opt/panerust/.env`, prompts for your admin password, and enables `panerust.service` on port `1111`.
+
+## Core Modules
+
+1. **Dashboard & Telemetry:** CPU %, load average, temperature (+ peak tracking), RAM/Swap, physical disks (excluding `tmpfs`/`overlay`/`squashfs`), Lenovo 60% battery toggle, and per-app Docker CPU/RAM/MEM cards.
+2. **Docker Manager:** Fast container listing, cached on-demand stats, start/stop/restart with `protected_containers` exact-name confirmation, and capped SSE live logs (`200` tail lines, max `2` concurrent streams).
+3. **Backup File Manager:** Sandboxed `FileVault` (blocks path traversal & symlink escape), sequential streaming uploads with a `500 MiB` free-disk floor, overwrite protection, and native HTTP `Range` resumable downloads.
+4. **Settings & Updates:** Persistent `settings.json` (`0600`) for changing username/email/password, timezone clock (`Asia/Jakarta` default), dynamic `apps.json` editor with Docker auto-detect, and safe binary updates via `sudo /opt/panerust/update.sh`.
+
+## Build from Source
+
+```bash
+(cd frontend && npm install && npm run build)
+(cd backend && CARGO_BUILD_JOBS=4 cargo build --release)
+./backend/target/release/panerust hash-password
+```
+
+## License
+
+[MIT](LICENSE)
