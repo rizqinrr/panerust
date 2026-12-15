@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>HTTP Service Monitor</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f6f7f4;
+        --surface: #ffffff;
+        --border: #d8ddd3;
+        --ink: #1a211b;
+        --muted: #505b52;
+        --sage: #3d6348;
+        --sage-soft: #eaf1ec;
+        --rust: #a8431e;
+        --rust-soft: #fbeee9;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 16px;
+        font-family: system-ui, -apple-system, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        font-size: 14px;
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 16px;
+        margin-bottom: 12px;
+      }
+      h1 { margin: 0 0 4px; font-size: 16px; }
+      p { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+      .row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+      }
+      input {
+        flex: 1;
+        min-width: 220px;
+        min-height: 38px;
+        padding: 8px 10px;
+        border: 1px solid var(--border);
+        border-radius: 2px;
+        font-family: ui-monospace, monospace;
+        font-size: 13px;
+      }
+      button {
+        min-height: 38px;
+        padding: 0 14px;
+        border: 1px solid #243f2c;
+        background: var(--sage);
+        color: #fff;
+        border-radius: 2px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 12px;
+        border: 1px solid var(--border);
+        border-radius: 2px;
+        margin-bottom: 8px;
+        background: var(--bg);
+      }
+      .badge {
+        padding: 2px 8px;
+        border-radius: 2px;
+        font-size: 12px;
+        font-family: ui-monospace, monospace;
+        font-weight: 600;
+      }
+      .ok { background: var(--sage-soft); color: #243f2c; }
+      .err { background: var(--rust-soft); color: var(--rust); }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>HTTP Service Monitor</h1>
+      <p>Check browser-reachable HTTP endpoints and local services saved in your browser.</p>
+      <div class="row">
+        <input id="urlInput" type="url" placeholder="http://192.168.10.10:2283" />
+        <button id="addBtn" type="button">Add &amp; Check</button>
+      </div>
+      <div id="list"></div>
+    </div>
+    <script>
+      const KEY = "panerust_http_monitor_targets";
+      const listEl = document.getElementById("list");
+      const inputEl = document.getElementById("urlInput");
+      let targets = [];
+      try {
+        targets = JSON.parse(localStorage.getItem(KEY) || "[]");
+      } catch { targets = []; }
+      if (!targets.length) targets = [window.location.origin + "/api/health"];
+
+      async function checkAll() {
+        listEl.innerHTML = "";
+        for (const url of targets) {
+          const row = document.createElement("div");
+          row.className = "item";
+          const left = document.createElement("code");
+          left.textContent = url;
+          const badge = document.createElement("span");
+          badge.className = "badge";
+          badge.textContent = "Checking...";
+          row.append(left, badge);
+          listEl.appendChild(row);
+          const start = performance.now();
+          try {
+            const res = await fetch(url, { mode: "no-cors", cache: "no-store" });
+            const ms = Math.round(performance.now() - start);
+            badge.className = "badge ok";
+            badge.textContent = (res.status || "OK") + " · " + ms + "ms";
+          } catch {
+            badge.className = "badge err";
+            badge.textContent = "Unreachable";
+          }
+        }
+      }
+
+      document.getElementById("addBtn").addEventListener("click", () => {
+        const val = inputEl.value.trim();
+        if (!val) return;
+        if (!targets.includes(val)) {
+          targets.push(val);
+          localStorage.setItem(KEY, JSON.stringify(targets));
+        }
+        inputEl.value = "";
+        checkAll();
+      });
+
+      checkAll();
+    </script>
+  </body>
+</html>
