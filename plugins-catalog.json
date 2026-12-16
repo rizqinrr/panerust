@@ -1,0 +1,33 @@
+{
+  "catalog_version": 1,
+  "plugins": [
+    {
+      "id": "alerts-demo",
+      "name": "Alerts Demo",
+      "version": "0.1.0",
+      "category": "Monitoring",
+      "description": "Standalone webhook/Telegram/WhatsApp alert UI skeleton showing how external plugin services integrate via PaneRust reverse proxy.",
+      "author": "PaneRust",
+      "permissions": ["ui-iframe", "local-http-proxy:9911"],
+      "risk_note": "Menambahkan folder alerts-demo ke plugins/. Tidak menyentuh .env, settings.json, atau Docker.",
+      "download_url": "https://raw.githubusercontent.com/rizqinrr/panerust/main/examples/plugins/alerts-demo.tar.gz",
+      "sha256": "f6bc6524cedd7d453498722b8b6f844f20dd0b02a4714b8510e045fa30cd5921",
+      "manual_install_cmd": "curl -fsSL https://raw.githubusercontent.com/rizqinrr/panerust/main/examples/plugins/alerts-demo.tar.gz | tar -xz -C /opt/panerust/plugins",
+      "manual_uninstall_cmd": "rm -rf /opt/panerust/plugins/alerts-demo"
+    },
+    {
+      "id": "http-monitor",
+      "name": "HTTP Service Monitor",
+      "version": "0.1.0",
+      "category": "Observability",
+      "description": "Lightweight browser-side HTTP endpoint availability and latency monitor for your self-hosted services.",
+      "author": "PaneRust",
+      "permissions": ["ui-iframe", "browser-fetch"],
+      "risk_note": "Hanya berupa UI statis (tanpa daemon backend). Target URL disimpan di localStorage browser.",
+      "download_url": "https://raw.githubusercontent.com/rizqinrr/panerust/main/examples/plugins/http-monitor.tar.gz",
+      "sha256": "e46ef7453ead8e490ed4864bc05840981323b29928f4542d2b89533cc85f234d",
+      "manual_install_cmd": "curl -fsSL https://raw.githubusercontent.com/rizqinrr/panerust/main/examples/plugins/http-monitor.tar.gz | tar -xz -C /opt/panerust/plugins",
+      "manual_uninstall_cmd": "rm -rf /opt/panerust/plugins/http-monitor"
+    }
+  ]
+}
