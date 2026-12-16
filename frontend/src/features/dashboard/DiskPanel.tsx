@@ -1,8 +1,7 @@
 import { HardDrive } from "lucide-react";
 import type { DiskStat } from "../../lib/types";
 import { formatBytes } from "../../lib/format";
-import { Panel } from "../../components/ui/Panel";
-import { StateView } from "../../components/ui/StateView";
+import { Panel, ProgressBar, StateView } from "../../components/ui";
 
 interface DiskPanelProps {
   disks: DiskStat[];
@@ -50,12 +49,7 @@ export function DiskPanel({ disks }: DiskPanelProps) {
                   </span>
                 </div>
 
-                <div className="w-full h-2 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[2px] overflow-hidden">
-                  <div
-                    className={critical ? "h-full bg-[var(--rust-primary)]" : "h-full bg-[var(--sage-primary)]"}
-                    style={{ width: `${Math.min(100, Math.max(0, disk.used_percent))}%` }}
-                  />
-                </div>
+                <ProgressBar percent={disk.used_percent} dangerAt={85} />
 
                 <div className="flex flex-wrap justify-between gap-2 text-xs text-[var(--ink-secondary)] font-mono-num">
                   <span>Terpakai: {formatBytes(disk.used_bytes)}</span>
