@@ -1,25 +1,10 @@
 import { Clock, Cpu, HardDrive, MemoryStick, Thermometer } from "lucide-react";
 import type { SystemStats } from "../../lib/types";
 import { formatBytes, formatCompactUptime, formatDiskGB } from "../../lib/format";
-import { Panel } from "../../components/ui/Panel";
+import { Panel, ProgressBar } from "../../components/ui";
 
 interface ResourcePanelProps {
   stats: SystemStats;
-}
-
-function MeterBar({ percent, dangerAt = 85 }: { percent: number; dangerAt?: number }) {
-  const clamped = Math.min(100, Math.max(0, percent));
-  const fillColor =
-    clamped >= dangerAt
-      ? "bg-[var(--rust-primary)]"
-      : clamped >= 70
-        ? "bg-[#9E6A12]"
-        : "bg-[var(--sage-primary)]";
-  return (
-    <div className="w-full h-2 bg-[var(--bg-subtle)] border border-[var(--border-subtle)] rounded-[2px] overflow-hidden">
-      <div className={`h-full ${fillColor}`} style={{ width: `${clamped}%` }} />
-    </div>
-  );
 }
 
 export function ResourcePanel({ stats }: ResourcePanelProps) {
@@ -167,7 +152,7 @@ export function ResourcePanel({ stats }: ResourcePanelProps) {
                 {stats.cpu_usage_percent.toFixed(1)}%
               </span>
             </div>
-            <MeterBar percent={stats.cpu_usage_percent} dangerAt={85} />
+            <ProgressBar percent={stats.cpu_usage_percent} dangerAt={85} />
           </div>
 
           <div className="space-y-1.5">
@@ -179,7 +164,7 @@ export function ResourcePanel({ stats }: ResourcePanelProps) {
                 {stats.memory_used_percent.toFixed(1)}%
               </span>
             </div>
-            <MeterBar percent={stats.memory_used_percent} dangerAt={85} />
+            <ProgressBar percent={stats.memory_used_percent} dangerAt={85} />
             <p className="text-xs font-mono-num text-[var(--ink-secondary)]">
               Swap: {formatBytes(stats.swap_used_bytes)} / {formatBytes(stats.swap_total_bytes)} ({swapPercent}%)
             </p>
