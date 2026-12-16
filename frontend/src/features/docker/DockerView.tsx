@@ -1,11 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { RefreshCw, Search } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { apiRequest, ApiError } from "../../lib/api";
 import type { ContainerInfo, ContainerStat } from "../../lib/types";
-import { Button } from "../../components/ui/Button";
-import { ConfirmModal } from "../../components/ui/ConfirmModal";
-import { StateView } from "../../components/ui/StateView";
-import { StatusBadge } from "../../components/ui/StatusBadge";
+import { Button, ConfirmModal, SearchInput, StateView, StatusBadge } from "../../components/ui";
 import { ContainerRow } from "./ContainerRow";
 import { LogsModal } from "./LogsModal";
 
@@ -124,26 +121,13 @@ export function DockerView() {
         </Button>
       </div>
 
-      {/* Search bar */}
-      <div className="relative">
-        <label htmlFor="docker-search" className="sr-only">
-          Cari nama atau image container
-        </label>
-        <Search
-          size={15}
-          strokeWidth={1.75}
-          className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-secondary)] pointer-events-none"
-          aria-hidden="true"
-        />
-        <input
-          id="docker-search"
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Cari nama container, image, atau status..."
-          className="w-full pl-9 pr-3 py-2.5 text-sm bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-[2px] text-[var(--ink-primary)]"
-        />
-      </div>
+      <SearchInput
+        id="docker-search"
+        srLabel="Cari nama atau image container"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Cari nama container, image, atau status..."
+      />
 
       {loading && containers.length === 0 ? (
         <StateView
