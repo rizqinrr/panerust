@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Lock } from "lucide-react";
 import { apiRequest, ApiError } from "../../lib/api";
 import type { AuthUser } from "../../lib/types";
-import { Button } from "../../components/ui/Button";
+import { AlertBanner, Button, TextInput } from "../../components/ui";
 
 interface LoginViewProps {
   onSuccess: (user: AuthUser) => void;
@@ -55,51 +55,27 @@ export function LoginView({ onSuccess }: LoginViewProps) {
         </header>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
-          <div>
-            <label
-              htmlFor="login-username"
-              className="block text-xs font-medium text-[var(--ink-secondary)] mb-1.5"
-            >
-              Username atau Email Admin
-            </label>
-            <input
-              id="login-username"
-              type="text"
-              autoComplete="username"
-              autoFocus
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              placeholder="merkury atau admin@email.com"
-              className="w-full px-3 py-2.5 text-sm bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-[2px] text-[var(--ink-primary)]"
-            />
-          </div>
+          <TextInput
+            id="login-username"
+            label="Username atau Email Admin"
+            autoComplete="username"
+            autoFocus
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            placeholder="merkury atau admin@email.com"
+          />
 
-          <div>
-            <label
-              htmlFor="login-password"
-              className="block text-xs font-medium text-[var(--ink-secondary)] mb-1.5"
-            >
-              Password
-            </label>
-            <input
-              id="login-password"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Masukkan password"
-              className="w-full px-3 py-2.5 text-sm bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-[2px] text-[var(--ink-primary)]"
-            />
-          </div>
+          <TextInput
+            id="login-password"
+            type="password"
+            label="Password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Masukkan password"
+          />
 
-          {error && (
-            <p
-              role="alert"
-              className="p-2.5 text-xs font-medium text-[var(--rust-ink)] bg-[var(--rust-soft)] border border-[#E6B8A8] rounded-[2px]"
-            >
-              {error}
-            </p>
-          )}
+          {error && <AlertBanner tone="error">{error}</AlertBanner>}
 
           <Button type="submit" variant="primary" disabled={busy} className="w-full">
             {busy ? "Memeriksa kredensial..." : "Masuk"}
