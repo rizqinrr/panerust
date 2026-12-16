@@ -1,12 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { ChevronRight, FolderPlus, HardDrive, Home, RefreshCw, Search, Upload, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { ChevronRight, FolderPlus, HardDrive, Home, RefreshCw, Upload } from "lucide-react";
 import { apiRequest, ApiError, uploadFileSequential } from "../../lib/api";
 import { formatBytes } from "../../lib/format";
 import type { FileEntry, FileListResponse } from "../../lib/types";
-import { Button } from "../../components/ui/Button";
-import { ConfirmModal } from "../../components/ui/ConfirmModal";
-import { StateView } from "../../components/ui/StateView";
-import { StatusBadge } from "../../components/ui/StatusBadge";
+import { AlertBanner, Button, ConfirmModal, SearchInput, StateView, StatusBadge } from "../../components/ui";
+import { MkdirModal, RenameModal } from "./FileModals";
 import { FileRow } from "./FileRow";
 import { UploadQueue, type ActiveUploadState } from "./UploadQueue";
 
@@ -18,16 +16,12 @@ export function FilesView() {
   const [error, setError] = useState<string | null>(null);
   const [bannerError, setBannerError] = useState<string | null>(null);
 
-  // Modals & forms
   const [mkdirOpen, setMkdirOpen] = useState(false);
-  const [mkdirName, setMkdirName] = useState("");
   const [renameTarget, setRenameTarget] = useState<FileEntry | null>(null);
-  const [renameValue, setRenameValue] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<FileEntry | null>(null);
   const [modalBusy, setModalBusy] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
 
-  // Sequential upload queue
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const [activeUpload, setActiveUpload] = useState<ActiveUploadState | null>(null);
@@ -57,17 +51,6 @@ export function FilesView() {
   useEffect(() => {
     void fetchList("", true);
   }, [fetchList]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !modalBusy) {
-        setMkdirOpen(false);
-        setRenameTarget(null);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [modalBusy]);
 
   const navigateTo = (dirPath: string) => {
     setQuery("");
@@ -161,18 +144,15 @@ export function FilesView() {
     void runUploadBatch(picked, 0, picked.length, false);
   };
 
-  const handleCreateDir = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!mkdirName.trim() || modalBusy) return;
+  const handleCreateDir = async (folderName: string) => {
     setModalBusy(true);
     setModalError(null);
     try {
       await apiRequest("/api/files/mkdir", {
         method: "POST",
-        body: JSON.stringify({ path: currentPath, name: mkdirName.trim() }),
+        body: JSON.stringify({ path: currentPath, name: folderName }),
       });
       setMkdirOpen(false);
-      setMkdirName("");
       await fetchList(currentPath, false);
     } catch (err) {
       setModalError(err instanceof ApiError ? err.message : "Gagal membuat folder.");
@@ -181,15 +161,14 @@ export function FilesView() {
     }
   };
 
-  const handleRenameSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!renameTarget || !renameValue.trim() || modalBusy) return;
+  const handleRenameSubmit = async (newName: string) => {
+    if (!renameTarget) return;
     setModalBusy(true);
     setModalError(null);
     try {
       await apiRequest("/api/files/rename", {
         method: "PATCH",
-        body: JSON.stringify({ path: renameTarget.path, new_name: renameValue.trim() }),
+        body: JSON.stringify({ path: renameTarget.path, new_name: newName }),
       });
       setRenameTarget(null);
       await fetchList(currentPath, false);
@@ -253,7 +232,6 @@ export function FilesView() {
             variant="secondary"
             size="sm"
             onClick={() => {
-              setMkdirName("");
               setModalError(null);
               setMkdirOpen(true);
             }}
@@ -268,7 +246,6 @@ export function FilesView() {
         </div>
       </div>
 
-      {/* Breadcrumb bar */}
       <nav
         aria-label="Lokasi folder"
         className="flex items-center flex-wrap gap-1 px-3 py-2 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[2px] text-xs font-mono-num"
@@ -295,44 +272,19 @@ export function FilesView() {
         ))}
       </nav>
 
-      {/* Search filter in active folder */}
-      <div className="relative">
-        <label htmlFor="files-search" className="sr-only">
-          Cari nama file di folder aktif
-        </label>
-        <Search
-          size={15}
-          strokeWidth={1.75}
-          className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-secondary)] pointer-events-none"
-          aria-hidden="true"
-        />
-        <input
-          id="files-search"
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Cari nama file atau folder di direktori ini..."
-          className="w-full pl-9 pr-3 py-2.5 text-sm bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-[2px] text-[var(--ink-primary)]"
-        />
-      </div>
+      <SearchInput
+        id="files-search"
+        srLabel="Cari nama file di folder aktif"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Cari nama file atau folder di direktori ini..."
+      />
 
       {activeUpload && (
-        <UploadQueue
-          active={activeUpload}
-          onCancel={() => {
-            abortRef.current?.abort();
-          }}
-        />
+        <UploadQueue active={activeUpload} onCancel={() => abortRef.current?.abort()} />
       )}
 
-      {bannerError && (
-        <p
-          role="alert"
-          className="p-2.5 text-xs font-medium text-[var(--rust-ink)] bg-[var(--rust-soft)] border border-[#E6B8A8] rounded-[2px]"
-        >
-          {bannerError}
-        </p>
-      )}
+      {bannerError && <AlertBanner tone="error">{bannerError}</AlertBanner>}
 
       {loading && !data ? (
         <StateView
@@ -358,9 +310,7 @@ export function FilesView() {
               : "Unggah file backup atau buat folder baru untuk mulai menyimpan berkas."
           }
           actionLabel={query ? "Reset Pencarian" : "Upload File"}
-          onAction={
-            query ? () => setQuery("") : () => fileInputRef.current?.click()
-          }
+          onAction={query ? () => setQuery("") : () => fileInputRef.current?.click()}
         />
       ) : (
         <div className="space-y-2">
@@ -371,7 +321,6 @@ export function FilesView() {
               onOpenDir={navigateTo}
               onRename={(item) => {
                 setRenameTarget(item);
-                setRenameValue(item.name);
                 setModalError(null);
               }}
               onDelete={(item) => {
@@ -383,132 +332,23 @@ export function FilesView() {
         </div>
       )}
 
-      {/* Mkdir Modal */}
-      {mkdirOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#182019]/50"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="mkdir-title"
-          onClick={() => !modalBusy && setMkdirOpen(false)}
-        >
-          <div
-            className="w-full max-w-sm bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-[4px] shadow-[0_6px_0_rgba(24,32,25,0.2)]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)]">
-              <h3 id="mkdir-title" className="text-base font-semibold text-[var(--ink-primary)]">
-                Buat Folder Baru
-              </h3>
-              <button
-                type="button"
-                onClick={() => setMkdirOpen(false)}
-                disabled={modalBusy}
-                aria-label="Tutup dialog"
-                className="btn btn-ghost btn-sm !min-h-[36px] !px-2"
-              >
-                <X size={16} aria-hidden="true" />
-              </button>
-            </div>
-            <form onSubmit={handleCreateDir} className="p-4 space-y-4">
-              <div>
-                <label
-                  htmlFor="mkdir-name"
-                  className="block text-xs font-medium text-[var(--ink-secondary)] mb-1.5"
-                >
-                  Nama Folder
-                </label>
-                <input
-                  id="mkdir-name"
-                  type="text"
-                  autoFocus
-                  value={mkdirName}
-                  onChange={(e) => setMkdirName(e.target.value)}
-                  placeholder="Contoh: backup-2026"
-                  className="w-full px-3 py-2 text-sm bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-[2px] text-[var(--ink-primary)]"
-                />
-              </div>
-              {modalError && (
-                <p className="p-2.5 text-xs font-medium text-[var(--rust-ink)] bg-[var(--rust-soft)] border border-[#E6B8A8] rounded-[2px]">
-                  {modalError}
-                </p>
-              )}
-              <div className="flex justify-end gap-2">
-                <Button variant="secondary" onClick={() => setMkdirOpen(false)} disabled={modalBusy}>
-                  Batal
-                </Button>
-                <Button type="submit" variant="primary" disabled={!mkdirName.trim() || modalBusy}>
-                  {modalBusy ? "Membuat..." : "Buat Folder"}
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <MkdirModal
+        open={mkdirOpen}
+        busy={modalBusy}
+        error={modalError}
+        onSubmit={(name) => void handleCreateDir(name)}
+        onClose={() => setMkdirOpen(false)}
+      />
 
-      {/* Rename Modal */}
-      {renameTarget && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#182019]/50"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="rename-title"
-          onClick={() => !modalBusy && setRenameTarget(null)}
-        >
-          <div
-            className="w-full max-w-sm bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-[4px] shadow-[0_6px_0_rgba(24,32,25,0.2)]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)]">
-              <h3 id="rename-title" className="text-base font-semibold text-[var(--ink-primary)]">
-                Ubah Nama
-              </h3>
-              <button
-                type="button"
-                onClick={() => setRenameTarget(null)}
-                disabled={modalBusy}
-                aria-label="Tutup dialog"
-                className="btn btn-ghost btn-sm !min-h-[36px] !px-2"
-              >
-                <X size={16} aria-hidden="true" />
-              </button>
-            </div>
-            <form onSubmit={handleRenameSubmit} className="p-4 space-y-4">
-              <div>
-                <label
-                  htmlFor="rename-input"
-                  className="block text-xs font-medium text-[var(--ink-secondary)] mb-1.5"
-                >
-                  Nama Baru
-                </label>
-                <input
-                  id="rename-input"
-                  type="text"
-                  autoFocus
-                  value={renameValue}
-                  onChange={(e) => setRenameValue(e.target.value)}
-                  className="w-full px-3 py-2 text-sm bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-[2px] text-[var(--ink-primary)]"
-                />
-              </div>
-              {modalError && (
-                <p className="p-2.5 text-xs font-medium text-[var(--rust-ink)] bg-[var(--rust-soft)] border border-[#E6B8A8] rounded-[2px]">
-                  {modalError}
-                </p>
-              )}
-              <div className="flex justify-end gap-2">
-                <Button variant="secondary" onClick={() => setRenameTarget(null)} disabled={modalBusy}>
-                  Batal
-                </Button>
-                <Button type="submit" variant="primary" disabled={!renameValue.trim() || modalBusy}>
-                  {modalBusy ? "Menyimpan..." : "Simpan"}
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <RenameModal
+        open={renameTarget !== null}
+        initialName={renameTarget?.name ?? ""}
+        busy={modalBusy}
+        error={modalError}
+        onSubmit={(name) => void handleRenameSubmit(name)}
+        onClose={() => setRenameTarget(null)}
+      />
 
-      {/* Delete Confirmation */}
       <ConfirmModal
         open={deleteTarget !== null}
         title={`Hapus ${deleteTarget?.is_dir ? "folder" : "file"} ini?`}
@@ -526,7 +366,6 @@ export function FilesView() {
         }}
       />
 
-      {/* Overwrite Confirmation */}
       <ConfirmModal
         open={overwriteConflict !== null}
         title="File dengan nama sama sudah ada"
