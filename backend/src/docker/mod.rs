@@ -31,7 +31,16 @@ pub struct ContainerInfo {
     pub state: String,
     pub status: String,
     pub ports: Vec<String>,
+    pub public_ports: Vec<u16>,
+    pub compose_project: Option<String>,
     pub protected: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct DiscoveredDockerConfig {
+    pub containers: Vec<ContainerInfo>,
+    pub suggested_apps: Vec<crate::config::AppLink>,
+    pub suggested_protected: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -120,7 +129,13 @@ impl DockerService {
                 let status = c.status.unwrap_or_else(|| state.clone());
                 let mut seen_ports = HashSet::new();
                 let mut ports = Vec::new();
+                let mut public_ports = Vec::new();
                 for p in c.ports.unwrap_or_default() {
+                    if let Some(pub_port) = p.public_port {
+                        if !public_ports.contains(&pub_port) {
+                            public_ports.push(pub_port);
+                        }
+                    }
                     let label = match p.public_port {
                         Some(pub_port) => {
                             format!("{}:{}->{}", p.ip.unwrap_or_default(), pub_port, p.private_port)
@@ -137,6 +152,12 @@ impl DockerService {
                         ports.push(label);
                     }
                 }
+                let compose_project = c
+                    .labels
+                    .as_ref()
+                    .and_then(|labels| labels.get("com.docker.compose.project"))
+                    .cloned()
+                    .filter(|s| !s.trim().is_empty());
                 let protected = protected_set.contains(name.as_str());
 
                 ContainerInfo {
@@ -147,6 +168,8 @@ impl DockerService {
                     state,
                     status,
                     ports,
+                    public_ports,
+                    compose_project,
                     protected,
                 }
             })
@@ -358,6 +381,113 @@ impl DockerService {
             docker_available: true,
             usage,
         }
+    }
+
+    /// Auto-discover grouped apps & critical database/infra protected containers from Docker.
+    pub async fn discover_services(&self, lan_ip: &str) -> Result<DiscoveredDockerConfig, AppError> {
+        let containers = self.list_containers(&[]).await?;
+        Ok(build_discovery(&containers, lan_ip))
+    }
+}
+
+const DB_INFRA_PORTS: &[u16] = &[5432, 3306, 6379, 27017, 5672, 11211, 9042];
+const PROTECTED_KEYWORDS: &[&str] = &[
+    "postgres",
+    "postgresql",
+    "mysql",
+    "mariadb",
+    "redis",
+    "valkey",
+    "mongo",
+    "database",
+    "sqlite",
+    "traefik",
+    "caddy",
+    "nginx-proxy",
+];
+
+fn is_likely_protected(name: &str, image: &str) -> bool {
+    let n = name.to_lowercase();
+    let img = image.to_lowercase();
+    PROTECTED_KEYWORDS
+        .iter()
+        .any(|kw| n.contains(kw) || img.contains(kw))
+        || n.ends_with("_db")
+        || n.ends_with("-db")
+}
+
+fn title_case(raw: &str) -> String {
+    raw.split(['_', '-', ' '])
+        .filter(|s| !s.is_empty())
+        .map(|part| {
+            let mut chars = part.chars();
+            match chars.next() {
+                Some(first) => format!("{}{}", first.to_uppercase(), chars.as_str()),
+                None => String::new(),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn build_discovery(containers: &[ContainerInfo], lan_ip: &str) -> DiscoveredDockerConfig {
+    let mut groups: std::collections::BTreeMap<String, Vec<&ContainerInfo>> =
+        std::collections::BTreeMap::new();
+    let mut suggested_protected = Vec::new();
+
+    for c in containers {
+        if is_likely_protected(&c.name, &c.image) {
+            suggested_protected.push(c.name.clone());
+        }
+        let key = c
+            .compose_project
+            .clone()
+            .unwrap_or_else(|| c.name.split(['_', '-']).next().unwrap_or(&c.name).to_string());
+        groups.entry(key).or_default().push(c);
+    }
+
+    let mut suggested_apps = Vec::new();
+    for (group_key, members) in groups {
+        let mut web_port: Option<u16> = None;
+        let mut fallback_port: Option<u16> = None;
+        for m in &members {
+            for &port in &m.public_ports {
+                if !DB_INFRA_PORTS.contains(&port) && web_port.is_none() {
+                    web_port = Some(port);
+                }
+                if fallback_port.is_none() {
+                    fallback_port = Some(port);
+                }
+            }
+        }
+        let chosen_port = web_port.or(fallback_port);
+        let url = match chosen_port {
+            Some(80) => format!("http://{lan_ip}"),
+            Some(443) => format!("https://{lan_ip}"),
+            Some(p) => format!("http://{lan_ip}:{p}"),
+            None => format!("http://{lan_ip}"),
+        };
+
+        let container_names: Vec<String> = members.iter().map(|m| m.name.clone()).collect();
+        let description = if members.len() == 1 {
+            format!("Docker: {}", members[0].image)
+        } else {
+            format!("Docker stack ({} container)", members.len())
+        };
+
+        suggested_apps.push(crate::config::AppLink {
+            name: title_case(&group_key),
+            description,
+            url,
+            tag: "Docker".to_string(),
+            containers: container_names,
+        });
+    }
+
+    DiscoveredDockerConfig {
+        containers: containers.to_vec(),
+        suggested_apps,
+        suggested_protected,
     }
 }
 
