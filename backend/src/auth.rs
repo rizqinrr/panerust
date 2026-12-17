@@ -124,14 +124,12 @@ impl LoginRateLimiter {
 
 /// Trait implemented by AppState so `RequireAuth` can validate sessions cleanly.
 pub trait AuthState {
-    fn admin_user(&self) -> &str;
+    fn admin_user(&self) -> String;
 }
 
 /// Axum extractor that rejects unauthenticated requests with 401 Unauthorized.
 #[derive(Debug, Clone)]
-pub struct RequireAuth {
-    pub username: String,
-}
+pub struct RequireAuth;
 
 impl<S> FromRequestParts<S> for RequireAuth
 where
@@ -145,10 +143,9 @@ where
             .await
             .map_err(|_| AppError::Unauthorized("Sesi tidak valid".to_string()))?;
 
+        let expected_user = state.admin_user();
         match jar.get(SESSION_COOKIE_NAME) {
-            Some(cookie) if cookie.value() == state.admin_user() => Ok(RequireAuth {
-                username: cookie.value().to_string(),
-            }),
+            Some(cookie) if cookie.value() == expected_user.as_str() => Ok(RequireAuth),
             _ => Err(AppError::Unauthorized(
                 "Silakan login terlebih dahulu".to_string(),
             )),
