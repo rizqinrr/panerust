@@ -2,6 +2,7 @@
 .env
 *.local
 apps.json
+settings.json
 /storage/
 
 # Rust
