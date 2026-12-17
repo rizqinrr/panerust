@@ -12,7 +12,7 @@ use serde::Deserialize;
 use crate::{
     auth::RequireAuth,
     config::load_apps_config,
-    docker::{ContainerInfo, ContainerStat},
+    docker::{ContainerInfo, ContainerStat, DiscoveredDockerConfig},
     error::AppError,
     state::AppState,
 };
@@ -26,8 +26,18 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/containers", get(list_containers))
         .route("/stats", get(get_stats))
+        .route("/discover", get(discover_services))
         .route("/containers/{id}/{action}", post(container_action))
         .route("/containers/{id}/logs", get(container_logs))
+}
+
+async fn discover_services(
+    _auth: RequireAuth,
+    State(state): State<AppState>,
+) -> Result<Json<DiscoveredDockerConfig>, AppError> {
+    let lan_ip = state.system.snapshot().lan_ip;
+    let discovered = state.docker.discover_services(&lan_ip).await?;
+    Ok(Json(discovered))
 }
 
 async fn list_containers(
