@@ -5,6 +5,8 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
+use crate::error::AppError;
+
 /// Startup configuration loaded from `.env` and environment variables.
 #[derive(Debug, Clone)]
 pub struct AppConfig {
@@ -12,9 +14,13 @@ pub struct AppConfig {
     pub port: u16,
     pub session_secret: String,
     pub admin_user: String,
+    pub admin_email: String,
     pub admin_password_hash: String,
     pub data_dir: PathBuf,
     pub apps_config_path: PathBuf,
+    pub settings_path: PathBuf,
+    pub timezone: String,
+    pub check_updates: bool,
     pub power_dry_run: bool,
 }
 
@@ -57,6 +63,7 @@ impl AppConfig {
         }
 
         let admin_user = env::var("ADMIN_USER").unwrap_or_else(|_| "merkury".to_string());
+        let admin_email = env::var("ADMIN_EMAIL").unwrap_or_default();
         let admin_password_hash = env::var("ADMIN_PASSWORD_HASH")
             .map_err(|_| "ADMIN_PASSWORD_HASH must be set in .env".to_string())?;
         if admin_password_hash.trim().is_empty() {
@@ -78,6 +85,14 @@ impl AppConfig {
         let apps_config_path = PathBuf::from(
             env::var("PANERUST_APPS_CONFIG").unwrap_or_else(|_| "./apps.json".to_string()),
         );
+        let settings_path = PathBuf::from(
+            env::var("PANERUST_SETTINGS_PATH").unwrap_or_else(|_| "./settings.json".to_string()),
+        );
+        let timezone =
+            env::var("PANERUST_TIMEZONE").unwrap_or_else(|_| "Asia/Jakarta".to_string());
+        let check_updates = env::var("PANERUST_CHECK_UPDATES")
+            .map(|v| !matches!(v.to_lowercase().as_str(), "0" | "false" | "no"))
+            .unwrap_or(true);
 
         let power_dry_run = env::var("PANERUST_POWER_DRY_RUN")
             .map(|v| matches!(v.to_lowercase().as_str(), "1" | "true" | "yes"))
@@ -88,9 +103,13 @@ impl AppConfig {
             port,
             session_secret,
             admin_user,
+            admin_email,
             admin_password_hash,
             data_dir,
             apps_config_path,
+            settings_path,
+            timezone,
+            check_updates,
             power_dry_run,
         })
     }
@@ -105,4 +124,30 @@ pub fn load_apps_config(path: &Path) -> AppsConfig {
         }),
         Err(_) => AppsConfig::default(),
     }
+}
+
+/// Atomically persist `apps.json` from the Settings UI.
+pub fn save_apps_config(path: &Path, cfg: &AppsConfig) -> Result<(), AppError> {
+    for app in &cfg.apps {
+        if app.name.trim().is_empty() {
+            return Err(AppError::BadRequest(
+                "Nama aplikasi tidak boleh kosong.".to_string(),
+            ));
+        }
+        let u = app.url.trim();
+        if !u.starts_with("http://") && !u.starts_with("https://") {
+            return Err(AppError::BadRequest(format!(
+                "URL aplikasi '{}' harus diawali http:// atau https://.",
+                app.name
+            )));
+        }
+    }
+    let serialized = serde_json::to_string_pretty(cfg)
+        .map_err(|e| AppError::Internal(format!("Gagal serialisasi apps.json: {e}")))?;
+    let tmp = path.with_extension("json.tmp");
+    fs::write(&tmp, serialized)
+        .map_err(|e| AppError::Internal(format!("Gagal menulis apps.json sementara: {e}")))?;
+    fs::rename(&tmp, path)
+        .map_err(|e| AppError::Internal(format!("Gagal menyimpan apps.json: {e}")))?;
+    Ok(())
 }
