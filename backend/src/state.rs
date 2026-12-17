@@ -10,6 +10,7 @@ use crate::{
     docker::DockerService,
     files::FileVault,
     power::PowerController,
+    settings::SettingsStore,
     system::SystemMonitor,
 };
 
@@ -17,6 +18,7 @@ pub struct InnerState {
     pub config: AppConfig,
     pub cookie_key: Key,
     pub rate_limiter: LoginRateLimiter,
+    pub settings: SettingsStore,
     pub system: SystemMonitor,
     pub battery: Arc<dyn BatteryBackend>,
     pub docker: DockerService,
@@ -30,12 +32,14 @@ pub struct AppState(pub Arc<InnerState>);
 impl AppState {
     pub fn new(config: AppConfig) -> Self {
         let cookie_key = derive_cookie_key(&config.session_secret);
+        let settings = SettingsStore::load_or_init(&config);
         let files = FileVault::new(config.data_dir.clone());
         let power = PowerController::new(config.power_dry_run);
         let inner = InnerState {
             config,
             cookie_key,
             rate_limiter: LoginRateLimiter::new(),
+            settings,
             system: SystemMonitor::new(),
             battery: create_battery_backend(),
             docker: DockerService::new(),
@@ -61,7 +65,7 @@ impl FromRef<AppState> for Key {
 }
 
 impl AuthState for AppState {
-    fn admin_user(&self) -> &str {
-        &self.0.config.admin_user
+    fn admin_user(&self) -> String {
+        self.0.settings.admin_username()
     }
 }
