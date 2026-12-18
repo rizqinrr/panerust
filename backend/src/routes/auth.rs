@@ -9,8 +9,9 @@ use axum_extra::extract::cookie::SignedCookieJar;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    auth::{RequireAuth, build_logout_cookie, build_session_cookie, verify_password},
+    auth::{RequireAuth, build_logout_cookie, build_session_cookie},
     error::AppError,
+    settings::{APP_VERSION, GITHUB_REPO},
     state::AppState,
 };
 
@@ -24,6 +25,11 @@ struct LoginRequest {
 struct AuthUserResponse {
     authenticated: bool,
     username: String,
+    email: String,
+    timezone: String,
+    check_updates: bool,
+    version: &'static str,
+    repo: &'static str,
 }
 
 pub fn router() -> Router<AppState> {
@@ -50,25 +56,29 @@ async fn login(
         });
     }
 
-    let user_ok = payload.username.trim() == state.config.admin_user;
-    let pass_ok = verify_password(&payload.password, &state.config.admin_password_hash);
-
-    if !user_ok || !pass_ok {
+    let Some(user) = state
+        .settings
+        .verify_login(&payload.username, &payload.password)
+    else {
         state.rate_limiter.record_failure(client_ip);
         return Err(AppError::Unauthorized(
-            "Username atau password salah.".to_string(),
+            "Username/email atau password salah.".to_string(),
         ));
-    }
+    };
 
     state.rate_limiter.clear(client_ip);
-    let username = state.config.admin_user.clone();
-    let updated_jar = jar.add(build_session_cookie(username.clone()));
+    let updated_jar = jar.add(build_session_cookie(user.admin_username.clone()));
 
     Ok((
         updated_jar,
         Json(AuthUserResponse {
             authenticated: true,
-            username,
+            username: user.admin_username,
+            email: user.admin_email,
+            timezone: user.timezone,
+            check_updates: user.check_updates,
+            version: APP_VERSION,
+            repo: GITHUB_REPO,
         }),
     ))
 }
@@ -78,9 +88,15 @@ async fn logout(jar: SignedCookieJar) -> (SignedCookieJar, Json<serde_json::Valu
     (updated_jar, Json(serde_json::json!({ "ok": true })))
 }
 
-async fn me(auth: RequireAuth) -> Json<AuthUserResponse> {
+async fn me(_auth: RequireAuth, State(state): State<AppState>) -> Json<AuthUserResponse> {
+    let s = state.settings.snapshot();
     Json(AuthUserResponse {
         authenticated: true,
-        username: auth.username,
+        username: s.admin_username,
+        email: s.admin_email,
+        timezone: s.timezone,
+        check_updates: s.check_updates,
+        version: APP_VERSION,
+        repo: GITHUB_REPO,
     })
 }
