@@ -31,17 +31,27 @@ import { SettingsView } from "./features/settings/SettingsView";
 
 type TabId = "dashboard" | "docker" | "files" | "settings";
 
-const NAV_ITEMS: { id: TabId; label: string; title: string; icon: typeof Activity }[] = [
-  { id: "dashboard", label: "Dashboard", title: "Dashboard Server", icon: Activity },
-  { id: "docker", label: "Docker", title: "Container Docker", icon: Container },
-  { id: "files", label: "Files", title: "Backup File Manager", icon: FolderArchive },
-  { id: "settings", label: "Settings", title: "Pengaturan & Sistem", icon: Settings },
+const NAV_ITEMS: { id: TabId; path: string; label: string; title: string; icon: typeof Activity }[] = [
+  { id: "dashboard", path: "/dashboard", label: "Dashboard", title: "Dashboard Server", icon: Activity },
+  { id: "docker", path: "/docker", label: "Docker", title: "Container Docker", icon: Container },
+  { id: "files", path: "/files", label: "Files", title: "Backup File Manager", icon: FolderArchive },
+  { id: "settings", path: "/settings", label: "Settings", title: "Pengaturan & Sistem", icon: Settings },
 ];
+
+function parseTabFromPath(pathname: string): TabId {
+  const clean = pathname.replace(/\/+$/, "").toLowerCase();
+  if (clean === "/docker") return "docker";
+  if (clean === "/files") return "files";
+  if (clean === "/settings") return "settings";
+  return "dashboard";
+}
 
 export default function App() {
   const [authChecked, setAuthChecked] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [activeTab, setActiveTab] = useState<TabId>("dashboard");
+  const [activeTab, setActiveTab] = useState<TabId>(() =>
+    parseTabFromPath(window.location.pathname),
+  );
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [logoutBusy, setLogoutBusy] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateReleaseInfo | null>(null);
@@ -51,6 +61,31 @@ export default function App() {
     lanIp: string;
     batteryPercent: number | null;
   }>({ hostname: "", lanIp: "", batteryPercent: null });
+
+  const navigateTab = useCallback((next: TabId) => {
+    setActiveTab(next);
+    const targetPath = `/${next}`;
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({ tab: next }, "", targetPath);
+    }
+  }, []);
+
+  useEffect(() => {
+    const initial = parseTabFromPath(window.location.pathname);
+    if (window.location.pathname === "/" || window.location.pathname === "") {
+      window.history.replaceState({ tab: initial }, "", `/${initial}`);
+    }
+    const onPopState = () => {
+      setActiveTab(parseTabFromPath(window.location.pathname));
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  useEffect(() => {
+    const nav = NAV_ITEMS.find((i) => i.id === activeTab);
+    document.title = nav ? `PaneRust | ${nav.title}` : "PaneRust";
+  }, [activeTab]);
 
   const handleUnauthorized = useCallback(() => {
     setUser(null);
@@ -167,7 +202,7 @@ export default function App() {
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => setActiveTab(id)}
+                onClick={() => navigateTab(id)}
                 className={`w-full min-h-[42px] px-3 py-2 rounded-[2px] flex items-center justify-between gap-2 text-sm font-medium border transition-colors ${
                   active
                     ? "bg-[var(--sage-soft)] text-[var(--sage-ink)] border-[#B7CEBC]"
@@ -264,7 +299,7 @@ export default function App() {
                 <Button
                   variant="primary"
                   size="sm"
-                  onClick={() => setActiveTab("settings")}
+                  onClick={() => navigateTab("settings")}
                 >
                   Lihat Cara Update
                 </Button>
@@ -313,7 +348,7 @@ export default function App() {
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => setActiveTab(id)}
+                onClick={() => navigateTab(id)}
                 className={`min-h-[56px] flex flex-col items-center justify-center gap-1 text-xs font-medium border-t-2 transition-colors ${
                   active
                     ? "border-[var(--sage-primary)] text-[var(--sage-ink)] bg-[var(--sage-soft)]/50"
