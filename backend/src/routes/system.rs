@@ -7,7 +7,7 @@ use serde::Deserialize;
 
 use crate::{
     auth::RequireAuth,
-    config::{AppsConfig, load_apps_config},
+    config::{AppsConfig, load_apps_config, save_apps_config},
     docker::AppsUsageResponse,
     error::AppError,
     power::PowerResult,
@@ -24,7 +24,7 @@ struct PowerRequest {
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/stats", get(stats))
-        .route("/apps", get(apps))
+        .route("/apps", get(apps).put(update_apps))
         .route("/apps/usage", get(apps_usage))
         .route("/power", post(power_action))
 }
@@ -35,6 +35,15 @@ async fn stats(_auth: RequireAuth, State(state): State<AppState>) -> Json<System
 
 async fn apps(_auth: RequireAuth, State(state): State<AppState>) -> Json<AppsConfig> {
     Json(load_apps_config(&state.config.apps_config_path))
+}
+
+async fn update_apps(
+    _auth: RequireAuth,
+    State(state): State<AppState>,
+    Json(payload): Json<AppsConfig>,
+) -> Result<Json<AppsConfig>, AppError> {
+    save_apps_config(&state.config.apps_config_path, &payload)?;
+    Ok(Json(payload))
 }
 
 async fn apps_usage(_auth: RequireAuth, State(state): State<AppState>) -> Json<AppsUsageResponse> {
@@ -48,13 +57,10 @@ async fn power_action(
     State(state): State<AppState>,
     Json(payload): Json<PowerRequest>,
 ) -> Result<Json<PowerResult>, AppError> {
+    let current_hash = state.settings.admin_password_hash();
     let result = state
         .power
-        .execute(
-            &payload.action,
-            &payload.password,
-            &state.config.admin_password_hash,
-        )
+        .execute(&payload.action, &payload.password, &current_hash)
         .await?;
     Ok(Json(result))
 }
