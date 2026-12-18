@@ -2,6 +2,7 @@ mod auth;
 mod battery;
 mod docker;
 mod files;
+mod settings;
 mod system;
 
 use axum::{Router, routing::get};
@@ -16,4 +17,5 @@ pub fn api_router() -> Router<AppState> {
         .nest("/battery", battery::router())
         .nest("/docker", docker::router())
         .nest("/files", files::router())
+        .nest("/settings", settings::router())
 }
