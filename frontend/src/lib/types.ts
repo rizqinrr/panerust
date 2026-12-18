@@ -1,6 +1,21 @@
 export interface AuthUser {
   authenticated: boolean;
   username: string;
+  email: string;
+  timezone: string;
+  check_updates: boolean;
+  version: string;
+  repo: string;
+}
+
+export interface PublicSettings {
+  username: string;
+  email: string;
+  timezone: string;
+  check_updates: boolean;
+  version: string;
+  repo: string;
+  power_dry_run: boolean;
 }
 
 export interface DiskStat {
