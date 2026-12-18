@@ -6,6 +6,7 @@ mod error;
 mod files;
 mod power;
 mod routes;
+mod settings;
 mod state;
 mod static_assets;
 mod system;
