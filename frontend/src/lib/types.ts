@@ -89,7 +89,15 @@ export interface ContainerInfo {
   state: string;
   status: string;
   ports: string[];
+  public_ports?: number[];
+  compose_project?: string | null;
   protected: boolean;
+}
+
+export interface DiscoveredDockerConfig {
+  containers: ContainerInfo[];
+  suggested_apps: AppLink[];
+  suggested_protected: string[];
 }
 
 export interface ContainerStat {
