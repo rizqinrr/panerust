@@ -2,6 +2,7 @@ import { useState } from "react";
 import { BatteryCharging, ShieldCheck } from "lucide-react";
 import { apiRequest, ApiError } from "../../lib/api";
 import type { BatteryStatus } from "../../lib/types";
+import { ConfirmModal } from "../../components/ui/ConfirmModal";
 import { Panel } from "../../components/ui/Panel";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 
@@ -11,12 +12,13 @@ interface BatteryPanelProps {
 }
 
 export function BatteryPanel({ battery, onUpdated }: BatteryPanelProps) {
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const isOn = battery.conservation_mode === true;
 
-  const handleToggle = async () => {
+  const executeToggle = async () => {
     if (!battery.conservation_supported || busy) return;
     setBusy(true);
     setError(null);
@@ -26,6 +28,7 @@ export function BatteryPanel({ battery, onUpdated }: BatteryPanelProps) {
         body: JSON.stringify({ enabled: !isOn }),
       });
       onUpdated(updated);
+      setConfirmOpen(false);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Gagal mengubah conservation mode.");
     } finally {
@@ -65,21 +68,18 @@ export function BatteryPanel({ battery, onUpdated }: BatteryPanelProps) {
           role="switch"
           aria-checked={isOn}
           disabled={!battery.conservation_supported || busy}
-          onClick={handleToggle}
+          onClick={() => {
+            setError(null);
+            setConfirmOpen(true);
+          }}
           className={`btn ${isOn ? "btn-primary" : "btn-secondary"}`}
         >
           <ShieldCheck size={16} strokeWidth={1.75} aria-hidden="true" />
-          <span>
-            {busy
-              ? "Menyimpan..."
-              : isOn
-                ? "LIMIT 60% ON (Klik untuk matikan)"
-                : "LIMIT 60% OFF (Klik untuk aktifkan)"}
-          </span>
+          <span>{isOn ? "LIMIT 60% ON" : "LIMIT 60% OFF"}</span>
         </button>
       </div>
 
-      {error && (
+      {error && !confirmOpen && (
         <p
           role="alert"
           className="mt-3 p-2.5 text-xs font-medium text-[var(--rust-ink)] bg-[var(--rust-soft)] border border-[#E6B8A8] rounded-[2px]"
@@ -87,6 +87,22 @@ export function BatteryPanel({ battery, onUpdated }: BatteryPanelProps) {
           {error}
         </p>
       )}
+
+      <ConfirmModal
+        open={confirmOpen}
+        title={isOn ? "Matikan Limit Baterai 60%?" : "Aktifkan Limit Baterai 60%?"}
+        description={
+          isOn
+            ? "Baterai laptop server akan diisi penuh hingga 100%. Disarankan tetap menyalakan Limit 60% jika server selalu tercolok listrik."
+            : "Baterai laptop server akan dibatasi maksimal 60% (Lenovo Conservation Mode) untuk menjaga kesehatan sel baterai 24/7."
+        }
+        confirmLabel={isOn ? "Ya, Matikan Limit 60%" : "Ya, Aktifkan Limit 60%"}
+        danger={isOn}
+        busy={busy}
+        error={error}
+        onConfirm={() => void executeToggle()}
+        onClose={() => setConfirmOpen(false)}
+      />
     </Panel>
   );
 }
