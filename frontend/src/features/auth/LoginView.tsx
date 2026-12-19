@@ -60,7 +60,7 @@ export function LoginView({ onSuccess }: LoginViewProps) {
               htmlFor="login-username"
               className="block text-xs font-medium text-[var(--ink-secondary)] mb-1.5"
             >
-              Username Admin
+              Username atau Email Admin
             </label>
             <input
               id="login-username"
@@ -69,7 +69,7 @@ export function LoginView({ onSuccess }: LoginViewProps) {
               autoFocus
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="merkury"
+              placeholder="merkury atau admin@email.com"
               className="w-full px-3 py-2.5 text-sm bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-[2px] text-[var(--ink-primary)]"
             />
           </div>
