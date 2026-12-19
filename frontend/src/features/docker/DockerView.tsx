@@ -91,10 +91,6 @@ export function DockerView() {
   };
 
   const handleRequestAction = (container: ContainerInfo, action: "start" | "stop" | "restart") => {
-    if (action === "start") {
-      void runAction(container, "start");
-      return;
-    }
     setActionError(null);
     setPendingAction({ container, action });
   };
@@ -193,19 +189,38 @@ export function DockerView() {
       <ConfirmModal
         open={pendingAction !== null}
         title={
-          pendingAction?.action === "stop"
-            ? `Hentikan container ${pendingAction.container.name}?`
-            : `Restart container ${pendingAction?.container.name ?? ""}?`
+          pendingAction?.action === "start"
+            ? `Jalankan container ${pendingAction.container.name}?`
+            : pendingAction?.action === "stop"
+              ? `Hentikan container ${pendingAction.container.name}?`
+              : `Restart container ${pendingAction?.container.name ?? ""}?`
         }
         description={
-          pendingAction?.container.protected
+          pendingAction?.container.protected && pendingAction.action !== "start"
             ? `Container "${pendingAction.container.name}" ditandai sebagai layanan kritis (protected). Pastikan tidak mengganggu aplikasi yang sedang aktif.`
-            : `Tindakan ini akan ${pendingAction?.action === "stop" ? "menghentikan" : "memulai ulang"} container "${pendingAction?.container.name ?? ""}".`
+            : `Tindakan ini akan ${
+                pendingAction?.action === "start"
+                  ? "menjalankan"
+                  : pendingAction?.action === "stop"
+                    ? "menghentikan"
+                    : "memulai ulang"
+              } container "${pendingAction?.container.name ?? ""}".`
         }
-        confirmLabel={pendingAction?.action === "stop" ? "Ya, Hentikan" : "Ya, Restart"}
-        danger={pendingAction?.action === "stop" || pendingAction?.container.protected}
+        confirmLabel={
+          pendingAction?.action === "start"
+            ? "Ya, Jalankan"
+            : pendingAction?.action === "stop"
+              ? "Ya, Hentikan"
+              : "Ya, Restart"
+        }
+        danger={
+          pendingAction?.action === "stop" ||
+          (pendingAction?.container.protected && pendingAction.action !== "start")
+        }
         requireExactText={
-          pendingAction?.container.protected ? pendingAction.container.name : undefined
+          pendingAction?.container.protected && pendingAction.action !== "start"
+            ? pendingAction.container.name
+            : undefined
         }
         busy={actionBusyId !== null}
         error={actionError}
