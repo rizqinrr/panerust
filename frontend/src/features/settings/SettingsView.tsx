@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Check, Copy, ExternalLink, Plus, RefreshCw, Save, Trash2 } from "lucide-react";
+import { Check, Copy, ExternalLink, Plus, RefreshCw, Save, ScanSearch, ShieldCheck, Trash2 } from "lucide-react";
 import { apiRequest, ApiError } from "../../lib/api";
 import { checkGithubUpdate, type UpdateReleaseInfo } from "../../lib/updates";
-import type { AppLink, AppsConfig, PublicSettings } from "../../lib/types";
+import type { AppLink, AppsConfig, DiscoveredDockerConfig, PublicSettings } from "../../lib/types";
 import { Button } from "../../components/ui/Button";
 import { ConfirmModal } from "../../components/ui/ConfirmModal";
 import { Panel } from "../../components/ui/Panel";
@@ -43,24 +43,28 @@ export function SettingsView({
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [copiedCmd, setCopiedCmd] = useState(false);
 
-  // Apps config editor state
+  // Apps config editor + Docker auto-discovery state
   const [protectedText, setProtectedText] = useState("");
   const [appsConfirmOpen, setAppsConfirmOpen] = useState(false);
   const [appsBusy, setAppsBusy] = useState(false);
   const [appsMsg, setAppsMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  const [discovered, setDiscovered] = useState<DiscoveredDockerConfig | null>(null);
+  const [discoverBusy, setDiscoverBusy] = useState(false);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [s, a] = await Promise.all([
+      const [s, a, disc] = await Promise.all([
         apiRequest<PublicSettings>("/api/settings"),
         apiRequest<AppsConfig>("/api/system/apps"),
+        apiRequest<DiscoveredDockerConfig>("/api/docker/discover").catch(() => null),
       ]);
       setSettings(s);
       setUsername(s.username);
       setEmail(s.email);
       setAppsCfg(a);
       setProtectedText(a.protected_containers.join(", "));
+      setDiscovered(disc);
       setLoadError(null);
     } catch (err) {
       setLoadError(err instanceof ApiError ? err.message : "Gagal memuat pengaturan.");
@@ -187,6 +191,73 @@ export function SettingsView({
       ...prev,
       apps: prev.apps.filter((_, i) => i !== idx),
     }));
+  };
+
+  const parsedProtectedList = protectedText
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const toggleProtectedContainer = (name: string) => {
+    const exists = parsedProtectedList.includes(name);
+    const next = exists
+      ? parsedProtectedList.filter((item) => item !== name)
+      : [...parsedProtectedList, name];
+    setProtectedText(next.join(", "));
+  };
+
+  const toggleAppContainer = (idx: number, containerName: string) => {
+    setAppsCfg((prev) => {
+      const nextApps = [...prev.apps];
+      const item = { ...nextApps[idx] };
+      const current = item.containers ?? [];
+      item.containers = current.includes(containerName)
+        ? current.filter((c) => c !== containerName)
+        : [...current, containerName];
+      nextApps[idx] = item;
+      return { ...prev, apps: nextApps };
+    });
+  };
+
+  const handleAutoDetectDocker = async () => {
+    setDiscoverBusy(true);
+    setAppsMsg(null);
+    try {
+      const res = await apiRequest<DiscoveredDockerConfig>("/api/docker/discover");
+      setDiscovered(res);
+      if (res.suggested_apps.length === 0) {
+        setAppsMsg({
+          kind: "err",
+          text: "Tidak ada container Docker yang terdeteksi pada host ini.",
+        });
+        return;
+      }
+      setAppsCfg((prev) => {
+        const existingNames = new Set(prev.apps.map((a) => a.name.toLowerCase()));
+        const additions = res.suggested_apps.filter(
+          (s) => !existingNames.has(s.name.toLowerCase()),
+        );
+        return { ...prev, apps: [...prev.apps, ...additions] };
+      });
+      const mergedProtected = Array.from(
+        new Set([...parsedProtectedList, ...res.suggested_protected]),
+      );
+      setProtectedText(mergedProtected.join(", "));
+      setAppsMsg({
+        kind: "ok",
+        text: `Berhasil mendeteksi ${res.containers.length} container (${res.suggested_apps.length} layanan, ${res.suggested_protected.length} protected). Review lalu klik Simpan apps.json.`,
+      });
+    } catch (err) {
+      setAppsMsg({
+        kind: "err",
+        text:
+          err instanceof ApiError
+            ? err.message
+            : "Docker daemon tidak aktif, auto-deteksi belum tersedia.",
+      });
+    } finally {
+      setDiscoverBusy(false);
+    }
   };
 
   const executeAppsSave = async () => {
@@ -502,15 +573,26 @@ export function SettingsView({
         </div>
       )}
 
-      {/* 3. Dynamic apps.json Editor */}
+      {/* 3. Dynamic apps.json Editor with Docker Auto-Detect */}
       <Panel
         title="Kelola Kartu Layanan (apps.json)"
-        subtitle="Tambah atau ubah pintasan aplikasi, mapping container untuk stats, dan daftar protected_containers"
+        subtitle="Auto-deteksi dari Docker atau atur manual pintasan aplikasi, container stats, dan protected_containers"
         actions={
-          <Button variant="secondary" size="sm" onClick={addAppRow}>
-            <Plus size={14} strokeWidth={1.75} aria-hidden="true" />
-            <span>Tambah Layanan</span>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={discoverBusy}
+              onClick={() => void handleAutoDetectDocker()}
+            >
+              <ScanSearch size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span>{discoverBusy ? "Mendeteksi..." : "Auto-Deteksi Docker"}</span>
+            </Button>
+            <Button variant="secondary" size="sm" onClick={addAppRow}>
+              <Plus size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span>Tambah Manual</span>
+            </Button>
+          </div>
         }
       >
         <div className="space-y-4">
@@ -594,24 +676,93 @@ export function SettingsView({
                       </Button>
                     </div>
                   </div>
+
+                  {discovered && discovered.containers.length > 0 && (
+                    <div className="pt-2 border-t border-[var(--border-subtle)] space-y-1.5">
+                      <span className="block text-xs text-[var(--ink-secondary)]">
+                        Klik untuk hubungkan container dari Docker:
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {discovered.containers.map((c) => {
+                          const linked = (app.containers ?? []).includes(c.name);
+                          return (
+                            <button
+                              key={c.id}
+                              type="button"
+                              onClick={() => toggleAppContainer(idx, c.name)}
+                              className={`px-2 py-1 text-xs font-mono-num rounded-[2px] border transition-colors ${
+                                linked
+                                  ? "bg-[var(--sage-soft)] text-[var(--sage-ink)] border-[#B7CEBC] font-medium"
+                                  : "bg-[var(--bg-surface)] text-[var(--ink-secondary)] border-[var(--border-subtle)] hover:border-[var(--sage-primary)]"
+                              }`}
+                            >
+                              {linked ? "✓ " : "+ "}
+                              {c.name}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
           )}
 
-          <div>
-            <label
-              htmlFor="set-protected"
-              className="block text-xs font-medium text-[var(--ink-secondary)] mb-1.5"
-            >
-              Protected Containers (pisahkan koma, wajib ketik nama saat Stop/Restart)
-            </label>
+          <div className="space-y-2.5 pt-2 border-t border-[var(--border-subtle)]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label
+                htmlFor="set-protected"
+                className="block text-xs font-medium text-[var(--ink-secondary)]"
+              >
+                Protected Containers (wajib ketik nama saat Stop/Restart)
+              </label>
+              {discovered && discovered.suggested_protected.length > 0 && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    const merged = Array.from(
+                      new Set([...parsedProtectedList, ...discovered.suggested_protected]),
+                    );
+                    setProtectedText(merged.join(", "));
+                  }}
+                >
+                  <ShieldCheck size={14} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Auto-Tandai Database/Kritis</span>
+                </Button>
+              )}
+            </div>
+
+            {discovered && discovered.containers.length > 0 && (
+              <div className="flex flex-wrap gap-2 p-3 bg-[var(--bg-canvas)] border border-[var(--border-subtle)] rounded-[2px]">
+                {discovered.containers.map((c) => {
+                  const isProtected = parsedProtectedList.includes(c.name);
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => toggleProtectedContainer(c.name)}
+                      className={`px-2.5 py-1.5 text-xs font-mono-num rounded-[2px] border transition-colors ${
+                        isProtected
+                          ? "bg-[var(--rust-soft)] text-[var(--rust-ink)] border-[#E6B8A8] font-medium"
+                          : "bg-[var(--bg-surface)] text-[var(--ink-secondary)] border-[var(--border-subtle)] hover:border-[var(--rust-primary)]"
+                      }`}
+                    >
+                      {isProtected ? "Protected: " : "+ "}
+                      {c.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             <input
               id="set-protected"
               type="text"
               value={protectedText}
               onChange={(e) => setProtectedText(e.target.value)}
-              placeholder="immich_postgres, immich_server, immich_redis"
+              placeholder="immich_postgres, immich_server, immich_redis (atau pilih dari Docker di atas)"
               className="w-full px-3 py-2 text-sm font-mono-num bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-[2px]"
             />
           </div>
