@@ -1,27 +1,51 @@
 import { useCallback, useEffect, useState } from "react";
-import { Activity, Battery, Container, FolderArchive, LogOut, Server } from "lucide-react";
+import {
+  Activity,
+  ArrowUpCircle,
+  Battery,
+  Container,
+  FolderArchive,
+  LogOut,
+  Server,
+  Settings,
+  X,
+} from "lucide-react";
 import { apiRequest, setUnauthorizedHandler } from "./lib/api";
-import type { AuthUser } from "./lib/types";
+import {
+  checkGithubUpdate,
+  dismissUpdateVersion,
+  isUpdateDismissed,
+  type UpdateReleaseInfo,
+} from "./lib/updates";
+import type { AuthUser, PublicSettings } from "./lib/types";
 import { Button } from "./components/ui/Button";
+import { ConfirmModal } from "./components/ui/ConfirmModal";
 import { StateView } from "./components/ui/StateView";
 import { StatusBadge } from "./components/ui/StatusBadge";
+import { NavbarClock } from "./components/NavbarClock";
 import { LoginView } from "./features/auth/LoginView";
 import { DashboardView } from "./features/dashboard/DashboardView";
 import { DockerView } from "./features/docker/DockerView";
 import { FilesView } from "./features/files/FilesView";
+import { SettingsView } from "./features/settings/SettingsView";
 
-type TabId = "dashboard" | "docker" | "files";
+type TabId = "dashboard" | "docker" | "files" | "settings";
 
 const NAV_ITEMS: { id: TabId; label: string; title: string; icon: typeof Activity }[] = [
   { id: "dashboard", label: "Dashboard", title: "Dashboard Server", icon: Activity },
   { id: "docker", label: "Docker", title: "Container Docker", icon: Container },
   { id: "files", label: "Files", title: "Backup File Manager", icon: FolderArchive },
+  { id: "settings", label: "Settings", title: "Pengaturan & Sistem", icon: Settings },
 ];
 
 export default function App() {
   const [authChecked, setAuthChecked] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [activeTab, setActiveTab] = useState<TabId>("dashboard");
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+  const [logoutBusy, setLogoutBusy] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<UpdateReleaseInfo | null>(null);
+  const [bannerDismissed, setBannerDismissed] = useState(false);
   const [headerMeta, setHeaderMeta] = useState<{
     hostname: string;
     lanIp: string;
@@ -40,13 +64,61 @@ export default function App() {
       .finally(() => setAuthChecked(true));
   }, [handleUnauthorized]);
 
-  const handleLogout = async () => {
+  // Check GitHub Releases (12h browser cache) when authenticated & enabled
+  useEffect(() => {
+    if (!user || !user.check_updates) {
+      setUpdateInfo(null);
+      return;
+    }
+    let cancelled = false;
+    void checkGithubUpdate(user.repo, user.version, false).then((info) => {
+      if (cancelled || !info) return;
+      setUpdateInfo(info);
+      setBannerDismissed(isUpdateDismissed(info.latestVersion));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  const executeLogout = async () => {
+    setLogoutBusy(true);
     try {
       await apiRequest("/api/auth/logout", { method: "POST" });
     } catch {
       // Ignore logout network error
+    } finally {
+      setLogoutBusy(false);
+      setLogoutModalOpen(false);
+      setUser(null);
     }
-    setUser(null);
+  };
+
+  const handleTimezoneChange = async (tz: string) => {
+    setUser((prev) => (prev ? { ...prev, timezone: tz } : prev));
+    try {
+      const updated = await apiRequest<PublicSettings>("/api/settings/preferences", {
+        method: "PATCH",
+        body: JSON.stringify({ timezone: tz }),
+      });
+      setUser((prev) => (prev ? { ...prev, timezone: updated.timezone } : prev));
+    } catch {
+      // Revert silently on next refresh if failed
+    }
+  };
+
+  const handleSettingsSynced = (next: PublicSettings) => {
+    setUser((prev) =>
+      prev
+        ? {
+            ...prev,
+            username: next.username,
+            email: next.email,
+            timezone: next.timezone,
+            check_updates: next.check_updates,
+          }
+        : prev,
+    );
   };
 
   if (!authChecked) {
@@ -62,6 +134,7 @@ export default function App() {
   }
 
   const currentNav = NAV_ITEMS.find((item) => item.id === activeTab) ?? NAV_ITEMS[0];
+  const showUpdateBanner = Boolean(updateInfo?.hasUpdate && !bannerDismissed);
 
   return (
     <div className="min-h-dvh flex bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
@@ -79,7 +152,7 @@ export default function App() {
               PaneRust
             </span>
             <span className="block text-xs font-mono-num text-[var(--ink-secondary)] truncate">
-              {headerMeta.hostname || "home-server"}
+              v{user.version} · {headerMeta.hostname || "home-server"}
             </span>
           </div>
         </div>
@@ -87,6 +160,7 @@ export default function App() {
         <nav aria-label="Navigasi utama" className="flex-1 p-3 space-y-1">
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
             const active = activeTab === id;
+            const hasSettingsDot = id === "settings" && Boolean(updateInfo?.hasUpdate);
             return (
               <button
                 key={id}
@@ -94,14 +168,21 @@ export default function App() {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveTab(id)}
-                className={`w-full min-h-[42px] px-3 py-2 rounded-[2px] flex items-center gap-2.5 text-sm font-medium border transition-colors ${
+                className={`w-full min-h-[42px] px-3 py-2 rounded-[2px] flex items-center justify-between gap-2 text-sm font-medium border transition-colors ${
                   active
                     ? "bg-[var(--sage-soft)] text-[var(--sage-ink)] border-[#B7CEBC]"
                     : "bg-transparent text-[var(--ink-secondary)] border-transparent hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
                 }`}
               >
-                <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
-                <span>{label}</span>
+                <span className="inline-flex items-center gap-2.5">
+                  <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
+                  <span>{label}</span>
+                </span>
+                {hasSettingsDot && (
+                  <span className="text-[11px] font-mono-num px-1.5 py-0.5 rounded-[2px] bg-[var(--sage-primary)] text-white">
+                    New
+                  </span>
+                )}
               </button>
             );
           })}
@@ -117,7 +198,7 @@ export default function App() {
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => void handleLogout()}
+            onClick={() => setLogoutModalOpen(true)}
             className="w-full"
           >
             <LogOut size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -128,8 +209,8 @@ export default function App() {
 
       {/* Main Column */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Clean Compact Top Bar */}
-        <header className="sticky top-0 z-30 h-14 bg-[var(--bg-surface)] border-b border-[var(--border-subtle)] px-4 sm:px-6 flex items-center justify-between gap-3">
+        {/* Clean Compact Top Bar with Live Date & Clock */}
+        <header className="sticky top-0 z-30 min-h-14 py-2 bg-[var(--bg-surface)] border-b border-[var(--border-subtle)] px-4 sm:px-6 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <span
               aria-hidden="true"
@@ -143,6 +224,10 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <NavbarClock
+              timezone={user.timezone}
+              onChangeTimezone={(tz) => void handleTimezoneChange(tz)}
+            />
             {headerMeta.batteryPercent !== null && (
               <StatusBadge tone="sage">
                 <Battery size={13} strokeWidth={1.75} aria-hidden="true" />
@@ -152,21 +237,65 @@ export default function App() {
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => void handleLogout()}
-              className="md:hidden"
+              onClick={() => setLogoutModalOpen(true)}
+              className="md:hidden !px-2"
               aria-label="Keluar"
             >
               <LogOut size={15} strokeWidth={1.75} aria-hidden="true" />
-              <span className="hidden sm:inline">Keluar</span>
             </Button>
           </div>
         </header>
 
-        {/* Main Content Area (bottom padding reserves space for mobile bottom nav) */}
-        <main className="flex-1 w-full max-w-[1120px] mx-auto px-4 sm:px-6 py-5 pb-24 md:pb-8">
+        {/* Main Content Area */}
+        <main className="flex-1 w-full max-w-[1120px] mx-auto px-4 sm:px-6 py-5 pb-24 md:pb-8 space-y-4">
+          {showUpdateBanner && updateInfo && (
+            <div
+              role="status"
+              className="px-4 py-3 bg-[var(--sage-soft)] border border-[#B7CEBC] rounded-[4px] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--sage-ink)]"
+            >
+              <div className="flex items-center gap-2 flex-wrap">
+                <ArrowUpCircle size={15} strokeWidth={1.75} aria-hidden="true" />
+                <span>
+                  Pembaruan <strong>PaneRust v{updateInfo.latestVersion}</strong> tersedia (aktif:
+                  v{user.version}). Konfigurasi kamu tetap aman saat update.
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => setActiveTab("settings")}
+                >
+                  Lihat Cara Update
+                </Button>
+                <button
+                  type="button"
+                  aria-label="Tutup notifikasi update"
+                  onClick={() => {
+                    dismissUpdateVersion(updateInfo.latestVersion);
+                    setBannerDismissed(true);
+                  }}
+                  className="btn btn-ghost btn-sm !min-h-[36px] !px-2"
+                >
+                  <X size={14} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          )}
+
           {activeTab === "dashboard" && <DashboardView onHeaderMeta={setHeaderMeta} />}
           {activeTab === "docker" && <DockerView />}
           {activeTab === "files" && <FilesView />}
+          {activeTab === "settings" && (
+            <SettingsView
+              onSettingsSynced={handleSettingsSynced}
+              updateInfo={updateInfo}
+              onUpdateChecked={(info) => {
+                setUpdateInfo(info);
+                if (info) setBannerDismissed(false);
+              }}
+            />
+          )}
         </main>
       </div>
 
@@ -175,7 +304,7 @@ export default function App() {
         aria-label="Navigasi mobile"
         className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[var(--bg-surface)] border-t border-[var(--border-subtle)] pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="grid grid-cols-3">
+        <div className="grid grid-cols-4">
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
             const active = activeTab === id;
             return (
@@ -198,6 +327,18 @@ export default function App() {
           })}
         </div>
       </nav>
+
+      {/* Logout Confirmation Modal */}
+      <ConfirmModal
+        open={logoutModalOpen}
+        title="Keluar dari PaneRust?"
+        description="Sesi login kamu di browser ini akan diakhiri dan kamu perlu memasukkan username/email serta password lagi untuk masuk."
+        confirmLabel="Ya, Keluar"
+        danger
+        busy={logoutBusy}
+        onConfirm={() => void executeLogout()}
+        onClose={() => setLogoutModalOpen(false)}
+      />
     </div>
   );
 }
