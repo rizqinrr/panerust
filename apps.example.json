@@ -4,13 +4,23 @@
       "name": "Immich",
       "description": "Photo & video backup",
       "url": "http://192.168.10.10:2283",
-      "tag": "Media"
+      "tag": "Media",
+      "containers": [
+        "immich_server",
+        "immich_machine_learning",
+        "immich_postgres",
+        "immich_redis"
+      ]
     },
     {
       "name": "Bot WA",
       "description": "WhatsApp automation service",
       "url": "http://192.168.10.10:3456",
-      "tag": "Automation"
+      "tag": "Automation",
+      "containers": [
+        "bot_wa",
+        "bot-wa"
+      ]
     }
   ],
   "protected_containers": [
