@@ -42,7 +42,9 @@ pub struct SystemStats {
     pub cpu_cores: usize,
     pub load_avg: [f64; 3],
     pub cpu_temp_c: Option<f32>,
+    pub cpu_temp_max_c: Option<f32>,
     pub memory_used_bytes: u64,
+    pub memory_available_bytes: u64,
     pub memory_total_bytes: u64,
     pub memory_used_percent: f32,
     pub swap_used_bytes: u64,
@@ -67,6 +69,7 @@ struct MonitorInner {
     components: Components,
     last_refresh: Instant,
     cached: Option<SystemStats>,
+    peak_cpu_temp_c: Option<f32>,
 }
 
 /// Deep module owning `sysinfo` handles with minimum-interval caching.
@@ -90,6 +93,7 @@ impl SystemMonitor {
                 components,
                 last_refresh: Instant::now() - Duration::from_secs(10),
                 cached: None,
+                peak_cpu_temp_c: None,
             }),
         }
     }
@@ -111,6 +115,7 @@ impl SystemMonitor {
         let load = System::load_average().ok();
         let mem_total = guard.system.total_memory();
         let mem_used = guard.system.used_memory();
+        let mem_avail = guard.system.available_memory();
         let mem_pct = if mem_total > 0 {
             (mem_used as f64 / mem_total as f64 * 100.0) as f32
         } else {
@@ -118,6 +123,9 @@ impl SystemMonitor {
         };
 
         let cpu_temp_c = pick_cpu_temp(&guard.components);
+        if let Some(t) = cpu_temp_c {
+            guard.peak_cpu_temp_c = Some(guard.peak_cpu_temp_c.map_or(t, |prev| prev.max(t)));
+        }
         let disks = collect_physical_disks(&guard.disks);
 
         let stats = SystemStats {
@@ -131,7 +139,9 @@ impl SystemMonitor {
                 None => [0.0, 0.0, 0.0],
             },
             cpu_temp_c: cpu_temp_c.map(round1),
+            cpu_temp_max_c: guard.peak_cpu_temp_c.map(round1),
             memory_used_bytes: mem_used,
+            memory_available_bytes: mem_avail,
             memory_total_bytes: mem_total,
             memory_used_percent: round1(mem_pct),
             swap_used_bytes: guard.system.used_swap(),
