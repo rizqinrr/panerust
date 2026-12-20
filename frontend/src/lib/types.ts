@@ -21,7 +21,9 @@ export interface SystemStats {
   cpu_cores: number;
   load_avg: [number, number, number];
   cpu_temp_c: number | null;
+  cpu_temp_max_c: number | null;
   memory_used_bytes: number;
+  memory_available_bytes: number;
   memory_total_bytes: number;
   memory_used_percent: number;
   swap_used_bytes: number;
@@ -34,6 +36,20 @@ export interface AppLink {
   description: string;
   url: string;
   tag: string;
+  containers?: string[];
+}
+
+export interface AppResourceUsage {
+  matched_containers: number;
+  running_containers: number;
+  cpu_percent: number;
+  memory_used_bytes: number;
+  memory_percent_of_host: number;
+}
+
+export interface AppsUsageResponse {
+  docker_available: boolean;
+  usage: Record<string, AppResourceUsage>;
 }
 
 export interface AppsConfig {
