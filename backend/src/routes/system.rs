@@ -8,6 +8,7 @@ use serde::Deserialize;
 use crate::{
     auth::RequireAuth,
     config::{AppsConfig, load_apps_config},
+    docker::AppsUsageResponse,
     error::AppError,
     power::PowerResult,
     state::AppState,
@@ -24,6 +25,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/stats", get(stats))
         .route("/apps", get(apps))
+        .route("/apps/usage", get(apps_usage))
         .route("/power", post(power_action))
 }
 
@@ -33,6 +35,12 @@ async fn stats(_auth: RequireAuth, State(state): State<AppState>) -> Json<System
 
 async fn apps(_auth: RequireAuth, State(state): State<AppState>) -> Json<AppsConfig> {
     Json(load_apps_config(&state.config.apps_config_path))
+}
+
+async fn apps_usage(_auth: RequireAuth, State(state): State<AppState>) -> Json<AppsUsageResponse> {
+    let apps_cfg = load_apps_config(&state.config.apps_config_path);
+    let host_mem = state.system.snapshot().memory_total_bytes;
+    Json(state.docker.apps_usage(&apps_cfg.apps, host_mem).await)
 }
 
 async fn power_action(
