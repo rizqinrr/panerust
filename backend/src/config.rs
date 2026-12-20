@@ -34,6 +34,9 @@ pub struct AppLink {
     pub url: String,
     #[serde(default)]
     pub tag: String,
+    /// Optional container names or prefixes belonging to this app (for live CPU/RAM metrics).
+    #[serde(default)]
+    pub containers: Vec<String>,
 }
 
 impl AppConfig {
