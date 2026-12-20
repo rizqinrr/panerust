@@ -570,30 +570,36 @@
                 role="tab"
                 class="qs-tab is-active"
                 aria-selected="true"
-                data-qs-target="qs-local"
+                data-qs-target="qs-install"
               >
-                Build &amp; Run Locally
+                1-Line Install (Linux)
               </button>
               <button
                 type="button"
                 role="tab"
                 class="qs-tab"
                 aria-selected="false"
-                data-qs-target="qs-lenovo"
+                data-qs-target="qs-local"
               >
-                Deploy Non-Root systemd
+                Build from Source
               </button>
             </div>
           </div>
 
           <div class="code-card" data-reveal data-delay="1">
             <div class="code-card-head">
-              <span id="qs-filename" class="mono">bash · build &amp; run</span>
+              <span id="qs-filename" class="mono">bash · 1-line installer</span>
               <button type="button" id="qs-copy-btn" class="btn btn-secondary btn-xs">
                 Copy Commands
               </button>
             </div>
-            <pre id="qs-local" class="code-block mono">git clone https://github.com/rizqinrr/panerust.git
+            <pre id="qs-install" class="code-block mono"># Install latest release binary, systemd service, &amp; interactive password setup
+curl -fsSL https://raw.githubusercontent.com/rizqinrr/panerust/main/deploy/install.sh | sudo bash
+
+# Later, upgrade safely without touching .env, settings.json, or apps.json:
+sudo /opt/panerust/update.sh</pre>
+
+            <pre id="qs-local" class="code-block mono" hidden>git clone https://github.com/rizqinrr/panerust.git
 cd panerust
 cp .env.example .env &amp;&amp; cp apps.example.json apps.json
 
@@ -603,15 +609,6 @@ cp .env.example .env &amp;&amp; cp apps.example.json apps.json
 ./backend/target/release/panerust hash-password
 # Paste ADMIN_PASSWORD_HASH into .env, then run:
 ./backend/target/release/panerust</pre>
-
-            <pre id="qs-lenovo" class="code-block mono" hidden># 1. One-time non-root setup on the Linux host (udev + sudoers + systemd)
-sudo ./deploy/setup-lenovo.sh
-
-# 2. Build and deploy from your dev machine
-./deploy/deploy.sh
-
-# 3. Verify service status and memory footprint
-systemctl status panerust</pre>
           </div>
         </div>
       </section>
