@@ -48,34 +48,45 @@ struct StatsCache {
     items: HashMap<String, ContainerStat>,
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct AppResourceUsage {
+    pub matched_containers: usize,
+    pub running_containers: usize,
+    pub cpu_percent: f64,
+    pub memory_used_bytes: u64,
+    pub memory_percent_of_host: f64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct AppsUsageResponse {
+    pub docker_available: bool,
+    pub usage: HashMap<String, AppResourceUsage>,
+}
+
 /// Deep module wrapping `bollard` (`pipe`-only) with stats caching and log stream capping.
 pub struct DockerService {
-    client: Option<Docker>,
     stats_cache: Mutex<Option<StatsCache>>,
     log_semaphore: Arc<Semaphore>,
 }
 
 impl DockerService {
     pub fn new() -> Self {
-        let client = match Docker::connect_with_socket_defaults() {
-            Ok(d) => Some(d),
-            Err(err) => {
-                tracing::warn!(%err, "Docker socket unavailable at startup");
-                None
-            }
-        };
         Self {
-            client,
             stats_cache: Mutex::new(None),
             log_semaphore: Arc::new(Semaphore::new(MAX_CONCURRENT_LOG_STREAMS)),
         }
     }
 
-    fn client(&self) -> Result<&Docker, AppError> {
-        self.client.as_ref().ok_or_else(|| {
-            AppError::ServiceUnavailable(
-                "Docker daemon tidak dapat dihubungi melalui /var/run/docker.sock".to_string(),
-            )
+    fn client(&self) -> Result<Docker, AppError> {
+        if !std::path::Path::new("/var/run/docker.sock").exists() {
+            return Err(AppError::ServiceUnavailable(
+                "Docker daemon sedang mati (/var/run/docker.sock tidak ditemukan).".to_string(),
+            ));
+        }
+        Docker::connect_with_socket_defaults().map_err(|e| {
+            AppError::ServiceUnavailable(format!(
+                "Docker daemon tidak dapat dihubungi melalui /var/run/docker.sock: {e}"
+            ))
         })
     }
 
@@ -155,7 +166,7 @@ impl DockerService {
             }
         }
 
-        let docker = self.client()?.clone();
+        let docker = self.client()?;
         let opts = ListContainersOptionsBuilder::default().all(false).build();
         let running = docker.list_containers(Some(opts)).await.map_err(|e| {
             AppError::ServiceUnavailable(format!("Gagal mengambil container aktif: {e}"))
@@ -243,7 +254,7 @@ impl DockerService {
         ),
         AppError,
     > {
-        let docker = self.client()?.clone();
+        let docker = self.client()?;
         let permit = self.log_semaphore.clone().try_acquire_owned().map_err(|_| {
             AppError::TooManyRequests {
                 message: "Maksimal 2 live logs aktif bersamaan. Tutup jendela log lain dulu."
@@ -274,6 +285,79 @@ impl DockerService {
         });
 
         Ok((permit, stream))
+    }
+
+    /// Aggregate live CPU and RAM usage per app configured in `apps.json`.
+    /// Returns `docker_available: false` cleanly instead of 503 when Docker is offline.
+    pub async fn apps_usage(
+        &self,
+        apps: &[crate::config::AppLink],
+        host_total_memory_bytes: u64,
+    ) -> AppsUsageResponse {
+        let Ok(containers) = self.list_containers(&[]).await else {
+            return AppsUsageResponse {
+                docker_available: false,
+                usage: HashMap::new(),
+            };
+        };
+
+        let stats_map = self.get_stats_cached().await.unwrap_or_default();
+        let mut usage = HashMap::new();
+
+        for app in apps {
+            let matchers: Vec<String> = if app.containers.is_empty() {
+                let slug = app.name.to_lowercase().replace(' ', "_");
+                let slug_dash = app.name.to_lowercase().replace(' ', "-");
+                vec![slug, slug_dash]
+            } else {
+                app.containers.iter().map(|s| s.to_lowercase()).collect()
+            };
+
+            let mut matched = 0usize;
+            let mut running = 0usize;
+            let mut total_cpu = 0.0f64;
+            let mut total_mem = 0u64;
+
+            for c in &containers {
+                let cname = c.name.to_lowercase();
+                let is_match = matchers
+                    .iter()
+                    .any(|m| cname == *m || cname.starts_with(m) || cname.contains(m));
+                if !is_match {
+                    continue;
+                }
+                matched += 1;
+                if c.state == "running" {
+                    running += 1;
+                    if let Some(st) = stats_map.get(&c.id) {
+                        total_cpu += st.cpu_percent;
+                        total_mem = total_mem.saturating_add(st.memory_used_bytes);
+                    }
+                }
+            }
+
+            let mem_pct = if host_total_memory_bytes > 0 {
+                ((total_mem as f64 / host_total_memory_bytes as f64) * 1000.0).round() / 10.0
+            } else {
+                0.0
+            };
+
+            usage.insert(
+                app.name.clone(),
+                AppResourceUsage {
+                    matched_containers: matched,
+                    running_containers: running,
+                    cpu_percent: (total_cpu * 10.0).round() / 10.0,
+                    memory_used_bytes: total_mem,
+                    memory_percent_of_host: mem_pct,
+                },
+            );
+        }
+
+        AppsUsageResponse {
+            docker_available: true,
+            usage,
+        }
     }
 }
 
