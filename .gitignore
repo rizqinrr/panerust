@@ -1,6 +1,8 @@
-# Environment & secrets
+# Environment & local runtime data
 .env
 *.local
+apps.json
+/storage/
 
 # Rust
 /backend/target/
