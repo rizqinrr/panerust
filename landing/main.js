@@ -250,11 +250,11 @@
   const qsTabs = Array.from(document.querySelectorAll(".qs-tab"));
   const qsFilename = document.getElementById("qs-filename");
   const qsCopyBtn = document.getElementById("qs-copy-btn");
-  let activePreId = "qs-local";
+  let activePreId = "qs-install";
 
   qsTabs.forEach((tab) => {
     tab.addEventListener("click", () => {
-      const targetId = tab.getAttribute("data-qs-target") || "qs-local";
+      const targetId = tab.getAttribute("data-qs-target") || "qs-install";
       activePreId = targetId;
 
       qsTabs.forEach((t) => {
@@ -263,14 +263,14 @@
         t.setAttribute("aria-selected", String(active));
       });
 
-      ["qs-local", "qs-lenovo"].forEach((id) => {
+      ["qs-install", "qs-local"].forEach((id) => {
         const pre = document.getElementById(id);
         if (pre) pre.hidden = id !== targetId;
       });
 
       if (qsFilename) {
         qsFilename.textContent =
-          targetId === "qs-local" ? "bash · build & run" : "bash · deploy non-root systemd";
+          targetId === "qs-install" ? "bash · 1-line installer" : "bash · build from source";
       }
     });
   });
