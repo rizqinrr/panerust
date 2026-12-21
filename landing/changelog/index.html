@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta
+      name="description"
+      content="PaneRust Changelog: release notes, improvements, and bug fixes across versions."
+    />
+    <title>PaneRust Changelog</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../styles.css" />
+  </head>
+  <body>
+    <a href="#changelog-main" class="skip-link">Skip to changelog</a>
+
+    <header class="site-header">
+      <div class="wrap header-inner">
+        <a href="../" class="brand-mark">
+          <span class="brand-square" aria-hidden="true">PR</span>
+          <span class="brand-name">PaneRust Changelog</span>
+        </a>
+
+        <nav class="primary-nav" aria-label="Changelog navigation">
+          <a href="../" class="nav-link">Home</a>
+          <a href="../docs/" class="nav-link">Docs</a>
+          <a
+            href="https://github.com/rizqinrr/panerust/releases"
+            target="_blank"
+            rel="noreferrer"
+            class="btn btn-primary btn-sm"
+          >
+            GitHub Releases
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="changelog-main" class="wrap" style="padding: 40px 20px 72px; max-width: 820px;">
+      <section class="section" style="padding-top: 0;">
+        <p class="eyebrow">Release History</p>
+        <h1 style="font-size: clamp(1.75rem, 3.2vw, 2.35rem); margin: 8px 0 12px;">
+          PaneRust Changelog
+        </h1>
+        <p class="lead">
+          Every release keeps the single-binary core lean while improving reliability on low-power
+          home servers and VPS nodes.
+        </p>
+
+        <article class="doc-card" style="margin-top: 28px; padding: 24px; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 4px;">
+          <h2 style="margin-top: 0;">v0.1.2 (2026-12-28)</h2>
+          <ul>
+            <li><strong>Self-telemetry:</strong> Live PaneRust RAM &amp; CPU readout in Dashboard and Sidebar footer.</li>
+            <li><strong>1-Click Update Modal:</strong> Animated check button, status modal, and 1-click updater via scoped sudoers.</li>
+            <li><strong>Official Plugin Catalog:</strong> 1-click SHA256-verified install/uninstall for <code>alerts-demo</code> and <code>http-monitor</code>, plus manual terminal commands.</li>
+            <li><strong>Docker <code>panerust.*</code> Labels:</strong> Auto-Detect Docker reads <code>panerust.name</code>, <code>panerust.url</code>, <code>panerust.description</code>, <code>panerust.tag</code>, and <code>panerust.protected</code>.</li>
+            <li><strong>VPS Battery Fix &amp; Persistent Sidebar IP:</strong> Hides battery UI on battery-less VPS hosts and keeps sidebar IP/meta across page refreshes.</li>
+          </ul>
+        </article>
+
+        <article class="doc-card" style="margin-top: 20px; padding: 24px; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 4px;">
+          <h2 style="margin-top: 0;">v0.1.1 (2026-12-28)</h2>
+          <ul>
+            <li>Universal 1-line installer with default <code>admin</code> / <code>admin</code> credentials and public IP detection.</li>
+            <li>Interactive <code>uninstall.sh</code> with 2-step confirmation and <code>--purge</code> support.</li>
+            <li>Dedicated GitHub Pages documentation site at <code>/docs/</code>.</li>
+            <li>Auto-detected systemd service user in <code>update.sh</code> and lazy Docker socket handling.</li>
+          </ul>
+        </article>
+
+        <article class="doc-card" style="margin-top: 20px; padding: 24px; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 4px;">
+          <h2 style="margin-top: 0;">v0.1.0 (2026-12-27)</h2>
+          <ul>
+            <li>Initial public release: single-binary Rust + Axum + React control panel.</li>
+            <li>System telemetry, Lenovo <code>ideapad_acpi</code> 60% battery conservation mode, Docker controls &amp; SSE logs, File Vault backup manager, and opt-in plugin host.</li>
+          </ul>
+        </article>
+      </section>
+    </main>
+  </body>
+</html>
