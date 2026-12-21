@@ -25,19 +25,6 @@ export function DockerView() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [logsTarget, setLogsTarget] = useState<ContainerInfo | null>(null);
 
-  const fetchContainers = useCallback(async (isInitial = false) => {
-    if (isInitial) setLoading(true);
-    try {
-      const list = await apiRequest<ContainerInfo[]>("/api/docker/containers");
-      setContainers(list);
-      setError(null);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Gagal memuat daftar container Docker.");
-    } finally {
-      if (isInitial) setLoading(false);
-    }
-  }, []);
-
   const fetchStats = useCallback(async () => {
     try {
       const stats = await apiRequest<Record<string, ContainerStat>>("/api/docker/stats");
@@ -47,17 +34,33 @@ export function DockerView() {
     }
   }, []);
 
+  const fetchContainers = useCallback(
+    async (isInitial = false) => {
+      if (isInitial) setLoading(true);
+      try {
+        const list = await apiRequest<ContainerInfo[]>("/api/docker/containers");
+        setContainers(list);
+        setError(null);
+        // Only query stats when Docker daemon is reachable (avoids 503 spam)
+        void fetchStats();
+      } catch (err) {
+        setError(err instanceof ApiError ? err.message : "Gagal memuat daftar container Docker.");
+      } finally {
+        if (isInitial) setLoading(false);
+      }
+    },
+    [fetchStats],
+  );
+
   useEffect(() => {
     void fetchContainers(true);
-    void fetchStats();
     const id = window.setInterval(() => {
       if (document.visibilityState === "visible") {
         void fetchContainers(false);
-        void fetchStats();
       }
     }, 5000);
     return () => window.clearInterval(id);
-  }, [fetchContainers, fetchStats]);
+  }, [fetchContainers]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -102,7 +105,7 @@ export function DockerView() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 flex-wrap">
-          <h1 className="text-lg font-semibold text-[var(--ink-primary)]">Container Docker</h1>
+          <h2 className="text-sm font-semibold text-[var(--ink-secondary)]">Daftar Container</h2>
           {!loading && !error && (
             <StatusBadge tone="sage">
               <span className="font-mono-num">
