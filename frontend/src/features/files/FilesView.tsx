@@ -223,7 +223,7 @@ export function FilesView() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 flex-wrap">
-          <h1 className="text-lg font-semibold text-[var(--ink-primary)]">Backup File Manager</h1>
+          <h2 className="text-sm font-semibold text-[var(--ink-secondary)]">Direktori Backup</h2>
           {data && (
             <StatusBadge tone={lowDisk ? "rust" : "sage"}>
               <HardDrive size={13} strokeWidth={1.75} aria-hidden="true" />
