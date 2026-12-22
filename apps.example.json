@@ -1,0 +1,21 @@
+{
+  "apps": [
+    {
+      "name": "Immich",
+      "description": "Photo & video backup",
+      "url": "http://192.168.10.10:2283",
+      "tag": "Media"
+    },
+    {
+      "name": "Bot WA",
+      "description": "WhatsApp automation service",
+      "url": "http://192.168.10.10:3456",
+      "tag": "Automation"
+    }
+  ],
+  "protected_containers": [
+    "immich_postgres",
+    "immich_server",
+    "immich_redis"
+  ]
+}
