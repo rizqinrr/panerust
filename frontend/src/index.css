@@ -1,0 +1,237 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("/fonts/ibm-plex-sans-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("/fonts/ibm-plex-sans-latin-500-normal.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("/fonts/ibm-plex-sans-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/fonts/ibm-plex-mono-latin-500-normal.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --bg-canvas: #F6F7F4;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #EEF1EB;
+  --border-subtle: #C8D0C4;
+  --border-strong: #6F7F6B;
+  --ink-primary: #182019;
+  --ink-secondary: #4B574C;
+
+  --sage-primary: #3D6348;
+  --sage-hover: #2F5039;
+  --sage-active: #243F2C;
+  --sage-soft: #E4EDE6;
+  --sage-ink: #254830;
+
+  --rust-primary: #A8431E;
+  --rust-hover: #8C3515;
+  --rust-active: #6F280F;
+  --rust-soft: #FBECE6;
+  --rust-ink: #863012;
+
+  --amber-soft: #FDF4E3;
+  --amber-ink: #7A4B08;
+}
+
+@layer base {
+  html {
+    font-family: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+  }
+
+  .font-mono-num {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Accessible interaction affordances (antislop R-39, R-32) */
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  label[for],
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="switch"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--sage-hover);
+    outline-offset: 2px;
+  }
+}
+
+/* Tactile square buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.5rem 0.875rem;
+  border-radius: 2px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25;
+  transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease, transform 120ms ease;
+  user-select: none;
+}
+
+.btn-sm {
+  min-height: 36px;
+  padding: 0.375rem 0.75rem;
+  font-size: 0.8125rem;
+}
+
+@media (max-width: 639px) {
+  .btn-sm {
+    min-height: 44px;
+    padding: 0.5rem 0.75rem;
+  }
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  transform: none !important;
+}
+
+.btn-primary {
+  background-color: var(--sage-primary);
+  color: #FFFFFF;
+  border: 1px solid #243F2C;
+  box-shadow: 0 2px 0 #1C3223;
+}
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--sage-hover);
+}
+.btn-primary:active:not(:disabled) {
+  background-color: var(--sage-active);
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #1C3223;
+}
+
+.btn-secondary {
+  background-color: var(--bg-surface);
+  color: var(--ink-primary);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 2px 0 #C8D0C4;
+}
+.btn-secondary:hover:not(:disabled) {
+  background-color: var(--bg-subtle);
+  border-color: var(--sage-primary);
+}
+.btn-secondary:active:not(:disabled) {
+  background-color: var(--sage-soft);
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #C8D0C4;
+}
+
+.btn-danger {
+  background-color: var(--rust-primary);
+  color: #FFFFFF;
+  border: 1px solid #6F280F;
+  box-shadow: 0 2px 0 #591F0B;
+}
+.btn-danger:hover:not(:disabled) {
+  background-color: var(--rust-hover);
+}
+.btn-danger:active:not(:disabled) {
+  background-color: var(--rust-active);
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #591F0B;
+}
+
+.btn-ghost {
+  background-color: transparent;
+  color: var(--ink-secondary);
+  border: 1px solid transparent;
+}
+.btn-ghost:hover:not(:disabled) {
+  background-color: var(--bg-subtle);
+  border-color: var(--border-subtle);
+  color: var(--ink-primary);
+}
+.btn-ghost:active:not(:disabled) {
+  background-color: var(--sage-soft);
+  color: var(--sage-ink);
+}
+
+.app-link-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  box-shadow: 0 2px 0 #DDE3DA;
+  transition: border-color 120ms ease, background-color 120ms ease, transform 120ms ease;
+}
+.app-link-card:hover {
+  border-color: var(--sage-primary);
+  background-color: #FAFBF9;
+  transform: translateY(-1px);
+}
+.app-link-card:active {
+  transform: translateY(0);
+  border-color: var(--sage-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .app-link-card {
+    transition: background-color 120ms ease, border-color 120ms ease;
+  }
+  .btn:active:not(:disabled),
+  .app-link-card:hover,
+  .app-link-card:active {
+    transform: none !important;
+  }
+}
