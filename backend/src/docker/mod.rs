@@ -1,0 +1,334 @@
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+    time::{Duration, Instant},
+};
+
+use bollard::{
+    Docker,
+    container::LogOutput,
+    query_parameters::{
+        ListContainersOptionsBuilder, LogsOptionsBuilder, RestartContainerOptionsBuilder,
+        StatsOptionsBuilder, StopContainerOptionsBuilder,
+    },
+};
+use futures_util::{Stream, StreamExt, stream};
+use serde::Serialize;
+use tokio::sync::{Mutex, OwnedSemaphorePermit, Semaphore};
+
+use crate::error::AppError;
+
+const STATS_CACHE_TTL: Duration = Duration::from_secs(4);
+const MAX_CONCURRENT_LOG_STREAMS: usize = 2;
+const MAX_CONCURRENT_STATS_CALLS: usize = 3;
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ContainerInfo {
+    pub id: String,
+    pub short_id: String,
+    pub name: String,
+    pub image: String,
+    pub state: String,
+    pub status: String,
+    pub ports: Vec<String>,
+    pub protected: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ContainerStat {
+    pub id: String,
+    pub cpu_percent: f64,
+    pub memory_used_bytes: u64,
+    pub memory_limit_bytes: u64,
+    pub memory_percent: f64,
+}
+
+struct StatsCache {
+    fetched_at: Instant,
+    items: HashMap<String, ContainerStat>,
+}
+
+/// Deep module wrapping `bollard` (`pipe`-only) with stats caching and log stream capping.
+pub struct DockerService {
+    client: Option<Docker>,
+    stats_cache: Mutex<Option<StatsCache>>,
+    log_semaphore: Arc<Semaphore>,
+}
+
+impl DockerService {
+    pub fn new() -> Self {
+        let client = match Docker::connect_with_socket_defaults() {
+            Ok(d) => Some(d),
+            Err(err) => {
+                tracing::warn!(%err, "Docker socket unavailable at startup");
+                None
+            }
+        };
+        Self {
+            client,
+            stats_cache: Mutex::new(None),
+            log_semaphore: Arc::new(Semaphore::new(MAX_CONCURRENT_LOG_STREAMS)),
+        }
+    }
+
+    fn client(&self) -> Result<&Docker, AppError> {
+        self.client.as_ref().ok_or_else(|| {
+            AppError::ServiceUnavailable(
+                "Docker daemon tidak dapat dihubungi melalui /var/run/docker.sock".to_string(),
+            )
+        })
+    }
+
+    pub async fn list_containers(
+        &self,
+        protected_names: &[String],
+    ) -> Result<Vec<ContainerInfo>, AppError> {
+        let docker = self.client()?;
+        let protected_set: HashSet<&str> = protected_names.iter().map(String::as_str).collect();
+
+        let opts = ListContainersOptionsBuilder::default().all(true).build();
+        let summaries = docker.list_containers(Some(opts)).await.map_err(|e| {
+            AppError::ServiceUnavailable(format!("Gagal mengambil daftar container Docker: {e}"))
+        })?;
+
+        let mut list: Vec<ContainerInfo> = summaries
+            .into_iter()
+            .map(|c| {
+                let id = c.id.unwrap_or_default();
+                let short_id: String = id.chars().take(12).collect();
+                let name = c
+                    .names
+                    .and_then(|mut n| n.drain(..).next())
+                    .map(|n| n.trim_start_matches('/').to_string())
+                    .unwrap_or_else(|| short_id.clone());
+                let image = c.image.unwrap_or_else(|| "-".to_string());
+                let state = c
+                    .state
+                    .map(|s| s.to_string().to_lowercase())
+                    .unwrap_or_else(|| "unknown".to_string());
+                let status = c.status.unwrap_or_else(|| state.clone());
+                let mut seen_ports = HashSet::new();
+                let mut ports = Vec::new();
+                for p in c.ports.unwrap_or_default() {
+                    let label = match p.public_port {
+                        Some(pub_port) => {
+                            format!("{}:{}->{}", p.ip.unwrap_or_default(), pub_port, p.private_port)
+                                .trim_start_matches(':')
+                                .to_string()
+                        }
+                        None => format!(
+                            "{}/{}",
+                            p.private_port,
+                            p.typ.map(|t| t.to_string()).unwrap_or_else(|| "tcp".to_string())
+                        ),
+                    };
+                    if seen_ports.insert(label.clone()) {
+                        ports.push(label);
+                    }
+                }
+                let protected = protected_set.contains(name.as_str());
+
+                ContainerInfo {
+                    id,
+                    short_id,
+                    name,
+                    image,
+                    state,
+                    status,
+                    ports,
+                    protected,
+                }
+            })
+            .collect();
+
+        list.sort_by(|a, b| a.name.cmp(&b.name));
+        Ok(list)
+    }
+
+    pub async fn get_stats_cached(&self) -> Result<HashMap<String, ContainerStat>, AppError> {
+        {
+            let guard = self.stats_cache.lock().await;
+            if let Some(ref cache) = *guard {
+                if cache.fetched_at.elapsed() < STATS_CACHE_TTL {
+                    return Ok(cache.items.clone());
+                }
+            }
+        }
+
+        let docker = self.client()?.clone();
+        let opts = ListContainersOptionsBuilder::default().all(false).build();
+        let running = docker.list_containers(Some(opts)).await.map_err(|e| {
+            AppError::ServiceUnavailable(format!("Gagal mengambil container aktif: {e}"))
+        })?;
+
+        let ids: Vec<String> = running.into_iter().filter_map(|c| c.id).collect();
+        let sem = Arc::new(Semaphore::new(MAX_CONCURRENT_STATS_CALLS));
+
+        let results: Vec<Option<ContainerStat>> = stream::iter(ids)
+            .map(|id| {
+                let docker = docker.clone();
+                let sem = sem.clone();
+                async move {
+                    let _permit = sem.acquire().await.ok()?;
+                    let stats_opts = StatsOptionsBuilder::default()
+                        .stream(false)
+                        .one_shot(true)
+                        .build();
+                    let mut st = docker.stats(&id, Some(stats_opts));
+                    let item = st.next().await?.ok()?;
+                    Some(compute_stat(id, item))
+                }
+            })
+            .buffer_unordered(MAX_CONCURRENT_STATS_CALLS)
+            .collect()
+            .await;
+
+        let mut map = HashMap::new();
+        for stat in results.into_iter().flatten() {
+            map.insert(stat.id.clone(), stat);
+        }
+
+        let mut guard = self.stats_cache.lock().await;
+        *guard = Some(StatsCache {
+            fetched_at: Instant::now(),
+            items: map.clone(),
+        });
+        Ok(map)
+    }
+
+    pub async fn perform_action(&self, id: &str, action: &str) -> Result<(), AppError> {
+        let docker = self.client()?;
+        match action {
+            "start" => {
+                docker
+                    .start_container(id, None)
+                    .await
+                    .map_err(|e| AppError::BadRequest(format!("Gagal start container: {e}")))?;
+            }
+            "stop" => {
+                let opts = StopContainerOptionsBuilder::default().t(15).build();
+                docker
+                    .stop_container(id, Some(opts))
+                    .await
+                    .map_err(|e| AppError::BadRequest(format!("Gagal stop container: {e}")))?;
+            }
+            "restart" => {
+                let opts = RestartContainerOptionsBuilder::default().t(15).build();
+                docker
+                    .restart_container(id, Some(opts))
+                    .await
+                    .map_err(|e| AppError::BadRequest(format!("Gagal restart container: {e}")))?;
+            }
+            _ => {
+                return Err(AppError::BadRequest(format!(
+                    "Aksi tidak dikenali: {action}. Gunakan start, stop, atau restart."
+                )));
+            }
+        }
+
+        // Invalidate stats cache so UI reflects updated container state promptly.
+        let mut guard = self.stats_cache.lock().await;
+        *guard = None;
+        Ok(())
+    }
+
+    pub fn stream_logs(
+        &self,
+        id: &str,
+        tail: usize,
+    ) -> Result<
+        (
+            OwnedSemaphorePermit,
+            impl Stream<Item = Result<String, bollard::errors::Error>> + Send + 'static + use<>,
+        ),
+        AppError,
+    > {
+        let docker = self.client()?.clone();
+        let permit = self.log_semaphore.clone().try_acquire_owned().map_err(|_| {
+            AppError::TooManyRequests {
+                message: "Maksimal 2 live logs aktif bersamaan. Tutup jendela log lain dulu."
+                    .to_string(),
+                retry_after_secs: 5,
+            }
+        })?;
+
+        let tail_str = tail.clamp(10, 1000).to_string();
+        let opts = LogsOptionsBuilder::default()
+            .stdout(true)
+            .stderr(true)
+            .follow(true)
+            .timestamps(true)
+            .tail(&tail_str)
+            .build();
+
+        let id_owned = id.to_string();
+        let stream = docker.logs(&id_owned, Some(opts)).map(|res| {
+            res.map(|output| match output {
+                LogOutput::StdOut { message }
+                | LogOutput::StdErr { message }
+                | LogOutput::Console { message }
+                | LogOutput::StdIn { message } => {
+                    String::from_utf8_lossy(&message).trim_end_matches('\n').to_string()
+                }
+            })
+        });
+
+        Ok((permit, stream))
+    }
+}
+
+fn compute_stat(id: String, raw: bollard::models::ContainerStatsResponse) -> ContainerStat {
+    let cpu_percent = match (raw.cpu_stats.as_ref(), raw.precpu_stats.as_ref()) {
+        (Some(cpu), Some(pre)) => {
+            let cur_total = cpu
+                .cpu_usage
+                .as_ref()
+                .and_then(|u| u.total_usage)
+                .unwrap_or(0);
+            let pre_total = pre
+                .cpu_usage
+                .as_ref()
+                .and_then(|u| u.total_usage)
+                .unwrap_or(0);
+            let cur_sys = cpu.system_cpu_usage.unwrap_or(0);
+            let pre_sys = pre.system_cpu_usage.unwrap_or(0);
+            let cpu_delta = cur_total.saturating_sub(pre_total) as f64;
+            let sys_delta = cur_sys.saturating_sub(pre_sys) as f64;
+            let online = cpu.online_cpus.unwrap_or(1).max(1) as f64;
+            if sys_delta > 0.0 && cpu_delta > 0.0 {
+                ((cpu_delta / sys_delta) * online * 1000.0).round() / 10.0
+            } else {
+                0.0
+            }
+        }
+        _ => 0.0,
+    };
+
+    let (mem_used, mem_limit) = match raw.memory_stats.as_ref() {
+        Some(m) => {
+            let usage = m.usage.unwrap_or(0);
+            let cache = m
+                .stats
+                .as_ref()
+                .and_then(|s| s.get("inactive_file").or_else(|| s.get("cache")))
+                .copied()
+                .unwrap_or(0);
+            (usage.saturating_sub(cache), m.limit.unwrap_or(0))
+        }
+        None => (0, 0),
+    };
+
+    let mem_pct = if mem_limit > 0 {
+        ((mem_used as f64 / mem_limit as f64) * 1000.0).round() / 10.0
+    } else {
+        0.0
+    };
+
+    ContainerStat {
+        id,
+        cpu_percent,
+        memory_used_bytes: mem_used,
+        memory_limit_bytes: mem_limit,
+        memory_percent: mem_pct,
+    }
+}
