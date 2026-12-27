@@ -1,0 +1,70 @@
+export interface AuthUser {
+  authenticated: boolean;
+  username: string;
+}
+
+export interface DiskStat {
+  name: string;
+  mount_point: string;
+  fs_type: string;
+  total_bytes: number;
+  available_bytes: number;
+  used_bytes: number;
+  used_percent: number;
+}
+
+export interface SystemStats {
+  hostname: string;
+  lan_ip: string;
+  uptime_secs: number;
+  cpu_usage_percent: number;
+  cpu_cores: number;
+  load_avg: [number, number, number];
+  cpu_temp_c: number | null;
+  memory_used_bytes: number;
+  memory_total_bytes: number;
+  memory_used_percent: number;
+  swap_used_bytes: number;
+  swap_total_bytes: number;
+  disks: DiskStat[];
+}
+
+export interface AppLink {
+  name: string;
+  description: string;
+  url: string;
+  tag: string;
+}
+
+export interface AppsConfig {
+  apps: AppLink[];
+  protected_containers: string[];
+}
+
+export interface BatteryStatus {
+  percent: number | null;
+  status: string;
+  conservation_mode: boolean | null;
+  conservation_supported: boolean;
+  mock: boolean;
+  source: string;
+}
+
+export interface ContainerInfo {
+  id: string;
+  short_id: string;
+  name: string;
+  image: string;
+  state: string;
+  status: string;
+  ports: string[];
+  protected: boolean;
+}
+
+export interface ContainerStat {
+  id: string;
+  cpu_percent: number;
+  memory_used_bytes: number;
+  memory_limit_bytes: number;
+  memory_percent: number;
+}
