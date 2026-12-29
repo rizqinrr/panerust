@@ -3,6 +3,7 @@ mod battery;
 mod config;
 mod docker;
 mod error;
+mod files;
 mod routes;
 mod state;
 mod system;
