@@ -8,6 +8,7 @@ use crate::{
     battery::{BatteryBackend, create_battery_backend},
     config::AppConfig,
     docker::DockerService,
+    files::FileVault,
     system::SystemMonitor,
 };
 
@@ -18,6 +19,7 @@ pub struct InnerState {
     pub system: SystemMonitor,
     pub battery: Arc<dyn BatteryBackend>,
     pub docker: DockerService,
+    pub files: FileVault,
 }
 
 #[derive(Clone)]
@@ -26,6 +28,7 @@ pub struct AppState(pub Arc<InnerState>);
 impl AppState {
     pub fn new(config: AppConfig) -> Self {
         let cookie_key = derive_cookie_key(&config.session_secret);
+        let files = FileVault::new(config.data_dir.clone());
         let inner = InnerState {
             config,
             cookie_key,
@@ -33,6 +36,7 @@ impl AppState {
             system: SystemMonitor::new(),
             battery: create_battery_backend(),
             docker: DockerService::new(),
+            files,
         };
         Self(Arc::new(inner))
     }
