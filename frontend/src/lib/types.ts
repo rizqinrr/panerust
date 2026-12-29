@@ -68,3 +68,18 @@ export interface ContainerStat {
   memory_limit_bytes: number;
   memory_percent: number;
 }
+
+export interface FileEntry {
+  name: string;
+  path: string;
+  is_dir: boolean;
+  size_bytes: number;
+  modified_epoch: number;
+}
+
+export interface FileListResponse {
+  path: string;
+  free_bytes: number;
+  total_bytes: number;
+  entries: FileEntry[];
+}
