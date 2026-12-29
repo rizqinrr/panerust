@@ -8,6 +8,7 @@ import { StatusBadge } from "./components/ui/StatusBadge";
 import { LoginView } from "./features/auth/LoginView";
 import { DashboardView } from "./features/dashboard/DashboardView";
 import { DockerView } from "./features/docker/DockerView";
+import { FilesView } from "./features/files/FilesView";
 
 type TabId = "dashboard" | "docker" | "files";
 
@@ -122,13 +123,7 @@ export default function App() {
       <main className="flex-1 w-full max-w-[1120px] mx-auto px-4 py-5 pb-24 sm:pb-8">
         {activeTab === "dashboard" && <DashboardView onHeaderMeta={setHeaderMeta} />}
         {activeTab === "docker" && <DockerView />}
-        {activeTab === "files" && (
-          <StateView
-            kind="empty"
-            title="Backup File Manager (Fase 2)"
-            description="Modul upload streaming dan download Range sedang disiapkan pada fase berikutnya."
-          />
-        )}
+        {activeTab === "files" && <FilesView />}
       </main>
 
       {/* Mobile Fixed Bottom Navigation (< 640px) */}
