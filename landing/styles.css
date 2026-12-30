@@ -137,14 +137,14 @@ button:disabled {
 
 .btn-sm {
   min-height: 40px;
-  padding: 0.45rem 0.85rem;
+  padding: 0.5rem 0.9rem;
   font-size: 0.8125rem;
 }
 
 .btn-xs {
-  min-height: 36px;
-  padding: 0.35rem 0.7rem;
-  font-size: 0.75rem;
+  min-height: 38px;
+  padding: 0.5rem 0.85rem;
+  font-size: 0.78rem;
 }
 
 @media (max-width: 639px) {
@@ -222,8 +222,8 @@ button:disabled {
 .badge {
   display: inline-flex;
   align-items: center;
-  padding: 0.15rem 0.45rem;
-  font-size: 0.75rem;
+  padding: 0.25rem 0.55rem;
+  font-size: 0.78rem;
   font-weight: 500;
   border-radius: 2px;
   border: 1px solid transparent;
@@ -385,7 +385,7 @@ button:disabled {
   border-right: none;
 }
 .spec-cell dt {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--ink-secondary);
@@ -463,10 +463,11 @@ button:disabled {
 
 .preview-tab {
   min-height: 44px;
+  padding: 0.65rem 0.85rem;
   border: none;
   background: transparent;
   font-family: inherit;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   font-weight: 500;
   color: var(--ink-secondary);
   transition: color 140ms ease, background-color 140ms ease;
@@ -527,7 +528,7 @@ button:disabled {
 }
 
 .metric-sub {
-  font-size: 0.73rem;
+  font-size: 0.78rem;
   color: var(--ink-secondary);
   margin: 0;
 }
@@ -765,9 +766,9 @@ button:disabled {
 
 .module-item {
   display: grid;
-  grid-template-columns: 3rem minmax(0, 1fr) 15rem;
+  grid-template-columns: 3.25rem minmax(0, 1fr) 15rem;
   gap: 1.25rem;
-  padding: 1.5rem 0.5rem;
+  padding: 1.5rem 1rem;
   border-bottom: 1px solid var(--border-subtle);
   align-items: start;
   transition: background-color 160ms ease;
@@ -786,7 +787,7 @@ button:disabled {
   background-color: var(--sage-soft);
   border: 1px solid #B7CEBC;
   border-radius: 2px;
-  padding: 0.25rem 0.45rem;
+  padding: 0.5rem 0.65rem;
   text-align: center;
 }
 
@@ -895,40 +896,40 @@ button:disabled {
 }
 .node-title {
   font-family: "IBM Plex Sans", sans-serif;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   fill: #182019;
 }
 .node-sub {
   font-family: "IBM Plex Mono", monospace;
-  font-size: 11px;
+  font-size: 12.5px;
   fill: #4B574C;
 }
 .node-tag {
   font-family: "IBM Plex Mono", monospace;
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 500;
   fill: #254830;
 }
 .node-title-inv {
   font-family: "IBM Plex Sans", sans-serif;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   fill: #FFFFFF;
 }
 .node-sub-inv {
   font-family: "IBM Plex Mono", monospace;
-  font-size: 11px;
+  font-size: 12.5px;
   fill: #E4EDE6;
 }
 .node-chip-text {
   font-family: "IBM Plex Mono", monospace;
-  font-size: 11px;
+  font-size: 12.5px;
   fill: #FFFFFF;
 }
 .node-title-rust {
   font-family: "IBM Plex Mono", monospace;
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 500;
   fill: #863012;
 }
