@@ -4,8 +4,10 @@ mod config;
 mod docker;
 mod error;
 mod files;
+mod power;
 mod routes;
 mod state;
+mod static_assets;
 mod system;
 
 use std::net::SocketAddr;
@@ -42,6 +44,7 @@ async fn main() {
 
     let app = Router::new()
         .nest("/api", routes::api_router())
+        .fallback(static_assets::serve_spa)
         .layer(TraceLayer::new_for_http())
         .with_state(app_state);
 
