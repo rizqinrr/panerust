@@ -1,0 +1,2 @@
+# Allow non-root user `merkury` to invoke ONLY reboot and poweroff without password prompt
+merkury ALL=(root) NOPASSWD: /usr/bin/systemctl reboot, /usr/bin/systemctl poweroff
