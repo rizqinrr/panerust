@@ -8,6 +8,7 @@ import { ResourcePanel } from "./ResourcePanel";
 import { BatteryPanel } from "./BatteryPanel";
 import { DiskPanel } from "./DiskPanel";
 import { QuickAppsPanel } from "./QuickAppsPanel";
+import { PowerPanel } from "./PowerPanel";
 
 interface DashboardViewProps {
   onHeaderMeta: (meta: { hostname: string; lanIp: string; batteryPercent: number | null }) => void;
@@ -116,6 +117,8 @@ export function DashboardView({ onHeaderMeta }: DashboardViewProps) {
         {stats && <DiskPanel disks={stats.disks} />}
         {apps && <QuickAppsPanel apps={apps.apps} />}
       </div>
+
+      <PowerPanel />
     </div>
   );
 }
