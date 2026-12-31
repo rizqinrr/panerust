@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+jobs:
+  test:
+    name: Build & Test (Frontend, Backend, Daemons)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install, build, and test frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          npm test
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            backend -> target
+            daemons/proxy-manager -> target
+            daemons/app-templates -> target
+            daemons/file-share -> target
+            daemons/git-deploy -> target
+      - name: Test backend
+        working-directory: backend
+        run: cargo test
+      - name: Test proxy-manager daemon
+        working-directory: daemons/proxy-manager
+        run: cargo test
+      - name: Test app-templates daemon
+        working-directory: daemons/app-templates
+        run: cargo test
+      - name: Check deploy shell scripts
+        run: bash -n deploy/*.sh

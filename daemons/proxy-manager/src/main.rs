@@ -997,20 +997,20 @@ mod tests {
 
     #[test]
     fn dns_classification_detects_match_cloudflare_and_mismatch() {
-        let (s1, _) = classify_dns("a.example.com", &["43.157.243.48".into()], Some("43.157.243.48"));
+        let (s1, _) = classify_dns("a.example.com", &["203.0.113.10".into()], Some("203.0.113.10"));
         assert_eq!(s1, "match");
 
         let (s2, _) = classify_dns(
-            "mumeera.id",
+            "cf.example.com",
             &["104.21.45.42".into(), "172.67.209.106".into(), "2606:4700:3030::6815:2d2a".into()],
-            Some("43.157.243.48"),
+            Some("203.0.113.10"),
         );
         assert_eq!(s2, "cloudflare");
 
-        let (s3, _) = classify_dns("nurman.my.id", &["43.156.207.5".into()], Some("43.157.243.48"));
+        let (s3, _) = classify_dns("old.example.com", &["198.51.100.25".into()], Some("203.0.113.10"));
         assert_eq!(s3, "mismatch");
 
-        let (s4, _) = classify_dns("none.example.com", &[], Some("43.157.243.48"));
+        let (s4, _) = classify_dns("none.example.com", &[], Some("203.0.113.10"));
         assert_eq!(s4, "unresolvable");
     }
 

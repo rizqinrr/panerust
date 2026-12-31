@@ -2,6 +2,15 @@
 
 All notable changes to PaneRust are documented in this file.
 
+## [0.1.13] - 2026-12-31
+
+### Added
+- **Admin Recovery CLI & Login Modal**: Added `panerust reset-admin` CLI subcommand to reset admin username/password locally via SSH, plus a *Forgot username or password?* modal with one-click copy commands on the login screen.
+- **`www.` to Root Redirect (`proxy-manager` v0.1.3)**: Added `Redirect www. -> root` (`redirect_www`) option in Add/Edit Domain so Caddy automatically serves a permanent 301 redirect from `www.<domain>` to `https://<domain>`.
+
+### Changed
+- **Dashboard Typography & Clean Wordmark**: Bundled `Bricolage Grotesque` locally for dashboard headings and the `PaneRust` wordmark to match the landing page, and removed the square `PR` badge from Sidebar and TopBar.
+
 ## [0.1.12] - 2026-12-30
 
 ### Added

@@ -2,6 +2,7 @@
 name = "panerust"
 version = "0.1.13"
 edition = "2024"
+license-file = "../LICENSE"
 description = "Lightweight single-binary home server control panel & backup file manager"
 
 [dependencies]

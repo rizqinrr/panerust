@@ -438,8 +438,8 @@ mod tests {
             Some("panel.example.com")
         );
         assert_eq!(
-            extract_host_from_url("http://43.157.243.48:1111").as_deref(),
-            Some("43.157.243.48")
+            extract_host_from_url("http://203.0.113.10:1111").as_deref(),
+            Some("203.0.113.10")
         );
         assert_eq!(extract_host_from_url("not-a-url"), None);
 
