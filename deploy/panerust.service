@@ -1,0 +1,28 @@
+[Unit]
+Description=PaneRust Home Server Control Panel
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=merkury
+Group=merkury
+SupplementaryGroups=docker
+WorkingDirectory=/opt/panerust
+EnvironmentFile=/opt/panerust/.env
+ExecStart=/opt/panerust/panerust
+Restart=on-failure
+RestartSec=3
+
+# Lightweight resource ceiling for Celeron N2830 (3.2 GiB RAM host)
+MemoryMax=64M
+TasksMax=64
+LimitNOFILE=4096
+
+# Hardening (NoNewPrivileges must stay false so scoped `sudo -n systemctl` works)
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=false
+
+[Install]
+WantedBy=multi-user.target
