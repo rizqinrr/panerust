@@ -1,0 +1,2 @@
+# Allow non-root user `merkury` to read/write Lenovo ideapad_acpi conservation_mode (60% battery limit)
+ACTION=="add|change", SUBSYSTEM=="platform", DRIVER=="ideapad_acpi", RUN+="/bin/sh -c 'chown merkury:merkury /sys$devpath/conservation_mode && chmod 0664 /sys$devpath/conservation_mode'"
