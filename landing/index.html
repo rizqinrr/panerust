@@ -1,0 +1,636 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta
+      name="description"
+      content="PaneRust is a 4.1 MB single-binary Rust control panel and backup file manager for low-power Linux home servers."
+    />
+    <title>PaneRust: 4.1 MB Rust Control Panel for Home Servers</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+    <script defer src="./main.js"></script>
+  </head>
+  <body>
+    <a href="#main-content" class="skip-link">Skip to content</a>
+
+    <header class="site-header">
+      <div class="wrap header-inner">
+        <a href="#" class="brand-mark">
+          <span class="brand-square" aria-hidden="true">PR</span>
+          <span class="brand-name">PaneRust</span>
+        </a>
+
+        <nav id="primary-nav" class="primary-nav" aria-label="Primary navigation">
+          <a href="#preview" class="nav-link">Interactive Preview</a>
+          <a href="#modules" class="nav-link">Modules</a>
+          <a href="#architecture" class="nav-link">Architecture</a>
+          <a href="#quickstart" class="nav-link">Quick Start</a>
+          <a
+            href="https://github.com/rizqinrr/panerust"
+            target="_blank"
+            rel="noreferrer"
+            class="btn btn-primary btn-sm"
+          >
+            GitHub Repo
+          </a>
+        </nav>
+
+        <button
+          type="button"
+          id="mobile-menu-btn"
+          class="btn btn-secondary btn-sm mobile-menu-btn"
+          aria-expanded="false"
+          aria-controls="primary-nav"
+        >
+          Menu
+        </button>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <!-- HERO: Asymmetric Split with Live Interactive Product UI -->
+      <section class="hero-section">
+        <div class="wrap hero-grid">
+          <div class="hero-copy" data-reveal>
+            <h1 class="hero-title">
+              One 4.1 MB Rust binary to run your home server.
+            </h1>
+            <p class="hero-lead">
+              Built for a 2-core Celeron with 3.2 GiB RAM. PaneRust replaces a read-only dashboard,
+              a Python battery daemon, and a standalone file manager with one non-root native
+              systemd binary.
+            </p>
+
+            <div class="hero-actions">
+              <a
+                href="https://github.com/rizqinrr/panerust"
+                target="_blank"
+                rel="noreferrer"
+                class="btn btn-primary"
+              >
+                View Source on GitHub
+              </a>
+              <a href="#quickstart" class="btn btn-secondary">
+                Deploy in 4 Commands
+              </a>
+            </div>
+
+            <dl class="spec-strip" aria-label="Verified release binary measurements">
+              <div class="spec-cell">
+                <dt>Release Binary</dt>
+                <dd class="mono">4.1 MB</dd>
+              </div>
+              <div class="spec-cell">
+                <dt>External C Deps</dt>
+                <dd class="mono">0 (Pure Rust)</dd>
+              </div>
+              <div class="spec-cell">
+                <dt>Privilege Model</dt>
+                <dd class="mono">Non-root + udev</dd>
+              </div>
+            </dl>
+          </div>
+
+          <!-- LIVE INTERACTIVE PREVIEW -->
+          <div id="preview" class="preview-shell" data-reveal data-delay="1">
+            <div class="preview-topbar">
+              <div class="preview-host">
+                <span class="status-led" aria-hidden="true"></span>
+                <span class="mono">lenovo-g40 · 192.168.10.10:1111</span>
+              </div>
+              <div class="preview-controls">
+                <button
+                  type="button"
+                  id="sim-pause-btn"
+                  class="btn btn-ghost btn-xs"
+                  aria-pressed="false"
+                >
+                  Pause Live Sim
+                </button>
+              </div>
+            </div>
+
+            <div class="preview-tabs" role="tablist" aria-label="Interactive panel preview">
+              <div class="tab-indicator" id="preview-tab-indicator" aria-hidden="true"></div>
+              <button
+                type="button"
+                role="tab"
+                id="tab-telemetry"
+                aria-selected="true"
+                aria-controls="panel-telemetry"
+                class="preview-tab is-active"
+                data-tab-index="0"
+              >
+                Dashboard
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="tab-docker"
+                aria-selected="false"
+                aria-controls="panel-docker"
+                class="preview-tab"
+                data-tab-index="1"
+              >
+                Docker (3)
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="tab-files"
+                aria-selected="false"
+                aria-controls="panel-files"
+                class="preview-tab"
+                data-tab-index="2"
+              >
+                Backup Files
+              </button>
+            </div>
+
+            <div class="preview-body">
+              <!-- TAB 0: TELEMETRY + CONSERVATION TOGGLE -->
+              <div
+                id="panel-telemetry"
+                role="tabpanel"
+                aria-labelledby="tab-telemetry"
+                class="preview-panel is-active"
+              >
+                <div class="metric-grid">
+                  <div class="metric-box">
+                    <div class="metric-head">
+                      <span>CPU (2 cores)</span>
+                      <strong id="sim-cpu-val" class="mono">18.4%</strong>
+                    </div>
+                    <div class="bar-track">
+                      <div id="sim-cpu-bar" class="bar-fill" style="transform: scaleX(0.184)"></div>
+                    </div>
+                    <span id="sim-temp-val" class="metric-sub mono">Temp: 47.0°C · Load 0.34</span>
+                  </div>
+
+                  <div class="metric-box">
+                    <div class="metric-head">
+                      <span>Memory</span>
+                      <strong id="sim-ram-val" class="mono">1.9 / 3.2 GiB</strong>
+                    </div>
+                    <div class="bar-track">
+                      <div id="sim-ram-bar" class="bar-fill" style="transform: scaleX(0.59)"></div>
+                    </div>
+                    <span class="metric-sub mono">PaneRust RSS: 9.4 MiB (target &lt;20)</span>
+                  </div>
+                </div>
+
+                <div class="conservation-card">
+                  <div>
+                    <div class="conservation-title">
+                      Lenovo Battery Conservation
+                      <span id="sim-limit-badge" class="badge badge-sage">Limit 60% ON</span>
+                    </div>
+                    <p id="sim-bat-status" class="metric-sub mono">
+                      60% · Not charging · ideapad_acpi
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    id="sim-conservation-btn"
+                    role="switch"
+                    aria-checked="true"
+                    class="btn btn-primary btn-sm"
+                  >
+                    LIMIT 60% ON
+                  </button>
+                </div>
+
+                <div class="disk-row-mini">
+                  <div class="metric-head">
+                    <span class="mono">/home/merkury/storage (ext4)</span>
+                    <span class="mono">412.6 GiB free</span>
+                  </div>
+                  <div class="bar-track">
+                    <div class="bar-fill" style="transform: scaleX(0.56)"></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- TAB 1: DOCKER MANAGER -->
+              <div
+                id="panel-docker"
+                role="tabpanel"
+                aria-labelledby="tab-docker"
+                class="preview-panel"
+                hidden
+              >
+                <div class="docker-list">
+                  <div class="docker-item">
+                    <div>
+                      <div class="docker-name-row">
+                        <span class="mono strong">immich_postgres</span>
+                        <span class="badge badge-sage">running</span>
+                        <span class="badge badge-rust">Protected</span>
+                      </div>
+                      <p class="metric-sub mono">CPU 1.8% · RAM 284 MiB</p>
+                    </div>
+                    <button
+                      type="button"
+                      class="btn btn-danger btn-xs"
+                      data-sim-protected="immich_postgres"
+                    >
+                      Stop
+                    </button>
+                  </div>
+
+                  <div class="docker-item">
+                    <div>
+                      <div class="docker-name-row">
+                        <span class="mono strong">immich_server</span>
+                        <span id="sim-immich-state" class="badge badge-sage">running</span>
+                      </div>
+                      <p class="metric-sub mono">CPU 4.2% · RAM 410 MiB · :2283</p>
+                    </div>
+                    <button
+                      type="button"
+                      id="sim-restart-btn"
+                      class="btn btn-secondary btn-xs"
+                    >
+                      Restart
+                    </button>
+                  </div>
+
+                  <div class="docker-item">
+                    <div>
+                      <div class="docker-name-row">
+                        <span class="mono strong">bot_wa</span>
+                        <span class="badge badge-sage">running</span>
+                      </div>
+                      <p class="metric-sub mono">CPU 0.6% · RAM 88 MiB · :3456</p>
+                    </div>
+                    <span class="metric-sub mono">SSE Logs: 0/2 active</span>
+                  </div>
+                </div>
+
+                <p id="sim-docker-notice" class="sim-notice" role="status" hidden></p>
+              </div>
+
+              <!-- TAB 2: STREAMING BACKUP FILES -->
+              <div
+                id="panel-files"
+                role="tabpanel"
+                aria-labelledby="tab-files"
+                class="preview-panel"
+                hidden
+              >
+                <div class="files-toolbar-mini">
+                  <span class="mono metric-sub">root / backups</span>
+                  <div class="files-mini-actions">
+                    <button type="button" id="sim-upload-btn" class="btn btn-primary btn-xs">
+                      Simulate 1.2 GiB Upload
+                    </button>
+                    <button
+                      type="button"
+                      id="sim-upload-cancel"
+                      class="btn btn-danger btn-xs"
+                      hidden
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+
+                <div id="sim-upload-box" class="upload-sim-box" hidden>
+                  <div class="metric-head">
+                    <span class="mono">db-backup-2026-12.tar.zst</span>
+                    <span id="sim-upload-pct" class="mono strong">0%</span>
+                  </div>
+                  <div class="bar-track">
+                    <div id="sim-upload-bar" class="bar-fill" style="transform: scaleX(0)"></div>
+                  </div>
+                  <span class="metric-sub mono">
+                    Chunked stream to disk · 500 MiB floor checked every 4 MiB
+                  </span>
+                </div>
+
+                <div class="mini-file-list">
+                  <div class="mini-file-row">
+                    <span class="mono">immich-dump-2026.sql.gz</span>
+                    <span class="mono metric-sub">642.8 MiB · HTTP Range ready</span>
+                  </div>
+                  <div class="mini-file-row">
+                    <span class="mono">lenovo-etc-snapshot.tar</span>
+                    <span class="mono metric-sub">18.4 MiB · No symlink escape</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CONSOLIDATION BAND (Different visual rhythm: full-bleed subtle sage strip) -->
+      <section class="footprint-band" aria-labelledby="footprint-heading">
+        <div class="wrap">
+          <div class="footprint-header" data-reveal>
+            <h2 id="footprint-heading" class="section-title">
+              Three always-on services collapsed into one binary.
+            </h2>
+            <p class="section-subtitle">
+              Designed specifically for constrained hardware where every 100 MB of RAM counts.
+            </p>
+          </div>
+
+          <div class="footprint-bars" data-reveal data-delay="1">
+            <div class="footprint-row">
+              <div class="footprint-label">
+                <strong>Previous stack</strong>
+                <span class="mono">Homepage (~100 MB) + battery-api.py (~20 MB) + File Manager</span>
+              </div>
+              <div class="footprint-track">
+                <div class="footprint-fill fill-rust" data-scale="0.92"></div>
+              </div>
+              <span class="footprint-metric mono">~120+ MB RAM</span>
+            </div>
+
+            <div class="footprint-row">
+              <div class="footprint-label">
+                <strong>PaneRust single binary</strong>
+                <span class="mono">Axum 0.8 + bollard pipe-only + sysinfo minimal + rust-embed</span>
+              </div>
+              <div class="footprint-track">
+                <div class="footprint-fill fill-sage" data-scale="0.14"></div>
+              </div>
+              <span class="footprint-metric mono">&lt; 20 MB target</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MODULES: Asymmetric 2-Column Editorial List (NOT copy-paste 4 identical cards) -->
+      <section id="modules" class="modules-section" aria-labelledby="modules-heading">
+        <div class="wrap">
+          <div class="modules-intro" data-reveal>
+            <h2 id="modules-heading" class="section-title">
+              Four focused modules. Zero bloat.
+            </h2>
+            <p class="section-subtitle">
+              Every crate feature flag is trimmed down to what a Linux home server actually needs.
+            </p>
+          </div>
+
+          <ol class="module-list">
+            <li class="module-item" data-reveal>
+              <span class="module-index mono">01</span>
+              <div class="module-content">
+                <h3>Host Telemetry &amp; Lenovo 60% Battery Limit</h3>
+                <p>
+                  Polls CPU load, thermal sensors, RAM/Swap, and real physical partitions
+                  (filtering out Docker <code>overlay</code>, <code>tmpfs</code>, and
+                  <code>squashfs</code>). Reads and toggles Lenovo <code>ideapad_acpi</code>
+                  conservation mode directly through a scoped <code>udev</code> rule, with an
+                  automatic mock adapter for local development.
+                </p>
+              </div>
+              <div class="module-meta mono">
+                <span>sysinfo (system, disk, component)</span>
+                <span>4s visibility-aware poll</span>
+              </div>
+            </li>
+
+            <li class="module-item" data-reveal data-delay="1">
+              <span class="module-index mono">02</span>
+              <div class="module-content">
+                <h3>Docker Container Manager &amp; Capped Live Logs</h3>
+                <p>
+                  Connects over <code>/var/run/docker.sock</code> using <code>bollard</code>
+                  with <code>pipe</code>-only features (no TLS or BuildKit weight). Splits fast
+                  container listing from cached stats so a 2-core CPU never spikes, guards critical
+                  containers like Postgres with exact-name confirmation, and caps SSE log streams to
+                  two concurrent connections with automatic cleanup on close.
+                </p>
+              </div>
+              <div class="module-meta mono">
+                <span>bollard (pipe only)</span>
+                <span>Semaphore(2) SSE cleanup</span>
+              </div>
+            </li>
+
+            <li class="module-item" data-reveal data-delay="2">
+              <span class="module-index mono">03</span>
+              <div class="module-content">
+                <h3>Streaming Backup File Vault</h3>
+                <p>
+                  Built for multi-gigabyte backups without buffering files in RAM. Disables Axum's
+                  body limit strictly on the upload route, writes sequential chunks to temporary
+                  files with an atomic rename, blocks path traversal and symlink escapes, enforces a
+                  500 MiB free-disk floor via <code>statvfs</code>, and serves resumable HTTP
+                  <code>Range</code> downloads through <code>tower-http::ServeFile</code>.
+                </p>
+              </div>
+              <div class="module-meta mono">
+                <span>500 MiB disk floor</span>
+                <span>HTTP 206 Range resume</span>
+              </div>
+            </li>
+
+            <li class="module-item" data-reveal data-delay="3">
+              <span class="module-index mono">04</span>
+              <div class="module-content">
+                <h3>Least-Privilege Power Control &amp; Auth</h3>
+                <p>
+                  Runs as a non-root user with <code>MemoryMax=64M</code>. Sessions use persistent
+                  HMAC-signed <code>HttpOnly</code> cookies, passwords use Celeron-tuned Argon2id
+                  with an in-memory login rate limiter, and Reboot/Poweroff requires re-entering the
+                  admin password before invoking scoped <code>sudo -n systemctl</code>.
+                </p>
+              </div>
+              <div class="module-meta mono">
+                <span>Argon2id + SignedCookieJar</span>
+                <span>Scoped sudoers NOPASSWD</span>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- ARCHITECTURE DIAGRAM: Live Signal Flow SVG -->
+      <section id="architecture" class="arch-section" aria-labelledby="arch-heading">
+        <div class="wrap">
+          <div class="arch-header" data-reveal>
+            <div>
+              <h2 id="arch-heading" class="section-title">
+                Deep modules behind one static binary.
+              </h2>
+              <p class="section-subtitle">
+                HTTP routes stay thin; security, caching, and hardware seams live inside isolated
+                Rust modules.
+              </p>
+            </div>
+            <button
+              type="button"
+              id="flow-pause-btn"
+              class="btn btn-secondary btn-sm"
+              aria-pressed="false"
+            >
+              Pause Signal Flow
+            </button>
+          </div>
+
+          <div class="arch-frame" data-reveal data-delay="1">
+            <svg
+              id="arch-svg"
+              viewBox="0 0 920 270"
+              width="920"
+              height="270"
+              role="img"
+              aria-label="PaneRust architecture diagram connecting LAN browser to Axum binary and Linux host resources"
+              class="arch-svg"
+            >
+              <!-- Connectors -->
+              <path class="wire-base" d="M 190 135 L 285 135" />
+              <path class="wire-flow" d="M 190 135 L 285 135" />
+
+              <path class="wire-base" d="M 525 100 C 575 100, 575 50, 635 50" />
+              <path class="wire-flow" d="M 525 100 C 575 100, 575 50, 635 50" />
+
+              <path class="wire-base" d="M 525 123 L 635 123" />
+              <path class="wire-flow" d="M 525 123 L 635 123" />
+
+              <path class="wire-base" d="M 525 147 C 575 147, 575 196, 635 196" />
+              <path class="wire-flow" d="M 525 147 C 575 147, 575 196, 635 196" />
+
+              <path class="wire-base wire-rust" d="M 525 170 C 575 170, 575 242, 635 242" />
+              <path class="wire-flow wire-flow-rust" d="M 525 170 C 575 170, 575 242, 635 242" />
+
+              <!-- Node 1: Client -->
+              <g transform="translate(20, 90)">
+                <rect width="170" height="90" rx="4" class="node-box" />
+                <text x="16" y="30" class="node-title">Phone / Desktop</text>
+                <text x="16" y="52" class="node-sub">HTTP LAN · Mobile-first</text>
+                <text x="16" y="72" class="node-tag">Signed HttpOnly Cookie</text>
+              </g>
+
+              <!-- Node 2: Single Binary -->
+              <g transform="translate(285, 58)">
+                <rect width="240" height="154" rx="4" class="node-box node-primary" />
+                <text x="18" y="32" class="node-title-inv">panerust (4.1 MB)</text>
+                <text x="18" y="54" class="node-sub-inv">Axum 0.8 + Tokio + rust-embed</text>
+                <rect x="18" y="70" width="204" height="28" rx="2" class="node-chip" />
+                <text x="28" y="88" class="node-chip-text">SPA Dist + Local WOFF2</text>
+                <rect x="18" y="108" width="204" height="28" rx="2" class="node-chip" />
+                <text x="28" y="126" class="node-chip-text">Auth · FileVault · Docker · Sys</text>
+              </g>
+
+              <!-- Right Nodes: Host Seams -->
+              <g transform="translate(635, 24)">
+                <rect width="265" height="52" rx="4" class="node-box" />
+                <text x="16" y="24" class="node-title">Host Sensors &amp; ideapad_acpi</text>
+                <text x="16" y="41" class="node-sub">sysinfo + udev conservation_mode</text>
+              </g>
+
+              <g transform="translate(635, 96)">
+                <rect width="265" height="52" rx="4" class="node-box" />
+                <text x="16" y="24" class="node-title">/var/run/docker.sock</text>
+                <text x="16" y="41" class="node-sub">bollard pipe · cached stats · SSE</text>
+              </g>
+
+              <g transform="translate(635, 168)">
+                <rect width="265" height="52" rx="4" class="node-box" />
+                <text x="16" y="24" class="node-title">PANERUST_DATA_DIR</text>
+                <text x="16" y="41" class="node-sub">Chunked stream · 500 MiB floor</text>
+              </g>
+
+              <g transform="translate(635, 224)">
+                <rect width="265" height="36" rx="4" class="node-box node-rust" />
+                <text x="16" y="23" class="node-title-rust">sudo -n systemctl reboot|poweroff</text>
+              </g>
+            </svg>
+          </div>
+        </div>
+      </section>
+
+      <!-- QUICK START: Tabbed Real Commands with Copy Feedback -->
+      <section id="quickstart" class="quickstart-section" aria-labelledby="quickstart-heading">
+        <div class="wrap quickstart-grid">
+          <div data-reveal>
+            <h2 id="quickstart-heading" class="section-title">
+              Build once, copy one file.
+            </h2>
+            <p class="section-subtitle">
+              Compile on your dev laptop with bounded parallel jobs, generate an Argon2id hash with
+              the built-in CLI, and ship the binary over SSH. No Node.js or Python runtime needed on
+              the server.
+            </p>
+            <div class="quickstart-tabs" role="tablist" aria-label="Deployment workflow">
+              <button
+                type="button"
+                role="tab"
+                class="qs-tab is-active"
+                aria-selected="true"
+                data-qs-target="qs-local"
+              >
+                Build &amp; Run Locally
+              </button>
+              <button
+                type="button"
+                role="tab"
+                class="qs-tab"
+                aria-selected="false"
+                data-qs-target="qs-lenovo"
+              >
+                Deploy Non-Root systemd
+              </button>
+            </div>
+          </div>
+
+          <div class="code-card" data-reveal data-delay="1">
+            <div class="code-card-head">
+              <span id="qs-filename" class="mono">bash · build &amp; run</span>
+              <button type="button" id="qs-copy-btn" class="btn btn-secondary btn-xs">
+                Copy Commands
+              </button>
+            </div>
+            <pre id="qs-local" class="code-block mono">git clone https://github.com/rizqinrr/panerust.git
+cd panerust
+cp .env.example .env &amp;&amp; cp apps.example.json apps.json
+
+(cd frontend &amp;&amp; npm install &amp;&amp; npm run build)
+(cd backend &amp;&amp; CARGO_BUILD_JOBS=4 cargo build --release)
+
+./backend/target/release/panerust hash-password
+# Paste ADMIN_PASSWORD_HASH into .env, then run:
+./backend/target/release/panerust</pre>
+
+            <pre id="qs-lenovo" class="code-block mono" hidden># 1. One-time non-root setup on the Linux host (udev + sudoers + systemd)
+sudo ./deploy/setup-lenovo.sh
+
+# 2. Build and deploy from your dev machine
+./deploy/deploy.sh
+
+# 3. Verify service status and memory footprint
+systemctl status panerust</pre>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap footer-inner">
+        <div class="footer-left">
+          <strong class="brand-name">PaneRust</strong>
+          <span class="footer-note">Open-source Rust home server control panel.</span>
+        </div>
+        <div class="footer-links">
+          <a href="https://github.com/rizqinrr/panerust" target="_blank" rel="noreferrer">
+            GitHub
+          </a>
+          <a href="#preview">Interactive Preview</a>
+          <a href="#quickstart">Quick Start</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
