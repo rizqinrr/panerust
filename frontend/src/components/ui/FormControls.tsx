@@ -92,8 +92,8 @@ interface ToggleChipProps {
 export function ToggleChip({ active, tone = "sage", onClick, children }: ToggleChipProps) {
   const activeStyle =
     tone === "rust"
-      ? "bg-[var(--rust-soft)] text-[var(--rust-ink)] border-[#E6B8A8] font-medium"
-      : "bg-[var(--sage-soft)] text-[var(--sage-ink)] border-[#B7CEBC] font-medium";
+      ? "bg-[var(--rust-soft)] text-[var(--rust-ink)] border-[var(--rust-border)] font-medium"
+      : "bg-[var(--sage-soft)] text-[var(--sage-ink)] border-[var(--sage-border)] font-medium";
   const idleHover =
     tone === "rust" ? "hover:border-[var(--rust-primary)]" : "hover:border-[var(--sage-primary)]";
 
