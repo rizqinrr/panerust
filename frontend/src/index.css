@@ -53,15 +53,18 @@
   --sage-hover: #2F5039;
   --sage-active: #243F2C;
   --sage-soft: #E4EDE6;
+  --sage-border: #B7CEBC;
   --sage-ink: #254830;
 
   --rust-primary: #A8431E;
   --rust-hover: #8C3515;
   --rust-active: #6F280F;
   --rust-soft: #FBECE6;
+  --rust-border: #E6B8A8;
   --rust-ink: #863012;
 
   --amber-soft: #FDF4E3;
+  --amber-border: #E4CFA3;
   --amber-ink: #7A4B08;
 }
 
