@@ -50,7 +50,7 @@ export function Modal({
       onClick={() => !busy && onClose()}
     >
       <div
-        className={`w-full ${SIZE_CLASSES[size]} max-h-[88dvh] flex flex-col bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[8px] shadow-[0_20px_50px_-12px_rgba(24,32,25,0.28)] overflow-hidden`}
+        className={`w-full ${SIZE_CLASSES[size]} max-h-[88dvh] flex flex-col bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[4px] shadow-[0_20px_50px_-12px_rgba(24,32,25,0.28)] overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
       >
         <header className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] shrink-0">
@@ -64,8 +64,8 @@ export function Modal({
             type="button"
             onClick={onClose}
             disabled={busy}
-            aria-label="Tutup dialog"
-            className="w-8 h-8 rounded-[4px] inline-flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] active:translate-y-px cursor-pointer transition-colors disabled:opacity-50"
+            aria-label="Close dialog"
+            className="w-8 h-8 rounded-[2px] inline-flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] active:translate-y-px cursor-pointer transition-colors disabled:opacity-50"
           >
             <X size={16} aria-hidden="true" />
           </button>
