@@ -61,11 +61,11 @@ export function ConfirmModal({
               htmlFor="confirm-exact-input"
               className="block text-xs font-medium text-[var(--ink-secondary)] mb-1.5"
             >
-              Ketik{" "}
+              Type{" "}
               <span className="font-mono-num font-semibold text-[var(--rust-ink)]">
                 {requireExactText}
               </span>{" "}
-              untuk melanjutkan:
+              to continue:
             </label>
             <input
               id="confirm-exact-input"
@@ -85,7 +85,7 @@ export function ConfirmModal({
               htmlFor="confirm-password-input"
               className="block text-xs font-medium text-[var(--ink-secondary)] mb-1.5"
             >
-              Masukkan ulang password admin:
+              Re-enter admin password:
             </label>
             <input
               id="confirm-password-input"
@@ -94,7 +94,7 @@ export function ConfirmModal({
               autoComplete="current-password"
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
-              placeholder="Password admin"
+              placeholder="Admin password"
               className="w-full px-3 py-2 text-sm bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-[2px] text-[var(--ink-primary)]"
             />
           </div>
@@ -104,14 +104,14 @@ export function ConfirmModal({
 
         <div className="flex flex-wrap justify-end gap-2 pt-2">
           <Button variant="secondary" onClick={onClose} disabled={busy}>
-            Batal
+            Cancel
           </Button>
           <Button
             type="submit"
             variant={danger ? "danger" : "primary"}
             disabled={!isInputValid || busy}
           >
-            {busy ? "Memproses..." : confirmLabel}
+            {busy ? "Processing..." : confirmLabel}
           </Button>
         </div>
       </form>
