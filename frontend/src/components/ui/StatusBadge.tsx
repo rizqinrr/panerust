@@ -9,9 +9,9 @@ interface StatusBadgeProps {
 }
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
-  sage: "bg-[var(--sage-soft)] text-[var(--sage-ink)] border-[#B7CEBC]",
-  rust: "bg-[var(--rust-soft)] text-[var(--rust-ink)] border-[#E6B8A8]",
-  amber: "bg-[var(--amber-soft)] text-[var(--amber-ink)] border-[#E4CFA3]",
+  sage: "bg-[var(--sage-soft)] text-[var(--sage-ink)] border-[var(--sage-border)]",
+  rust: "bg-[var(--rust-soft)] text-[var(--rust-ink)] border-[var(--rust-border)]",
+  amber: "bg-[var(--amber-soft)] text-[var(--amber-ink)] border-[var(--amber-border)]",
   neutral: "bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border-[var(--border-subtle)]",
 };
 
