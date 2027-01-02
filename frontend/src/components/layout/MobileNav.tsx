@@ -8,7 +8,7 @@ interface MobileNavProps {
 export function MobileNav({ activeTab, onNavigate }: MobileNavProps) {
   return (
     <nav
-      aria-label="Navigasi mobile"
+      aria-label="Mobile navigation"
       className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[var(--bg-surface)] border-t border-[var(--border-subtle)] pb-[env(safe-area-inset-bottom)]"
     >
       <div className="grid grid-cols-5">
