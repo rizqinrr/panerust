@@ -21,14 +21,14 @@ function formatDateTime(now: Date, tz: string): { dateStr: string; timeStr: stri
   const safeTz = tz || "Asia/Jakarta";
   const matched = TIMEZONE_OPTIONS.find((o) => o.value === safeTz);
   try {
-    const dateStr = new Intl.DateTimeFormat("id-ID", {
+    const dateStr = new Intl.DateTimeFormat("en-US", {
       timeZone: safeTz,
       weekday: "short",
       day: "2-digit",
       month: "short",
       year: "numeric",
     }).format(now);
-    const timeStr = new Intl.DateTimeFormat("id-ID", {
+    const timeStr = new Intl.DateTimeFormat("en-US", {
       timeZone: safeTz,
       hour: "2-digit",
       minute: "2-digit",
@@ -38,8 +38,8 @@ function formatDateTime(now: Date, tz: string): { dateStr: string; timeStr: stri
     return { dateStr, timeStr, tzShort: matched?.short ?? safeTz };
   } catch {
     return {
-      dateStr: now.toLocaleDateString("id-ID"),
-      timeStr: now.toLocaleTimeString("id-ID", { hour12: false }),
+      dateStr: now.toLocaleDateString("en-US"),
+      timeStr: now.toLocaleTimeString("en-US", { hour12: false }),
       tzShort: "WIB",
     };
   }
@@ -82,7 +82,7 @@ export function NavbarClock({ timezone, onChangeTimezone }: NavbarClockProps) {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="listbox"
-        aria-label="Pilih zona waktu"
+        aria-label="Select timezone"
         className="min-h-[36px] px-2.5 py-1.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] hover:border-[var(--sage-primary)] hover:bg-[var(--bg-subtle)] flex items-center gap-2 text-xs font-mono-num text-[var(--ink-primary)] transition-colors"
       >
         <Clock size={13} strokeWidth={1.75} className="text-[var(--sage-ink)] shrink-0" aria-hidden="true" />
@@ -95,11 +95,11 @@ export function NavbarClock({ timezone, onChangeTimezone }: NavbarClockProps) {
       {open && (
         <div
           role="listbox"
-          aria-label="Daftar zona waktu"
+          aria-label="Timezone list"
           className="absolute right-0 mt-1.5 w-56 bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-[4px] shadow-[0_6px_0_rgba(24,32,25,0.16)] py-1 z-50"
         >
           <p className="px-3 py-1.5 text-xs font-semibold text-[var(--ink-secondary)] border-b border-[var(--border-subtle)]">
-            Zona Waktu Tampilan
+            Display Timezone
           </p>
           {TIMEZONE_OPTIONS.map((opt) => {
             const active = opt.value === timezone;
@@ -120,7 +120,7 @@ export function NavbarClock({ timezone, onChangeTimezone }: NavbarClockProps) {
                 }`}
               >
                 <span>{opt.label}</span>
-                {active && <span className="font-mono-num">Aktif</span>}
+                {active && <span className="font-mono-num">Active</span>}
               </button>
             );
           })}
