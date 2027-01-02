@@ -46,16 +46,16 @@ export function ToastViewport() {
       {items.map((item) => {
         const toneClass =
           item.kind === "success"
-            ? "bg-[var(--sage-soft)] border-[#B7CEBC] text-[var(--sage-ink)]"
+            ? "bg-[var(--sage-soft)] border-[var(--sage-border)] text-[var(--sage-ink)]"
             : item.kind === "error"
-              ? "bg-[var(--rust-soft)] border-[#E6B8A8] text-[var(--rust-ink)]"
+              ? "bg-[var(--rust-soft)] border-[var(--rust-border)] text-[var(--rust-ink)]"
               : "bg-[var(--bg-surface)] border-[var(--border-subtle)] text-[var(--ink-primary)]";
 
         return (
           <div
             key={item.id}
             role="status"
-            className={`pointer-events-auto p-3.5 rounded-[6px] border shadow-[0_12px_32px_-8px_rgba(24,32,25,0.22)] flex items-start justify-between gap-3 ${toneClass}`}
+            className={`pointer-events-auto p-3.5 rounded-[4px] border shadow-[0_12px_32px_-8px_rgba(24,32,25,0.22)] flex items-start justify-between gap-3 ${toneClass}`}
           >
             <div className="flex items-start gap-2.5 text-xs leading-relaxed">
               {item.kind === "success" ? (
@@ -70,8 +70,8 @@ export function ToastViewport() {
             <button
               type="button"
               onClick={() => setItems((prev) => prev.filter((t) => t.id !== item.id))}
-              aria-label="Tutup notifikasi"
-              className="w-6 h-6 rounded-[4px] inline-flex items-center justify-center hover:bg-black/5 cursor-pointer shrink-0"
+              aria-label="Dismiss notification"
+              className="w-6 h-6 rounded-[2px] inline-flex items-center justify-center hover:bg-black/5 cursor-pointer shrink-0"
             >
               <X size={13} aria-hidden="true" />
             </button>
