@@ -15,7 +15,7 @@ export function StateView({ kind, title, description, actionLabel, onAction }: S
     <div
       className={`p-6 rounded-[4px] border text-center flex flex-col items-center justify-center gap-2 ${
         isError
-          ? "bg-[var(--rust-soft)] border-[#E6B8A8] text-[var(--rust-ink)]"
+          ? "bg-[var(--rust-soft)] border-[var(--rust-border)] text-[var(--rust-ink)]"
           : "bg-[var(--bg-subtle)] border-[var(--border-subtle)] text-[var(--ink-secondary)]"
       }`}
       role={isError ? "alert" : "status"}
