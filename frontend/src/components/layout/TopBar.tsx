@@ -42,7 +42,7 @@ export function TopBar({
           size="sm"
           onClick={onRequestLogout}
           className="md:hidden !px-2"
-          aria-label="Keluar"
+          aria-label="Sign out"
         >
           <LogOut size={15} strokeWidth={1.75} aria-hidden="true" />
         </Button>
