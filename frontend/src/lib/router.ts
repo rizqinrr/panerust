@@ -11,11 +11,11 @@ export interface NavItem {
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { id: "dashboard", path: "/dashboard", label: "Dashboard", title: "Dashboard Server", icon: Activity },
-  { id: "docker", path: "/docker", label: "Docker", title: "Container Docker", icon: Container },
-  { id: "files", path: "/files", label: "Files", title: "Backup File Manager", icon: FolderArchive },
-  { id: "plugins", path: "/plugins", label: "Plugins", title: "Paket & Plugin Opsional", icon: Blocks },
-  { id: "settings", path: "/settings", label: "Settings", title: "Pengaturan & Sistem", icon: Settings },
+  { id: "dashboard", path: "/dashboard", label: "Dashboard", title: "Server Dashboard", icon: Activity },
+  { id: "docker", path: "/docker", label: "Docker", title: "Docker Containers", icon: Container },
+  { id: "files", path: "/files", label: "Files", title: "File Manager", icon: FolderArchive },
+  { id: "plugins", path: "/plugins", label: "Plugins", title: "Plugins & Add-ons", icon: Blocks },
+  { id: "settings", path: "/settings", label: "Settings", title: "Settings & System", icon: Settings },
 ];
 
 export interface ParsedRoute {
