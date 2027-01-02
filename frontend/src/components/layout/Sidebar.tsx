@@ -14,6 +14,7 @@ interface SidebarProps {
   selfRssBytes: number;
   selfCpuPercent: number;
   hasUpdate: boolean;
+  defaultPasswordActive?: boolean;
   onNavigate: (tab: TabId, pluginId?: string | null) => void;
   onRequestLogout: () => void;
 }
@@ -28,6 +29,7 @@ export function Sidebar({
   selfRssBytes,
   selfCpuPercent,
   hasUpdate,
+  defaultPasswordActive = false,
   onNavigate,
   onRequestLogout,
 }: SidebarProps) {
@@ -50,10 +52,11 @@ export function Sidebar({
         </div>
       </div>
 
-      <nav aria-label="Navigasi utama" className="flex-1 overflow-y-auto p-3 space-y-1">
+      <nav aria-label="Main navigation" className="flex-1 overflow-y-auto p-3 space-y-1">
         {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
           const active = activeTab === id && activePluginId === null;
           const showBadge = id === "settings" && hasUpdate;
+          const showPasswordDot = id === "settings" && defaultPasswordActive && !showBadge;
           return (
             <button
               key={id}
@@ -63,7 +66,7 @@ export function Sidebar({
               onClick={() => onNavigate(id, null)}
               className={`w-full min-h-[42px] px-3 py-2 rounded-[2px] flex items-center justify-between gap-2 text-sm font-medium border transition-colors cursor-pointer ${
                 active
-                  ? "bg-[var(--sage-soft)] text-[var(--sage-ink)] border-[#B7CEBC]"
+                  ? "bg-[var(--sage-soft)] text-[var(--sage-ink)] border-[var(--sage-border)]"
                   : "bg-transparent text-[var(--ink-secondary)] border-transparent hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
               }`}
             >
@@ -76,6 +79,13 @@ export function Sidebar({
                   New
                 </span>
               )}
+              {showPasswordDot && (
+                <span
+                  title="Default password is still active"
+                  aria-label="Default password warning"
+                  className="w-2 h-2 rounded-full bg-[#C27803] shrink-0"
+                />
+              )}
             </button>
           );
         })}
@@ -87,19 +97,19 @@ export function Sidebar({
           onClick={() => onNavigate("guide", null)}
           className={`w-full min-h-[42px] px-3 py-2 rounded-[2px] flex items-center gap-2.5 text-sm font-medium border transition-colors cursor-pointer ${
             activeTab === "guide"
-              ? "bg-[var(--sage-soft)] text-[var(--sage-ink)] border-[#B7CEBC]"
+              ? "bg-[var(--sage-soft)] text-[var(--sage-ink)] border-[var(--sage-border)]"
               : "bg-transparent text-[var(--ink-secondary)] border-transparent hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
           }`}
         >
           <Compass size={16} strokeWidth={1.75} aria-hidden="true" />
-          <span>Panduan</span>
+          <span>Setup Guide</span>
         </button>
 
         {/* Dynamic section for separately installed & active UI plugins */}
         {activePlugins.length > 0 && (
           <div className="pt-3 mt-3 border-t border-[var(--border-subtle)] space-y-1">
             <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
-              Plugin Aktif
+              Active Plugins
             </p>
             {activePlugins.map((plugin) => {
               const active = activeTab === "plugins" && activePluginId === plugin.id;
@@ -112,7 +122,7 @@ export function Sidebar({
                   onClick={() => onNavigate("plugins", plugin.id)}
                   className={`w-full min-h-[40px] px-3 py-2 rounded-[2px] flex items-center gap-2.5 text-sm font-medium border transition-colors cursor-pointer ${
                     active
-                      ? "bg-[var(--sage-soft)] text-[var(--sage-ink)] border-[#B7CEBC]"
+                      ? "bg-[var(--sage-soft)] text-[var(--sage-ink)] border-[var(--sage-border)]"
                       : "bg-transparent text-[var(--ink-secondary)] border-transparent hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
                   }`}
                 >
@@ -131,7 +141,7 @@ export function Sidebar({
             href="https://rizqinrr.github.io/panerust/docs/"
             target="_blank"
             rel="noreferrer"
-            className="flex-1 min-h-[36px] px-2.5 py-1.5 rounded-[4px] flex items-center gap-2 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] transition-colors"
+            className="flex-1 min-h-[36px] px-2.5 py-1.5 rounded-[2px] flex items-center gap-2 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] transition-colors"
           >
             <BookOpen size={14} strokeWidth={1.75} aria-hidden="true" />
             <span>Docs</span>
@@ -140,9 +150,9 @@ export function Sidebar({
             href={`https://github.com/${repo}`}
             target="_blank"
             rel="noreferrer"
-            title="Buka repositori GitHub PaneRust"
-            aria-label="GitHub PaneRust"
-            className="w-9 h-9 rounded-[4px] inline-flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] active:scale-95 transition-all"
+            title="Open PaneRust GitHub repository"
+            aria-label="PaneRust GitHub"
+            className="w-9 h-9 rounded-[2px] inline-flex items-center justify-center text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] active:scale-95 transition-all"
           >
             <GithubIcon size={16} />
           </a>
@@ -159,7 +169,7 @@ export function Sidebar({
 
         <Button variant="secondary" size="sm" onClick={onRequestLogout} className="w-full">
           <LogOut size={14} strokeWidth={1.75} aria-hidden="true" />
-          <span>Keluar ({username})</span>
+          <span>Sign Out ({username})</span>
         </Button>
       </div>
     </aside>
