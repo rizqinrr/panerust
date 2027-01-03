@@ -32,15 +32,15 @@ export function formatUptime(totalSeconds: number): string {
   const hours = Math.floor((totalSeconds % 86400) / 3600);
   const mins = Math.floor((totalSeconds % 3600) / 60);
   const parts: string[] = [];
-  if (days > 0) parts.push(`${days}h`);
-  if (hours > 0 || days > 0) parts.push(`${hours}j`);
+  if (days > 0) parts.push(`${days}d`);
+  if (hours > 0 || days > 0) parts.push(`${hours}h`);
   parts.push(`${mins}m`);
   return parts.join(" ");
 }
 
 export function formatTimestamp(epochSecs: number): string {
   if (!Number.isFinite(epochSecs) || epochSecs <= 0) return "-";
-  return new Date(epochSecs * 1000).toLocaleString("id-ID", {
+  return new Date(epochSecs * 1000).toLocaleString("en-US", {
     day: "2-digit",
     month: "short",
     year: "numeric",
