@@ -35,7 +35,7 @@ export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T
 
   if (!res.ok) {
     let code = "HTTP_ERROR";
-    let message = `Permintaan gagal (${res.status})`;
+    let message = `Request failed (${res.status})`;
     try {
       const data = await res.json();
       if (typeof data?.error === "string") message = data.error;
@@ -92,7 +92,7 @@ export function uploadFileSequential(
         onUnauthorized?.();
       }
       let code = "UPLOAD_ERROR";
-      let message = `Upload gagal (${xhr.status})`;
+      let message = `Upload failed (${xhr.status})`;
       try {
         const parsed = JSON.parse(xhr.responseText);
         if (typeof parsed?.error === "string") message = parsed.error;
@@ -103,8 +103,8 @@ export function uploadFileSequential(
       reject(new ApiError(xhr.status, code, message));
     };
 
-    xhr.onerror = () => reject(new ApiError(0, "NETWORK_ERROR", "Koneksi terputus saat mengunggah file."));
-    xhr.onabort = () => reject(new ApiError(0, "ABORTED", "Upload dibatalkan."));
+    xhr.onerror = () => reject(new ApiError(0, "NETWORK_ERROR", "Connection lost while uploading file."));
+    xhr.onabort = () => reject(new ApiError(0, "ABORTED", "Upload canceled."));
 
     if (signal) {
       if (signal.aborted) {
